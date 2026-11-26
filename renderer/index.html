@@ -4342,15 +4342,6 @@
   .monaco-editor .style-error-line-gutter { background: #c44 !important; width: 3px !important; }
   .styles-conflict-banner { display: none; background: rgba(184,134,11,0.12); border: 1px solid #b8860b; border-radius: 5px; padding: 7px 12px; font-size: 0.78rem; color: #c9960e; margin-bottom: 4px; flex-shrink: 0; }
   html.light-mode .styles-conflict-banner { color: #7a5800; background: rgba(184,134,11,0.09); border-color: #c9960e; }
-  .style-card.in-use { border-color: rgba(0,130,255,0.5); background: rgba(0,100,220,0.08); }
-  .style-card.in-use:hover { border-color: var(--jmt-blue); background: rgba(0,100,220,0.14); }
-  html.light-mode .style-card.in-use { border-color: rgba(0,100,220,0.4); background: rgba(0,100,220,0.06); }
-  html.light-mode .style-card.in-use:hover { border-color: var(--jmt-blue); background: rgba(0,100,220,0.12); }
-  .style-card.broken.in-use { border-color: #c44; background: rgba(0,100,220,0.08); }
-  .style-card.broken.in-use::after { content: ''; position: absolute; top: 3px; left: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--jmt-blue); }
-  html.light-mode .style-card.broken.in-use { background: rgba(0,100,220,0.05); }
-  .style-card.syntax-error.in-use { border-color: #c44; background: rgba(180,40,40,0.1); box-shadow: 0 0 0 2px rgba(0,130,255,0.55); }
-  html.light-mode .style-card.syntax-error.in-use { background: rgba(180,40,40,0.07); box-shadow: 0 0 0 2px rgba(0,100,220,0.45); }
   .styles-legend { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 2px 0 4px; }
   .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.73rem; color: var(--c-text-muted); }
   .legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; border: 1.5px solid; }
@@ -4372,6 +4363,16 @@
   .style-card-select-btn:hover { border-color: var(--jmt-blue); }
   .style-card.selected .style-card-select-btn { border-color: var(--jmt-blue); background: var(--jmt-blue); color: #fff; }
   .style-card.selected { border-color: var(--jmt-blue); background: var(--c-bg-hover); }
+  /* In use is declared after selected so a selected in-use card keeps its tint, as a font card does. [B-734] */
+  .style-card.in-use { border-color: rgba(0,130,255,0.5); background: rgba(0,100,220,0.08); }
+  .style-card.in-use:hover { border-color: var(--jmt-blue); background: rgba(0,100,220,0.14); }
+  html.light-mode .style-card.in-use { border-color: rgba(0,100,220,0.4); background: rgba(0,100,220,0.06); }
+  html.light-mode .style-card.in-use:hover { border-color: var(--jmt-blue); background: rgba(0,100,220,0.12); }
+  .style-card.broken.in-use { border-color: #c44; background: rgba(0,100,220,0.08); }
+  .style-card.broken.in-use::after { content: ''; position: absolute; top: 3px; left: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--jmt-blue); }
+  html.light-mode .style-card.broken.in-use { background: rgba(0,100,220,0.05); }
+  .style-card.syntax-error.in-use { border-color: #c44; background: rgba(180,40,40,0.1); box-shadow: 0 0 0 2px rgba(0,130,255,0.55); }
+  html.light-mode .style-card.syntax-error.in-use { background: rgba(180,40,40,0.07); box-shadow: 0 0 0 2px rgba(0,100,220,0.45); }
   .style-card-name { font-size: 0.84rem; font-weight: 600; color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
   .style-card-os { font-size: 0.65rem; color: var(--jmt-blue); background: rgba(0,130,255,0.1); border: 1px solid rgba(0,130,255,0.25); border-radius: 3px; padding: 1px 5px; white-space: nowrap; flex-shrink: 0; }
   .style-card-source { font-size: 0.71rem; color: var(--c-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
