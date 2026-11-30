@@ -409,9 +409,9 @@
   /* ── Button color variants ────────────────────────────
      Four palettes cover all toolbar buttons.
      Use these classes instead of per-ID color rules.
-       .btn-blue    — open / import / replace actions
+       .btn-blue    — open / close / import / replace actions
        .btn-green   — save / download / flash actions
-       .btn-red     — close / delete / destructive actions
+       .btn-red     — delete / discard / destructive actions
        .btn-neutral — utility (undo, export, etc.) — adapts via CSS vars
      Light-mode overrides are in the light-mode block below.
   ─────────────────────────────────────────────────────── */
@@ -2145,6 +2145,11 @@
   /* On its own line the actions reach the normal 16px edge: the 52px right padding is the gear's, and the gear
      sits on the tab line. */
   .header-top.hdr-actions-own-line > .hdr-actions { order: 3; flex-basis: calc(100% + 36px); margin-right: -36px; justify-content: flex-end; }
+  .hdr-filename-slot { display: none; align-items: flex-end; gap: 12px; margin-right: auto; }
+  .header-top.hdr-filename-up .hdr-filename-slot { display: flex; }
+  .header-top.hdr-filename-up > .hdr-actions { align-items: flex-end !important; }
+  /* The shared folder fields are one group: they wrap to the next line together. */
+  #config-slot-fields { gap: 12px; align-items: flex-end; flex-wrap: nowrap; }
   #tab-btns-soundfonts .sf-toolbar-group { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
 
   /* ── Versions panel layout ── */
@@ -5364,11 +5369,16 @@
       </button>
     </div>
     <div class="hdr-actions" style="display:flex;align-items:center;gap:8px;">
+      <!-- File Name and its star sit here, at the left of the action row's own line, whenever the buttons take
+           the line under the tabs, so File Name is always first on that line. Moved by the header fit. -->
+      <div id="hdr-filename-slot" class="hdr-filename-slot"></div>
       <div class="tab-btns" id="tab-btns-config">
-        <button id="btn-undo" class="btn-neutral js-config-only" title="Undo (Ctrl+Z)">&#8634;</button>
-        <button id="btn-redo" class="btn-neutral js-config-only" title="Redo (Ctrl+Y)">&#8635;</button>
-        <button class="diff-toggle js-config-only" id="diff-toggle-label">&#916; Show Changes</button>
-        <button class="diff-toggle js-config-only" id="btn-compare" disabled>&#8644; Compare File</button>
+        <button class="diff-toggle js-config-only" id="diff-toggle-label" data-widest="full">&#916; Show Changes</button>
+        <button class="diff-toggle js-config-only" id="btn-compare" data-widest="full" disabled>&#8644; Compare File</button>
+        <!-- Undo / Redo after the tab's actions and before the file buttons, as on Style Library. -->
+        <div class="ui-divider js-config-only" data-widest="full"></div>
+        <button id="btn-undo" data-widest="full" class="btn-neutral js-config-only" title="Undo (Ctrl+Z)">&#8634;</button>
+        <button id="btn-redo" data-widest="full" class="btn-neutral js-config-only" title="Redo (Ctrl+Y)">&#8635;</button>
         <!-- `js-config-only` ON THE DIVIDER TOO. [B-448] Every control to its LEFT - undo, redo,
              Show Changes, Compare File - carries that class, so with no config open they all vanish
              and this was left sitting at the toolbar's left edge separating nothing from Favorites.
@@ -5377,18 +5387,18 @@
              !important }` is a plain CSS rule already applied to <div> elsewhere, so no JS needed.
              The migration in [B-448] moved seven of these and never asked WHEN each should show.
              Moving a thing is not the same as understanding it. -->
-        <div class="ui-divider js-config-only"></div>
+        <div class="ui-divider js-config-only" data-widest="full"></div>
         <div class="fav-wrap">
-          <button id="btn-fav">Favorites &#9662;</button>
+          <button id="btn-fav" data-widest="full">Favorites &#9662;</button>
           <div id="fav-dropdown">
             <div id="fav-list"></div>
           </div>
         </div>
-        <button id="btn-new"      class="btn-neutral">&#43; New</button>
-        <button id="btn-open"     class="btn-blue">&#8593; Open</button>
-        <button id="btn-close"    class="btn-red js-config-only">&#10005; Close</button>
-        <button id="btn-save"     class="btn-green js-config-only" style="display:none">&#8595; Save</button>
-        <button id="btn-saveas"   class="btn-green js-config-only" style="display:none">&#8595; Save As</button>
+        <button id="btn-new" data-widest="full"      class="btn-neutral">&#43; New</button>
+        <button id="btn-open" data-widest="full"     class="btn-blue">&#8593; Open</button>
+        <button id="btn-close" data-widest="full"    class="btn-blue js-config-only">&#10005; Close</button>
+        <button id="btn-save" data-widest="full"     class="btn-green js-config-only" style="display:none">&#8595; Save</button>
+        <button id="btn-saveas" data-widest="full"   class="btn-green js-config-only" style="display:none">&#8595; Save As</button>
         <button id="btn-download" class="btn-green" style="display:none">&#8595; Download</button>
       </div>
       <div class="tab-btns" id="tab-btns-versions">
@@ -5400,8 +5410,8 @@
              line they take the second line as a whole, right-aligned; + Tracks / + Import and the gear stay
              on the tab line (#sf-header-adds), and Backup lives in the footer. -->
         <span class="sf-toolbar-group">
-        <button id="btn-sf-select-all" class="btn-neutral" style="display:none" title="Select every font currently visible">Select all</button>
-        <button id="btn-sf-select-in-use" class="btn-neutral" style="display:none" title="Select fonts referenced by the open config's presets">Select in-use</button>
+        <button id="btn-sf-select-all" data-widest="lib+count" class="btn-neutral" style="display:none" title="Select every font currently visible">Select all</button>
+        <button id="btn-sf-select-in-use" data-widest="lib+count" class="btn-neutral" style="display:none" title="Select fonts referenced by the open config's presets">Select in-use</button>
         <!-- [B-297] PLACEMENT WAS THE WHOLE FIX, settled on sight 2026-09-13. This lived in the
              CHIP ROW beside the New filter, where he said it "looks like a filter" and would not
              pass it - correct, because a row of filters is where you go to CHANGE THE VIEW, not to
@@ -5413,50 +5423,50 @@
              LABEL REFERENCES THE BADGE, not the mechanism. "seen" is not a clear opposite of
              "NEW" - the badge says NEW, so the action says New. His own report of the gap used the
              natural verb: "no way to clear the new tag". seenAt stays the field name in code. -->
-        <button id="btn-sf-mark-all-seen" class="btn-neutral" style="display:none">Clear New</button>
-        <button id="btn-sf-clear-selection" class="btn-neutral" style="display:none" title="Deselect all">Clear selection</button>
-        <button id="btn-sf-bulk-tag" class="btn-neutral" style="display:none" title="Edit tags shared across the selected fonts">Tags</button>
+        <button id="btn-sf-mark-all-seen" data-widest="lib+count" class="btn-neutral" style="display:none">Clear New</button>
+        <button id="btn-sf-clear-selection" data-widest="sel+count" class="btn-neutral" style="display:none" title="Deselect all">Clear selection</button>
+        <button id="btn-sf-bulk-tag" data-widest="sel+count" class="btn-neutral" style="display:none" title="Edit tags shared across the selected fonts">Tags</button>
         <!-- [B-297] The narrow half of "clear NEW in bulk": these twelve, not all 191.
              The chip beside the New filter handles the other half. -->
-        <button id="btn-sf-bulk-mark-seen" class="btn-neutral" style="display:none" title="Clear the New badge on the selected fonts">Clear New</button>
-        <button id="btn-sf-bulk-duplicate" class="btn-neutral" style="display:none" title="Duplicate the selected fonts. Each copy shares its source and is numbered (_1, _2, ...) so it doesn't collide with the original">&#10697; Duplicate</button>
+        <button id="btn-sf-bulk-mark-seen" data-widest="sel+count" class="btn-neutral" style="display:none" title="Clear the New badge on the selected fonts">Clear New</button>
+        <button id="btn-sf-bulk-duplicate" data-widest="sel+count" class="btn-neutral" style="display:none" title="Duplicate the selected fonts. Each copy shares its source and is numbered (_1, _2, ...) so it doesn't collide with the original">&#10697; Duplicate</button>
         <!-- The tracks choice sits INSIDE the Export control, not beside it: a
              separate chip did not make it clear the setting belonged to that
              button. A <button> may not contain interactive content, so the GROUP
              carries the border and the button inside it is borderless. The word
              "include" is dropped - a checkbox already means include. [B-287] -->
-        <span id="sf-export-group" class="sf-export-group btn-neutral" style="display:none">
+        <span id="sf-export-group" data-widest="sel+count" class="sf-export-group btn-neutral" style="display:none">
           <button id="btn-sf-bulk-save" class="sf-export-btn" title="Export the selected fonts to an SD card as Proffie-shaped folders, with the config's common folders and shared tracks">&#8599; SD Export</button>
         </span>
-        <button id="btn-sf-bulk-delete" class="btn-red" style="display:none" title="Delete the selected fonts">Delete</button>
+        <button id="btn-sf-bulk-delete" data-widest="sel+count" class="btn-red" style="display:none" title="Delete the selected fonts">Delete</button>
         </span>
       </div>
       <div class="tab-btns" id="tab-btns-styles">
         <!-- [B-582] Multi-select, as on Sound Fonts: Select all / in use with nothing selected, then
              what acts on the selection, each with its count. Visual view only. -->
-        <button id="btn-styles-select-all" class="btn-neutral" style="display:none" title="Select every style showing">Select all</button>
-        <button id="btn-styles-select-in-use" class="btn-neutral" style="display:none" title="Select the styles showing that the open config uses">Select in use</button>
-        <button id="btn-styles-clear-selection" class="btn-neutral" style="display:none" title="Deselect all">Clear selection</button>
-        <button id="btn-styles-bulk-tag" class="btn-neutral" style="display:none" title="Edit the tags the selected styles share">Tags</button>
-        <button id="btn-styles-bulk-creator" class="btn-neutral" style="display:none" title="Set the creator of the selected styles">Creator</button>
-        <div class="styles-tag-filter-wrap styles-create-wrap" id="styles-bulk-segment-wrap" style="display:none">
+        <button id="btn-styles-select-all" data-widest="lib+count" class="btn-neutral" style="display:none" title="Select every style showing">Select all</button>
+        <button id="btn-styles-select-in-use" data-widest="lib+count" class="btn-neutral" style="display:none" title="Select the styles showing that the open config uses">Select in use</button>
+        <button id="btn-styles-clear-selection" data-widest="sel+count" class="btn-neutral" style="display:none" title="Deselect all">Clear selection</button>
+        <button id="btn-styles-bulk-tag" data-widest="sel+count" class="btn-neutral" style="display:none" title="Edit the tags the selected styles share">Tags</button>
+        <button id="btn-styles-bulk-creator" data-widest="sel+count" class="btn-neutral" style="display:none" title="Set the creator of the selected styles">Creator</button>
+        <div class="styles-tag-filter-wrap styles-create-wrap" id="styles-bulk-segment-wrap" data-widest="sel+count" style="display:none">
           <button id="btn-styles-bulk-segment" class="btn-neutral" title="Add a style segment to the selected styles, or remove one they all use">Segments &#9662;</button>
           <div id="styles-bulk-segment-dropdown" class="styles-tag-dropdown" style="display:none"></div>
         </div>
-        <button id="btn-styles-bulk-duplicate" class="btn-neutral" style="display:none" title="Duplicate the selected styles. Each copy goes right after its original, numbered so it doesn't collide">&#10697; Duplicate</button>
-        <button id="btn-styles-bulk-delete" class="btn-red" style="display:none" title="Delete the selected styles">Delete</button>
-        <div class="ui-divider" id="divider-styles-bulk" style="display:none"></div>
-        <button id="btn-styles-undo"    class="btn-neutral" title="Nothing to undo" disabled>&#8634;</button>
-        <button id="btn-styles-redo"    class="btn-neutral" title="Nothing to redo" disabled>&#8635;</button>
-        <div class="ui-divider" id="divider-undoredo"></div>
-        <button id="btn-styles-save"    class="btn-green"   disabled title="Save Style Library">&#8595; Save</button>
-        <button id="btn-styles-discard" class="btn-red"     disabled title="Discard all unsaved changes to the Style Library">&#8617; Discard</button>
-        <button id="btn-styles-delete"  class="btn-red"     title="Delete the Style Library from JMT Studio">&#128465; Delete Library</button>
+        <button id="btn-styles-bulk-duplicate" data-widest="sel+count" class="btn-neutral" style="display:none" title="Duplicate the selected styles. Each copy goes right after its original, numbered so it doesn't collide">&#10697; Duplicate</button>
+        <button id="btn-styles-bulk-delete" data-widest="sel+count" class="btn-red" style="display:none" title="Delete the selected styles">Delete</button>
+        <div class="ui-divider" id="divider-styles-bulk" data-widest="sel" style="display:none"></div>
+        <button id="btn-styles-undo" data-widest="lib sel code"    class="btn-neutral" title="Nothing to undo" disabled>&#8634;</button>
+        <button id="btn-styles-redo" data-widest="lib sel code"    class="btn-neutral" title="Nothing to redo" disabled>&#8635;</button>
+        <div class="ui-divider" id="divider-undoredo" data-widest="lib sel code"></div>
+        <button id="btn-styles-save" data-widest="code"    class="btn-green"   disabled title="Save Style Library">&#8595; Save</button>
+        <button id="btn-styles-discard" data-widest="code" class="btn-red"     disabled title="Discard all unsaved changes to the Style Library">&#8617; Discard</button>
+        <button id="btn-styles-delete" data-widest="code"  class="btn-red"     title="Delete the Style Library from JMT Studio">&#128465; Delete Library</button>
         <!-- Append and Export act on the whole library, so they step aside while styles are selected,
              as Select all does; that also keeps the bar on one line. [B-582] -->
         <span id="styles-library-btns" style="display:contents">
-          <button id="btn-styles-append"  class="btn-blue"    title="Append another file to the current Style Library">&#8853; Append</button>
-          <button id="btn-styles-export"  class="btn-neutral" title="Export a copy">&#8599; Export</button>
+          <button id="btn-styles-append" data-widest="lib code"  class="btn-blue"    title="Append another file to the current Style Library">&#8853; Append</button>
+          <button id="btn-styles-export" data-widest="lib code"  class="btn-neutral" title="Export a copy">&#8599; Export</button>
         </span>
         <!-- Linking is the Config Manager's ("easily done" there), so it is not on this bar. Kept, hidden,
              for the code that still sets its state. [B-582] -->
@@ -5506,7 +5516,7 @@
   </div>
   <div class="meta-bar">
     <button id="btn-fav-star" title="Add to favorites" disabled>&#9734;</button>
-    <div class="meta-field">
+    <div class="meta-field" id="meta-filename">
       <label>File Name</label>
       <div class="filename-wrap">
         <input type="text" id="input-filename" placeholder="Open a file..." spellcheck="false" readonly title="Click to see recent files" />
@@ -5564,9 +5574,8 @@
          and no threshold: "Common Folder" is simply what the label reads when the
          slot happens to be called `common`. Each field still flips between the same
          three states it always had (missing-needed, single-name, dropdown).
-         `display: contents` so the generated fields are direct flex items of this
-         header row and inherit its spacing, instead of nesting a second row inside
-         one slot's width. [B-014] -->
+         One flex group with the row's 12px gap, so the fields wrap to the next line
+         together rather than one at a time. [B-014] -->
     <div class="js-config-only" id="config-slot-fields" style="display:none"></div>
     <span id="txt-convert-notice" style="display:none;margin-left:auto;font-size:0.7rem;color:#4caf50;white-space:nowrap;padding-bottom:6px;align-self:flex-end;"></span>
   </div>
@@ -22387,7 +22396,8 @@ let _helperEditorKind        = 'helper'; // 'helper' | 'segment'
 // A segment being created from a style's layer: { styleName, layer }, held only while that Create form
 // is open; on Save that style gets the segment in the layer's place. [B-177]
 let _segmentOrigin           = null;
-let _userCollapsedHelpers     = false; // set true when user manually collapses; lets rebuilds respect that choice
+// Style Blocks panel: closed by default, and the last open/closed choice is kept between launches.
+let _userCollapsedHelpers     = (() => { try { return localStorage.getItem('jmt.stylesHelpersPanel.state') !== 'open'; } catch { return true; } })();
 let _isStylesDirtyFlag     = false;
 let _stylesViewMode        = 'visual';
 let _detailEntry           = null;
@@ -26519,7 +26529,7 @@ function _buildStylesVisual() {
   // Adding one keeps its editor open across a rebuild; there is no row yet to re-open it from.
   if (_helperEditorMode !== 'add') document.getElementById('styles-helper-editor-area').classList.remove('active');
   // No panel until a helper or a segment exists (or one is being added): most libraries have
-  // neither, and Create is how the first one is made. Open unless closed by hand this session. [B-578]
+  // neither, and Create is how the first one is made. Closed by default; open or closed as last left. [B-578]
   helpersPanel.style.display = (helpers.length || segmentEntries.length || _helperEditorMode === 'add') ? '' : 'none';
   if (helpersPanel.classList.contains('collapsed') !== _userCollapsedHelpers) _setHelpersPaneCollapsed(_userCollapsedHelpers);
   {
@@ -27925,7 +27935,7 @@ function _collapseHelperEditor() {
   const divider = document.getElementById('styles-helpers-divider');
   const resizer = document.getElementById('styles-helpers-resizer');
   if (!panel || !divider || !resizer) return;
-  _setHelpersPaneCollapsed(false);
+  _setHelpersPaneCollapsed(_userCollapsedHelpers);
 
   // The strip is not one big button: its toggle opens or closes the panel, and, closed, each label
   // opens it with that group open (the other folded). [B-578]
@@ -27935,6 +27945,7 @@ function _collapseHelperEditor() {
     if (!lab && !toggle) return;
     const collapse = toggle ? !panel.classList.contains('collapsed') : false;
     _userCollapsedHelpers = collapse;
+    try { localStorage.setItem('jmt.stylesHelpersPanel.state', collapse ? 'closed' : 'open'); } catch {}
     _setHelpersPaneCollapsed(collapse);
     if (lab) _setLibOpenGroup(lab.dataset.go);
   });
@@ -32091,11 +32102,57 @@ require(['vs/editor/editor.main'], function () {
           const btnsW = btns.reduce((w, el) => w + el.scrollWidth, 0);
           if (addsDiv) { const d = btnsW > 0 ? '' : 'none'; if (addsDiv.style.display !== d) addsDiv.style.display = d; }
           const addsTail = () => { const w = widthOf(adds); return w ? w + (btnsW > 0 ? actsGap : 0) : 0; };
-          const actsW = btnsW + addsTail();
+          // The line is picked by the tab's WIDEST state (data-widest sets: library, selection, Code view),
+          // so selecting or opening a file never moves the row between lines. Each set is measured on a
+          // hidden copy of the bar with its buttons shown and every count taken as three digits.
+          const widestOf = (tb) => {
+            const sets = new Set();
+            tb.querySelectorAll('[data-widest]').forEach(el => el.dataset.widest.split(/\s+/)
+              .forEach(t => sets.add(t.replace(/\+count$/, ''))));
+            let best = 0;
+            for (const set of sets) {
+              const c = tb.cloneNode(true);
+              c.style.setProperty('display', 'flex', 'important');
+              Object.assign(c.style, { position: 'absolute', left: '-10000px', top: '0', visibility: 'hidden', flexWrap: 'nowrap' });
+              c.querySelectorAll('button, .ui-divider, [data-widest]').forEach((el) => {
+                const own = el.dataset.widest;
+                const inside = !own && el.parentElement.closest('[data-widest]');
+                if (inside) return;
+                const tokens = own ? own.split(/\s+/) : [];
+                const tok = tokens.find(t => t.replace(/\+count$/, '') === set);
+                if (!tok) { el.style.setProperty('display', 'none', 'important'); return; }
+                el.style.setProperty('display', el.tagName === 'BUTTON' ? 'inline-block' : (el.classList.contains('ui-divider') ? 'block' : 'flex'), 'important');
+                if (tok.endsWith('+count')) {
+                  const b = el.tagName === 'BUTTON' ? el : el.querySelector('button');
+                  if (b) b.textContent = b.textContent.replace(/\s*\(\d+\)/, '') + ' (999)';
+                }
+              });
+              tb.parentElement.appendChild(c);
+              best = Math.max(best, c.getBoundingClientRect().width);
+              c.remove();
+            }
+            return best;
+          };
+          const widestW = btns.reduce((w, el) => w + widestOf(el), 0);
+          const actsW = Math.max(btnsW, widestW) + addsTail();
           const linksW = widthOf(links);
-          if (leadW + actsW + (linksW ? linksW + gap : 0) <= room) { mo && mo.takeRecords(); return; }
+          // File Name (and its star): first on the line under the tabs. Its fields share that line when the
+          // buttons sit beside the tabs; when the buttons take that line, File Name stays at its left while the
+          // buttons fit beside it at full size, and moves down to start the field row when they do not.
+          const fnSlot = document.getElementById('hdr-filename-slot');
+          const fnStar = document.getElementById('btn-fav-star');
+          const fnField = document.getElementById('meta-filename');
+          const meta = document.querySelector('.meta-bar');
+          const placeFilename = (up) => {
+            if (!fnSlot || !fnStar || !fnField || !meta) return;
+            hdr.classList.toggle('hdr-filename-up', up);
+            if (up && fnField.parentElement !== fnSlot) fnSlot.append(fnStar, fnField);
+            if (!up && fnField.parentElement !== meta) meta.prepend(fnStar, fnField);
+          };
+          const onConfig = btns.some(el => el.id === 'tab-btns-config');
+          if (leadW + actsW + (linksW ? linksW + gap : 0) <= room) { placeFilename(false); mo && mo.takeRecords(); mo2 && mo2.takeRecords(); return; }
           hdr.classList.add('hdr-actions-own-line');
-          const lineRoom = room + 36;   // the own line reaches the normal edge (see the CSS)
+          let lineRoom = room + 36;   // the own line reaches the normal edge (see the CSS)
           // Measured from the buttons themselves: a right-aligned row that overflows does so to the left,
           // which its own scrollWidth does not count.
           const natural = () => btns.reduce((w, el) => {
@@ -32108,6 +32165,14 @@ require(['vs/editor/editor.main'], function () {
             const g = parseFloat(getComputedStyle(el).columnGap || 6) || 6;
             return w + kids.reduce((a, k) => a + k.getBoundingClientRect().width + g, 0);
           }, 0);
+          // File Name stays up beside the buttons only while they fit there with their full labels; otherwise it
+          // goes back to the start of the field row and the buttons keep the whole line as one group.
+          {
+            const fnW = (fnStar ? fnStar.getBoundingClientRect().width : 0) + (fnField ? fnField.getBoundingClientRect().width : 0) + 12 - 13;
+            const up = onConfig && natural() + addsTail() + fnW + actsGap <= lineRoom;
+            placeFilename(up);
+            if (up) lineRoom -= fnW + actsGap;
+          }
           for (let lvl = 1; lvl <= steps.length && natural() + addsTail() > lineRoom; lvl++) label(lvl);
           // Then the adds, one at a time, the last button (Import, Add Style) last.
           if (natural() + addsTail() > lineRoom) hdr.classList.add('sf-adds-compact-1');
@@ -32123,8 +32188,10 @@ require(['vs/editor/editor.main'], function () {
             if (leadW + widthOf(links) > room) hdr.classList.replace('hdr-links-tight', 'hdr-links-down');
           }
           mo && mo.takeRecords();
+          mo2 && mo2.takeRecords();
         };
         let mo = null;
+        let mo2 = null;   // the field row: shared folder fields come and go as the config changes
         window._fitHeaderLines = fit;
         // [NOTE-021] Filter-row dividers: shown between groups on one line, hidden on a group that wrapped.
         const fitDividers = (bar) => {
@@ -32152,6 +32219,11 @@ require(['vs/editor/editor.main'], function () {
           new ResizeObserver(() => fit()).observe(hdr);
           mo = new MutationObserver(() => fit());
           mo.observe(hdr, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+          const meta = document.querySelector('.meta-bar');
+          if (meta) {
+            mo2 = new MutationObserver(() => fit());
+            mo2.observe(meta, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+          }
           fit();
         };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
@@ -32406,29 +32478,24 @@ require(['vs/editor/editor.main'], function () {
         } catch {}
         return false;
       };
-      // ── Sidecar visibility rule ──────────────────────────
-      // Delta-driven: the rule's verdict (should-be-open vs should-be-collapsed)
-      // is recomputed at app launch, on common imports/deletes, and on config
-      // changes. The sidecar only changes state when the verdict TRANSITIONS —
-      // a mid-session user toggle stays put until the underlying conditions
-      // change.
-      //   Open when: at least one common exists OR the open config has a preset
-      //              whose font references ";common" (case-insensitive)
-      //   Collapsed otherwise
-      // _sfPrevSidecarRuleVerdict tracks the last computed value so the delta
-      // check works. null means "no prior computation" — handled as a force.
+      // ── Sidecar visibility ───────────────────────────────
+      // Open by default; the last open/closed choice (the divider toggle) is kept between launches and
+      // applied once at launch. _sfShouldSidecarBeOpen is still computed (open when a common exists or
+      // the config references a shared folder) but no longer moves the panel.
       let _sfPrevSidecarRuleVerdict = null;
       let _sfSidecarLaunchApplied = false;
       const _sfShouldSidecarBeOpen = () => {
         if (_sfCommons.length > 0) return true;
         return _sfConfigWantsCommon();
       };
+      // 2026-11-30: open by default, and the last open/closed choice is kept between launches. The
+      // verdict below no longer moves the panel; the remembered choice (or open) is applied at launch.
       const _sfApplySidecarRule = ({ force = false } = {}) => {
-        const verdict = _sfShouldSidecarBeOpen();
-        const prev = _sfPrevSidecarRuleVerdict;
-        _sfPrevSidecarRuleVerdict = verdict;
-        // Only mutate state on a real transition or a forced launch-time apply.
-        if (!force && prev === verdict) return;
+        _sfPrevSidecarRuleVerdict = _sfShouldSidecarBeOpen();
+        if (!force) return;
+        let remembered = null;
+        try { remembered = localStorage.getItem('jmt.commonFolders.state'); } catch {}
+        const verdict = remembered ? remembered === 'open' : true;
         const panel = document.getElementById('sf-common-sidecar');
         if (!panel) return;
         _sfCommonSidecarCollapsed = !verdict;
@@ -32951,7 +33018,7 @@ require(['vs/editor/editor.main'], function () {
         // "contents", not '' - the generated fields have to be direct flex items of the
         // header row so they inherit its spacing, rather than nesting a second row
         // inside one slot's width.
-        host.style.display = 'contents';
+        host.style.display = 'flex';
       };
 
       // Same slots -> render now, so toggling a shared folder on a preset updates the
@@ -58297,6 +58364,7 @@ require(['vs/editor/editor.main'], function () {
         const panel = document.getElementById('sf-common-sidecar');
         if (!panel) return;
         _sfCommonSidecarCollapsed = !_sfCommonSidecarCollapsed;
+        try { localStorage.setItem('jmt.commonFolders.state', _sfCommonSidecarCollapsed ? 'closed' : 'open'); } catch {}
         panel.classList.toggle('collapsed', _sfCommonSidecarCollapsed);
         // Clear any drag-set inline width when collapsing so the CSS rule
         // (.collapsed { width: 20px }) wins. Same trick the preset sidecar
@@ -61806,6 +61874,8 @@ require(['vs/editor/editor.main'], function () {
     'use strict';
 
     let _sidecarOpen         = false;
+    // Open by default; a close is remembered (and a later open forgets it), so it starts closed next launch too.
+    let _sidecarClosedByUser = (() => { try { return localStorage.getItem('jmt.presetSidebar') === 'closed'; } catch { return false; } })();
     let _parseResult         = null;
     let _activeArrayIndex    = 0;
     let _selectedPresetIndex = 0;
@@ -61953,6 +62023,8 @@ require(['vs/editor/editor.main'], function () {
 
     async function _openSidecar() {
       _sidecarOpen = true;
+      _sidecarClosedByUser = false;
+      try { localStorage.removeItem('jmt.presetSidebar'); } catch {}
       const el = document.getElementById('preset-sidecar');
       el.classList.add('open');
       el.classList.remove('collapsed');
@@ -61974,6 +62046,8 @@ require(['vs/editor/editor.main'], function () {
     }
     function _closeSidecar() {
       _sidecarOpen = false;
+      _sidecarClosedByUser = true;
+      try { localStorage.setItem('jmt.presetSidebar', 'closed'); } catch {}
       _closeSlotArgEdit();
       _clearPresetHighlight();
       document.getElementById('preset-array-rename-row')?.classList.remove('active');
@@ -62616,6 +62690,8 @@ require(['vs/editor/editor.main'], function () {
       _sfLastUsedStyleWriteBackTimer = setTimeout(() => {
         if (typeof _sfWriteBackLastUsedStyles === 'function') _sfWriteBackLastUsedStyles();
       }, 500);
+      // Open by default: the first time a config with presets is showing, unless it was last closed.
+      if (!_sidecarOpen && !_sidecarClosedByUser && _parseResult?.arrays?.some(a => a.presets?.length)) { _openSidecar(); return; }
       if (!_sidecarOpen) return;
       _syncToLibraryBar();
       if (_editingSlot) { _refreshBladeSectionLabel(); return; }
