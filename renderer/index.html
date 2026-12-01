@@ -4624,6 +4624,7 @@
   .style-card-color-name { font-size: 0.58rem; line-height: 1; color: var(--c-text-muted); }
   .style-color-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; overflow: hidden; line-height: 0; background-size: cover; box-shadow: 0 0 0 1px var(--c-border-strong); }
   .style-color-dot canvas { pointer-events: none; clip-path: circle(50% at 50% 50%); }
+  .sf-last-style-colors { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; }
   .detail-color { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--c-text-muted); cursor: pointer; }
   .detail-color:hover { color: var(--c-text); }
   .detail-colors-wrap { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 4px; align-items: center; flex: 1; }
@@ -13714,6 +13715,17 @@ function _validatePresetIdentifiers() {
 // library entry, update that entry's linkedStyleLibraryEntry to match.
 // Silent side-effect of save: errors are swallowed (we don't want a
 // metadata write hiccup to block the user's main save flow).
+// A blade slot's color string: the text inside StylePtr<...>("...") when that is all the parens
+// hold, else ''. [B-738] Mirrors presetParser's canCarryColors: a slot with any other argument
+// shape cannot have its colors carried to another preset as a plain string.
+function _sfSlotColorString(slot) {
+  if (!slot || slot.wrapper !== 'StylePtr') return '';
+  const text = String(slot.argText || '').replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  if (!/^"[^"\\]*"$/.test(text)) return '';
+  return (slot.colorArg || '').trim();
+}
+window._sfSlotColorString = _sfSlotColorString;
+
 async function _sfWriteBackLastUsedStyles() {
   try {
     if (typeof presetParser === 'undefined' || !presetParser) return;
@@ -13760,7 +13772,12 @@ async function _sfWriteBackLastUsedStyles() {
           if (libStyleSet.size === 0) continue;
           if (!libStyleSet.has(styleName)) continue;
         }
-        fontToStyle.set(font, styleName);
+        // THE COLOR GOES WITH THE NAME. [B-738] One style can run on several fonts in
+        // different colors, and the color lives in the StylePtr's quoted argument string, not
+        // in the style. Recording only the name brought every font back in the default color.
+        // Only a plain StylePtr string can carry it (the same rule the library's color merge
+        // uses); anything else records no colors rather than a guess.
+        fontToStyle.set(font, { name: styleName, colors: _sfSlotColorString(slot0) });
       }
     }
     if (fontToStyle.size === 0) return;
@@ -13771,14 +13788,15 @@ async function _sfWriteBackLastUsedStyles() {
       const desired = fontToStyle.get(e.name);
       if (!desired) continue;
       const current = (e.meta && e.meta.linkedStyleLibraryEntry || '').toString();
-      if (current === desired) continue;
-      updates.push({ name: e.name, value: desired });
+      const curColors = (e.meta && e.meta.linkedStyleColors || '').toString();
+      if (current === desired.name && curColors === desired.colors) continue;
+      updates.push({ name: e.name, value: desired.name, colors: desired.colors });
     }
     if (updates.length === 0) return;
     await Promise.allSettled(updates.map(u =>
       window.electronAPI.updateEntryMeta({
         currentName: u.name,
-        updates: { linkedStyleLibraryEntry: u.value },
+        updates: { linkedStyleLibraryEntry: u.value, linkedStyleColors: u.colors },
       }).catch(() => {})
     ));
     // Refresh the entries cache so the Sound Fonts view (and the
@@ -40532,6 +40550,21 @@ require(['vs/editor/editor.main'], function () {
               } else if (styles.includes(stored)) {
                 _sfEntryDetailEls.lastStyleDisplay.textContent = stored;
                 _sfEntryDetailEls.lastStyleDisplay.classList.remove('ghost-selected');
+                // The colors it was last used in, as dots after the name. [B-738]
+                const cols = String(_sfDetailEdit.lastUsedStyleColors || '').split(/\s+/)
+                  .map(t => t.match(/^(\d+),(\d+),(\d+)$/)).filter(Boolean);
+                if (cols.length && window.styleArgResolver) {
+                  const wrap = document.createElement('span');
+                  wrap.className = 'sf-last-style-colors';
+                  wrap.title = 'The colors this style was last used in with this font';
+                  for (const c of cols) {
+                    const dot = document.createElement('span');
+                    dot.className = 'style-color-dot';
+                    dot.style.background = window.styleArgResolver.proffieToCSS(+c[1], +c[2], +c[3]);
+                    wrap.appendChild(dot);
+                  }
+                  _sfEntryDetailEls.lastStyleDisplay.appendChild(wrap);
+                }
               } else {
                 _sfEntryDetailEls.lastStyleDisplay.textContent = `${stored} (not in library)`;
                 _sfEntryDetailEls.lastStyleDisplay.classList.add('ghost-selected');
@@ -41446,6 +41479,13 @@ require(['vs/editor/editor.main'], function () {
           // with this font on blade 1 in the most recent config save.
           // Auto-updates on config save; user can manually override here.
           lastUsedStyleName: (m.linkedStyleLibraryEntry || '').toString(),
+          // The colors that style was last used in [B-738], and the name as it was on open:
+          // a Save writes the colors only when the name changed here (clearing them, since
+          // their positions belong to the old style), so it never puts back colors a config
+          // save recorded while this window was open.
+          lastUsedStyleColors: (m.linkedStyleColors || '').toString(),
+          lastUsedStyleNameAtOpen: (m.linkedStyleLibraryEntry || '').toString(),
+          lastUsedStyleColorsAtOpen: (m.linkedStyleColors || '').toString(),
         };
         _sfDetailDirty = false;
         if (_sfEntryDetailEls.saveBtn) _sfEntryDetailEls.saveBtn.disabled = true;
@@ -41856,6 +41896,8 @@ require(['vs/editor/editor.main'], function () {
           // "Last used style" — stored on the legacy linkedStyleLibraryEntry
           // field for back-compat with existing entry meta on disk.
           linkedStyleLibraryEntry: _sfDetailEdit.lastUsedStyleName || '',
+          ...(((_sfDetailEdit.lastUsedStyleName || '') !== (_sfDetailEdit.lastUsedStyleNameAtOpen || ''))
+            ? { linkedStyleColors: '' } : {}),   // [B-738]
         };
         const res = await window.electronAPI.updateEntryMeta({
           currentName: _sfDetailOriginalName,
@@ -42253,6 +42295,9 @@ require(['vs/editor/editor.main'], function () {
         const v = (val || '').trim();
         if (v !== (_sfDetailEdit.lastUsedStyleName || '')) {
           _sfDetailEdit.lastUsedStyleName = v;
+          // A different style: the saved colors were positions in the old one. [B-738]
+          _sfDetailEdit.lastUsedStyleColors = (v === (_sfDetailEdit.lastUsedStyleNameAtOpen || ''))
+            ? (_sfDetailEdit.lastUsedStyleColorsAtOpen || '') : '';
           _sfMarkDetailDirty();
         }
         _sfEndLastStyleEdit();
@@ -55887,13 +55932,19 @@ require(['vs/editor/editor.main'], function () {
       // the old one back.
       const _sfPairFontsWithStyle = async (fontNames, styleName) => {
         for (const name of fontNames) {
-          try {
-            await window.electronAPI.updateEntryMeta({ currentName: name, updates: { linkedStyleLibraryEntry: styleName } });
-          } catch { continue; }
           const e = _sfAllEntries.find(x => x.name === name);
-          if (e) e.meta = { ...(e.meta || {}), linkedStyleLibraryEntry: styleName };
+          // A different style drops the saved colors: they were positions in the old one. [B-738]
+          const changed = ((e && e.meta && e.meta.linkedStyleLibraryEntry) || '') !== styleName;
+          const updates = changed ? { linkedStyleLibraryEntry: styleName, linkedStyleColors: '' }
+                                  : { linkedStyleLibraryEntry: styleName };
+          try {
+            await window.electronAPI.updateEntryMeta({ currentName: name, updates });
+          } catch { continue; }
+          if (e) e.meta = { ...(e.meta || {}), ...updates };
           if (_sfDetailEdit && _sfDetailEdit.name === name) {
             _sfDetailEdit.lastUsedStyleName = styleName;
+            _sfDetailEdit.lastUsedStyleNameAtOpen = styleName;
+            if (changed) { _sfDetailEdit.lastUsedStyleColors = ''; _sfDetailEdit.lastUsedStyleColorsAtOpen = ''; }
             _sfRefreshDisplayValues();
           }
         }
@@ -63799,7 +63850,14 @@ require(['vs/editor/editor.main'], function () {
         // style by hand. The comment that used to sit here claimed a bare
         // `StyleName()` was what the picker produced; it is not, and emitting
         // that wrote an expression the parser could not read as a style.
-        const expr = _jmtStyleSlotExpr(linkedName);
+        let expr = _jmtStyleSlotExpr(linkedName);
+        // THE SAVED COLORS GO BACK INTO THE QUOTES. [B-738] Recorded on the last config save
+        // beside the name; without them the style comes back in its default color. Only a
+        // plain string is written, and only into the plain StylePtr<Name>() shape built above.
+        const savedColors = (entry.meta && entry.meta.linkedStyleColors || '').toString().trim();
+        if (savedColors && !/["\\]/.test(savedColors) && /^StylePtr<[\s\S]*>\(\)$/.test(expr)) {
+          expr = `${expr.slice(0, -2)}("${savedColors}")`;
+        }
         // Only replace an existing blade-1 slot. When blade 1 doesn't
         // exist at all (preset has zero styles), skip auto-populate
         // and leave the user to use the regular missing-slot click

@@ -542,6 +542,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
         : [],
       tags: initialTags,
       linkedStyleLibraryEntry: (metadata && metadata.linkedStyleLibraryEntry) || null,
+      linkedStyleColors: (metadata && metadata.linkedStyleColors) || '',   // [B-738]
       purchased: !!(metadata && metadata.purchased),
       author: (metadata && metadata.author) || '',
       acquisitionDate: (metadata && metadata.acquisitionDate)
@@ -880,6 +881,7 @@ async function duplicateEntry({ userData, sourceName, newName, mode = 'current' 
       userNotes: srcMeta.userNotes || '',
       purchased: !!srcMeta.purchased,
       linkedStyleLibraryEntry: srcMeta.linkedStyleLibraryEntry || null,
+      linkedStyleColors: srcMeta.linkedStyleColors || '',   // [B-738]
     };
     const r = await createEntry({
       userData,
