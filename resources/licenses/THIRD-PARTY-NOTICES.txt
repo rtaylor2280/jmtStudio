@@ -47,6 +47,11 @@ serialport (@serialport/bindings-cpp 13.0.0)
   Copyright 2010 Christopher Williams. https://serialport.io/
   Licence: MIT (serialport-MIT.txt)
 
+Material Icons (arrow_back, arrow_forward, refresh)
+  The back, forward and reload buttons in JMT Studio's browser window.
+  Copyright Google LLC. https://github.com/google/material-design-icons
+  Licence: Apache License 2.0 (Apache-2.0.txt)
+
 JMT plugin: Proffieboard Arduino core system library (libstm32l433.a, libstm32l452.a)
   Replacement builds of the board-support core's system library (based on Thomas Roell's Arduino
   STM32L4 core; not ProffieOS) with a fix for USB Mass Storage above 4 GiB, built from the core's
