@@ -158,9 +158,9 @@ function ok(name, cond, extra) {
      /const live = _liveSlot\(slot\);\s*\r?\n\s*if \(!live\) return;/.test(reset),
      'expected a hard refusal, not `|| slot`');
 
-  // The colour picker reads the slot text before replacing inside it. That read has
+  // The color picker reads the slot text before replacing inside it. That read has
   // to come from the re-derived range or it reads one region and writes another.
-  ok('the colour picker reads from the re-derived range',
+  ok('the color picker reads from the re-derived range',
      /_liveSlot\(slot\) \|\| slot;[\s\S]{0,400}?_slotRangeNow/.test(html));
 }
 

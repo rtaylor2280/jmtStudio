@@ -425,7 +425,7 @@ function _vpRenderDetail(v) {
   // File tree — start inside ProffieOS/
   // Provenance is warmed BEFORE the tree is built, not alongside it. The rows read
   // it synchronously, so a fetch racing the render paints every prop in the default
-  // colour and only corrects on the next repaint - which looks like the feature not
+  // color and only corrects on the next repaint - which looks like the feature not
   // working rather than like a race.
   const treeEl = document.getElementById('vp-tree');
   _vpWarmAddedProps(v.name).then(() => _vpInitVersionTree(v.name, treeEl));
@@ -966,7 +966,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
 // The context menu deliberately does NOT read this cache - it re-fetches. A menu
 // opens on demand and must answer for the state right now; a row is painted in bulk
 // and cannot await. Two readers, two correct answers, and the difference is the cost
-// of being wrong: a stale ROW is the wrong colour until the next render, a stale MENU
+// of being wrong: a stale ROW is the wrong color until the next render, a stale MENU
 // offers to delete something that is not there.
 let _vpAddedPropsCache = Object.create(null);
 
@@ -984,7 +984,7 @@ async function _vpWarmAddedProps(versionName) {
 
 // Anything that changes what is in a props folder invalidates this. Called from the
 // import, copy and remove paths rather than left to the next full render, because
-// the row colour is the only thing on screen that reports provenance.
+// the row color is the only thing on screen that reports provenance.
 function _vpForgetAddedProps(versionName) {
   if (versionName) delete _vpAddedPropsCache[versionName];
   else _vpAddedPropsCache = Object.create(null);
@@ -1139,9 +1139,9 @@ async function _vpLoadTree(versionName, subPath, container, depth) {
       `;
       const filePath = subPath ? `${subPath}/${entry.name}` : entry.name;
       row.title = `Click to view ${entry.name}`;
-      // A prop the user brought here reads in JMT blue, the marker colour this app
+      // A prop the user brought here reads in JMT blue, the marker color this app
       // already uses everywhere for a file the user touched rather than one that
-      // shipped (ui-conventions: the Customized badge, "the marker's colour
+      // shipped (ui-conventions: the Customized badge, "the marker's color
       // everywhere else"). [B-446]
       // The knowledge was already there - addedProps decides whether Remove and
       // Copy are even offered - so this exposes a fact the menu was already acting
@@ -1632,7 +1632,7 @@ async function _vpImportProp(v, opts) {
   // _vpRenderDetail starts `_vpWarmAddedProps(...).then(buildTree)`. Clearing the
   // cache on the line AFTER that call runs synchronously, lands between the fetch and
   // its .then(), and the tree then paints from an empty cache - every prop in the
-  // default colour, with the context menu correctly offering Delete on a row that
+  // default color, with the context menu correctly offering Delete on a row that
   // does not look added. The guard defeated the thing it was guarding. [B-446]
   _vpForgetAddedProps();
   // THE VERSION NAME STAYS. I cut it on 2026-10-04 to make the toast fit one line, and he

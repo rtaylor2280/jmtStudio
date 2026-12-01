@@ -285,7 +285,7 @@ for (const fn of EJECT_HELPERS) {
 
   ok('the status dot greys once ejected',
      /_sdReport\.ejected && _sdReport\.card === c/.test(H),
-     'a live-status colour on a released volume asserts something the dialog can no longer know');
+     'a live-status color on a released volume asserts something the dialog can no longer know');
   ok('the header keeps the card name and gains a DISCONNECTED badge',
      /sd-disconnected-badge[^`]*DISCONNECTED/.test(H),
      'his ask: the header stays and says what it WAS, with an indicator after the name');

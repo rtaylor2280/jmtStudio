@@ -110,15 +110,15 @@ console.log('2c. arithmetic the editor cannot read');
     && /encodeURIComponent\(forEditor\)/.test(html));
 }
 
-console.log("2d. the preset's colours, written in");
+console.log("2d. the preset's colors, written in");
 {
   const sandbox = {};
   new Function('window', fs.readFileSync(path.join(__dirname, '..', 'renderer', 'effect-args.js'), 'utf8'))(sandbox);
   const apply = new Function('window', `${fn('_applyStyleArgs')}\nreturn _applyStyleArgs;`)(sandbox);
   const s = 'Layers<RgbArg<BASE_COLOR_ARG,DeepSkyBlue>,Mix<Int<1285>,Black,RgbArg<BASE_COLOR_ARG,Rgb<0,135,255>>>,RgbArg<CLASH_COLOR_ARG,White>>';
-  check('the bare r,g,b string sets the base colour everywhere it is used, others keep their default',
+  check('the bare r,g,b string sets the base color everywhere it is used, others keep their default',
     apply(s, '"65535,0,0"') === 'Layers<Rgb<255,0,0>,Mix<Int<1285>,Black,Rgb<255,0,0>>,RgbArg<CLASH_COLOR_ARG,White>>', apply(s, '"65535,0,0"'));
-  check('the slot format: base and clash, a colour off the 257 grid as Rgb16',
+  check('the slot format: base and clash, a color off the 257 grid as Rgb16',
     apply(s, '"0,0,65535 ~ ~ ~ ~ ~ ~ ~ ~ 1000,2000,3000"') === 'Layers<Rgb<0,0,255>,Mix<Int<1285>,Black,Rgb<0,0,255>>,Rgb16<1000,2000,3000>>',
     apply(s, '"0,0,65535 ~ ~ ~ ~ ~ ~ ~ ~ 1000,2000,3000"'));
   check('an int argument', apply('Mix<IntArg<STYLE_OPTION_ARG,0>,Red,Blue>', '"~ ~ 2"') === 'Mix<Int<2>,Red,Blue>', apply('Mix<IntArg<STYLE_OPTION_ARG,0>,Red,Blue>', '"~ ~ 2"'));

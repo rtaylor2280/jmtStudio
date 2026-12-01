@@ -14,7 +14,7 @@
     /* NEW = never seen. Third named accent, added 2026-09-02 with the NEW
        badge. Green reads as "fresh, you have not looked" beside amber's
        "something is wrong". It was partly spoken for by the free tag; that
-       chip takes a colour of its own when [B-146] renames it. [B-213] */
+       chip takes a color of its own when [B-146] renames it. [B-213] */
     --jmt-green:      #3f9d52;
     --c-bg:           #111111;
     --c-bg-toolbar:   #0e0e0e;
@@ -439,7 +439,7 @@
      than the buttons', reading as a heavy full-height rule.
      THIS IS THE ONLY DIVIDER CLASS. Two older ones existed - `.toolbar-divider`
      (stretch, Config Manager toolbar) and `.sf-toolbar-divider` (fixed 18px but on
-     the weaker border colour, Sound Fonts toolbar). Both were the same thing under
+     the weaker border color, Sound Fonts toolbar). Both were the same thing under
      different names, which is exactly why nobody could tell there was a convention
      to follow; a third was nearly added before the duplication was noticed. Migrated
      and DELETED 2026-09-30 [B-448], so reaching for the wrong one is now a broken
@@ -529,7 +529,7 @@
      danger background is inherited by every option, so opening the dropdown
      showed the whole list on red - which reads as "all of these are wrong"
      rather than "this field disagrees with the board".
-     `.field-changed` already resets `option` colour for exactly this reason
+     `.field-changed` already resets `option` color for exactly this reason
      (see above); .field-error simply never got the equivalent. (2026-08-15) */
   .field-error option,
   .version-missing option,
@@ -888,8 +888,8 @@
   /* ── DISCONNECTED, after the card name once it has been ejected ── [B-424, 2026-09-30]
      GEOMETRY COPIED FROM `.sf-card-new-badge`, NOT INVENTED. That is the house "small uppercase
      pill after a name" and it is already on screen in the Sound Fonts grid, so a second set of
-     metrics would read as a different kind of thing. Only the colour differs: muted rather than
-     green, because this badge reports an ABSENCE and every coloured badge in this app reports a
+     metrics would read as a different kind of thing. Only the color differs: muted rather than
+     green, because this badge reports an ABSENCE and every colored badge in this app reports a
      state the thing currently has. */
   .sd-disconnected-badge { font-size: 0.6rem; font-weight: 700; letter-spacing: .06em;
                            color: var(--c-text-dim); border: 1px solid var(--c-border-faint);
@@ -901,7 +901,7 @@
   .sf-entry-files-row.sd-clickable { cursor: pointer; }
   /* Corruption marks in the SD browser: red accent (not a lighter/disabled
      look) + a warning glyph, with the specific reason in the tooltip. */
-  /* Corruption is one colour everywhere: the row name, the mark beside it, and the
+  /* Corruption is one color everywhere: the row name, the mark beside it, and the
      card-summary flag that stands for both. Was a hardcoded #e5534b, which is the
      same red in both themes and goes washy on the light one; --c-danger-text is
      #e55 on dark and #b82020 on light. */
@@ -1394,9 +1394,9 @@
   /* A failure summary's FIRST line is what happened; the rest is what to do.
      Splitting the emphasis is a general rule, not per-message styling - it needs
      no knowledge of the text, so it improves every failure equally.
-     Deliberately NO colour here: this modal already carries the error state twice
+     Deliberately NO color here: this modal already carries the error state twice
      (red title, red bar), and a third red inside the sentence competes with them
-     and makes the block harder to scan rather than easier. Colour is doing its
+     and makes the block harder to scan rather than easier. Color is doing its
      job as state; the body's job is content. tabular-nums because the numbers -
      byte counts - are the point of the message. (2026-08-15) */
   #bm-status .bm-status-lead {
@@ -1422,7 +1422,7 @@
                     background: #1a2a3a; color: #4af; border: 1px solid #2a4a6a; }
   #bm-abort       { background: var(--c-danger-bg);  color: var(--c-danger-text);  border: 1px solid var(--c-danger-border); }
   #bm-close       { background: var(--c-success-bg); color: var(--c-success-text); border: 1px solid var(--c-success-border); }
-  /* A FIX the user opts into (driver install, WebUSB repair): JMT blue, the modal's one action colour. */
+  /* A FIX the user opts into (driver install, WebUSB repair): JMT blue, the modal's one action color. */
   #bm-dfu-setup, #bm-webusb-fix { background: var(--jmt-blue); color: #fff; border: 1px solid #0a6abf; }
   /* Working, not unavailable: keep it readable; the busy dots say what is happening. [B-660] */
   #bm-webusb-fix:disabled { opacity: 1; cursor: progress; }
@@ -2547,7 +2547,7 @@
     opacity: 0.85;
   }
   #vp-file-modal-search-btn:hover { background: var(--c-bg-hover); color: var(--c-text); opacity: 1; border-color: var(--c-border-strong); }
-  /* Same geometry as the Search button beside it, but carries .btn-blue's colours
+  /* Same geometry as the Search button beside it, but carries .btn-blue's colors
      because it mutates the open config rather than just driving the viewer. */
   #vp-file-modal-link-prop-btn {
     background: #1a2a3a;
@@ -2633,7 +2633,7 @@
   .styles-search-count { white-space: nowrap; }
   /* A group's leading divider shows while it sits beside the group before it, and hides when it starts a line. */
   .fg-divider.fg-divider-off { display: none; }
-  /* Linux serial / udev notices carry inline dark-amber colours; in light mode they take a light amber. */
+  /* Linux serial / udev notices carry inline dark-amber colors; in light mode they take a light amber. */
   .light-mode #linux-serial-notice, .light-mode #linux-udev-notice { background: #fff6e0 !important; border-color: #e0b060 !important; color: #6b4a00 !important; }
   .light-mode #linux-serial-cmd, .light-mode #linux-udev-cmd { color: #8a5a00 !important; }
   .light-mode #linux-serial-copy, .light-mode #linux-udev-copy { color: #8a5a00 !important; }
@@ -2727,7 +2727,7 @@
   .sf-card-tag.active { color: var(--jmt-blue); background: rgba(0,130,255,0.1); border-color: rgba(0,130,255,0.35); }
   .sf-card-tag.purchased { color: var(--jmt-blue); border-color: rgba(0,130,255,0.35); background: rgba(0,130,255,0.08); }
   .sf-card-tag.free { color: #7c5; border-color: rgba(120,200,80,0.35); background: rgba(120,200,80,0.10); }
-  /* The card's half of the computed tag - see .sf-tag-chip.computed for the colour reasoning.
+  /* The card's half of the computed tag - see .sf-tag-chip.computed for the color reasoning.
      NO `cursor: default` HERE, AND THE FIRST CUT HAD IT - caught 2026-10-08:
      *"when I hover over the other cards I get a different mouse pointer but not this one...
      shouldn't it act the same from this card view?"* That is right, and the error was conflating
@@ -2952,7 +2952,7 @@
   #sf-legend.sf-legend-stacked #sf-backup-wrap { grid-column: 1; grid-row: 2; }
   #sf-legend.sf-legend-stacked #sf-lib-size { grid-column: 2; grid-row: 2; justify-self: end; }
   /* Narrow window: the figures and the centered legend would collide, and the legend is the one
-     that explains the card colours the user is looking at right now. The column collapses to
+     that explains the card colors the user is looking at right now. The column collapses to
      zero width, so the legend stays centered. */
 
   /* In-use indicator — font directory matches a preset's font in the open
@@ -3209,7 +3209,7 @@
      shared progress-line component already does, and the element now carries that
      class. What is left is genuinely local: a smaller face, its own margin, and a
      single-line height pin. These stay !important because `.modal p` outranks a
-     bare class on font/colour/margin; the WRAP guarantee needs no !important because
+     bare class on font/color/margin; the WRAP guarantee needs no !important because
      `.modal p.sf-import-progress-detail` beats it honestly. */
   #modal-sf-backup-progress .sf-backup-progress-item-name { font-size: 0.78rem !important; color: var(--c-text-sub) !important; margin: 0 0 20px 0 !important; min-height: 1em !important; max-height: 1.4em !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
   /* [B-293] The per-modal clamp that used to sit here is DELETED. It was five
@@ -3338,7 +3338,7 @@
   .sf-bulk-review-breakdown .br-val   { color: var(--c-text); font-weight: 500; font-variant-numeric: tabular-nums; }
   .sf-bulk-review-breakdown .br-fail-list { font-size: 0.76rem; color: var(--c-text-dim); margin-top: 8px; list-style: none; padding-left: 0; }
   /* Damage is stated in the same red as the detail it summarises (.g-corrupt-note),
-     never a milder colour: a summary that reads calmer than the row it stands for is
+     never a milder color: a summary that reads calmer than the row it stands for is
      the finding painted two ways. (2026-09-01 on the card report; same call here
      2026-09-09 — "I think it should always be red.") */
   .sf-bulk-review-breakdown .br-row.br-danger .br-label,
@@ -3493,7 +3493,7 @@
   .sf-review-candidate-row .cand-badge.multi-board { color: var(--jmt-blue); border-color: rgba(0,130,255,0.35); background: rgba(0,130,255,0.08); }
   .sf-review-candidate-row .cand-badge.nested { color: #cb6; border-color: rgba(204,180,100,0.35); background: rgba(204,180,100,0.08); }
   .sf-review-candidate-row .cand-badge.alt-version { color: var(--c-text-sub); border-color: var(--c-border-faint); background: var(--c-bg-inset); font-style: italic; }
-  /* Customized rows in the import review ([B-311]): JMT blue, the same colour
+  /* Customized rows in the import review ([B-311]): JMT blue, the same color
      the Customized marker wears everywhere else in the app. */
   .sf-review-candidate-row .cand-badge.customized { color: var(--jmt-blue); border-color: rgba(0,130,255,0.35); background: rgba(0,130,255,0.08); }
   /* Duplicate-recognition note (async). GREEN = already owned (good news),
@@ -3643,9 +3643,9 @@
      the parent's, it does not replace it. */
   .g-track input[type="checkbox"]:disabled { cursor: default; }
   /* THESE WERE UNSTYLED NATIVE INPUTS until 2026-09-01 — font and padding only,
-     no background, no colour, no border — so they rendered with Chromium's white
+     no background, no color, no border — so they rendered with Chromium's white
      box and black text in BOTH themes. That is what made the fields read as three
-     different colours down the column: a white field faded by row opacity lands on
+     different colors down the column: a white field faded by row opacity lands on
      a different grey at every level. Same failure the .sf-libpick-row checkbox
      comment describes, one control over.
      Matched to the sibling inputs in this same modal (.sf-guided-row .g-fld input)
@@ -3665,7 +3665,7 @@
      mix rather than a fixed grey so it is literally "the normal text at N%", which
      is the dial to turn: raise the number to make it easier to see, lower it to
      push it further back. Not `opacity`, which would take the field's background
-     with it and put the three-colour problem straight back. */
+     with it and put the three-color problem straight back. */
   .g-track.dup-choice .g-track-name { color: color-mix(in srgb, var(--c-text) 35%, transparent); }
   /* Text that acts, styled the way every other inline link in the app is: JMT blue,
      underlined, pointer. A <button> rather than an <a href="#"> because it moves you
@@ -3810,7 +3810,7 @@
   .sf-files-section { flex: 1 1 auto; min-height: 130px; display: flex; flex-direction: column; }
   /* Customized marker [B-304]. Left-aligned under the browser so it reads as a
      caption on the files it describes, and in JMT blue because the next step marks
-     the changed files and folders in that same blue - the colour is what ties the
+     the changed files and folders in that same blue - the color is what ties the
      summary to the things it is summarising.
      IT CONSUMES NO LAYOUT HEIGHT AT ALL. The files section is a flex column with
      the browser on `flex: 1`, so anything that occupies space below it resizes the
@@ -3870,7 +3870,7 @@
   .sf-entry-name-wrap > .detail-confirm { flex: 0 0 auto; margin-right: auto; }
   /* Chromium browser autofill applies its own white background that
      overrides custom CSS (picking a suggestion from a datalist does it too).
-     Countered in every modal so inputs keep the theme's colours. The
+     Countered in every modal so inputs keep the theme's colors. The
      30px inset shadow draws over the browser's autofill highlight. */
   .modal input:-webkit-autofill,
   .modal input:-webkit-autofill:hover,
@@ -3900,11 +3900,11 @@
   .sf-tag-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 0.68rem; color: var(--c-text-sub); background: var(--c-bg-raised); border: 1px solid var(--c-border); border-radius: 3px; padding: 1px 4px 1px 6px; }
   .sf-tag-chip.free { color: #7c5; border-color: rgba(120,200,80,0.35); background: rgba(120,200,80,0.10); }
   /* ── A COMPUTED TAG: a fact about the font, not a label you applied. ── [B-346 rescope, 2026-10-08]
-     COLOUR carries it, and the shape stays the house rectangle. A pill was tried first and he
+     COLOR carries it, and the shape stays the house rectangle. A pill was tried first and he
      refused it on sight - *"shouldn't be using a new shape. would rather do coloring"* - and he
      is right that a second chip geometry is a bigger claim than this needs to make.
      Blue is not invented here: ui-conventions.md already fixes JMT blue as the Customized
-     marker's colour "everywhere else", so this brings the chip into line rather than inventing
+     marker's color "everywhere else", so this brings the chip into line rather than inventing
      a meaning. Against the grey user tags beside it the difference reads immediately.
      NOT a solid fill: solid JMT blue already means "this sound is playing"
      (.sf-card-effect-chip.playing), which sits inches below this chip on the same card. */
@@ -3985,7 +3985,7 @@
   /* Inline remove on the IMPORT REVIEW's proof-of-purchase chips only. The
      source-detail chips deliberately keep the open-then-remove route; a form is
      where you expect to take back out what you just put in. Fade rather than
-     colour at rest: removing a receipt is not an error state. */
+     color at rest: removing a receipt is not an error state. */
   .sf-pop-chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
   .sf-pop-chip-x { background: none; border: none; padding: 0 2px; font: inherit; font-size: 0.8em; line-height: 1;
                    color: var(--c-text-sub); cursor: pointer; opacity: 0.5; }
@@ -4071,7 +4071,7 @@
   /* Same amber caution idiom as .sf-shared-tracks-warn-footer. Always shown in
      this dialog: it only opens when something would be overwritten, and Replace
      is the default, so the warning is relevant essentially every time it is up. */
-  /* `.modal p` (specificity 0,1,1) sets colour, size and text-wrap: balance, so
+  /* `.modal p` (specificity 0,1,1) sets color, size and text-wrap: balance, so
      a bare class here loses to it — the caution rendered in body-copy grey and
      balance wrapped it early and ragged. Same fix the import hints already use,
      with enough specificity to actually win. */
@@ -4093,7 +4093,7 @@
                                     text-transform: uppercase; letter-spacing: 0.04em; }
   .sf-save-conflict-section-intro { font-size: 0.72rem; color: var(--c-text-muted); margin-top: 2px;
                                     line-height: 1.45; }
-  /* [B-357] The amber caution, per section. Same idiom and colour as the flat one above,
+  /* [B-357] The amber caution, per section. Same idiom and color as the flat one above,
      one step smaller because it sits inside a section rather than heading the dialog.
      It is per-section because the two kinds overwrite different amounts: a folder goes
      whole, a track goes one file. One sentence covering both was true of neither. */
@@ -4403,7 +4403,7 @@
   /* A short tick, not a full-height rule: .sf-search-bar is 42px and centred,
      so `align-self: stretch` would draw a wall between the two groups rather
      than a separator. 18px reads as a comma. */
-  /* The inverse count reads as the LEFTOVER set, not a peer of the coloured
+  /* The inverse count reads as the LEFTOVER set, not a peer of the colored
      counts — card grey rather than a bright pill. White on #222 is muddy, so
      the text lifts to --c-text with a hairline to keep the pill shape legible
      against the toolbar. (Reported: "the grey of the cards... like you see on
@@ -4411,7 +4411,7 @@
   .styles-tag-filter-badge.sf-badge-muted { background: var(--c-bg-card); color: var(--c-text);
                                             box-shadow: inset 0 0 0 1px var(--c-border-strong); }
   /* ONE control that must read as a BUTTON, and match the ones beside it. It
-     carries .btn-neutral for colour and border; the sizing has to be reproduced
+     carries .btn-neutral for color and border; the sizing has to be reproduced
      by hand because the base `button` rule (5px 12px / 0.8rem / 600) does not
      apply to a span. Getting that wrong made it visibly shorter and lighter than
      Duplicate and Delete either side of it. [B-287] */
@@ -4428,7 +4428,7 @@
                       font-weight: 400; color: var(--c-text-muted); white-space: nowrap;
                       cursor: pointer; user-select: none; padding: 0; margin-left: 2px; }
   .sf-export-tracks:hover { color: var(--c-text); }
-  /* NOT BLUE, checkbox included. Blue is the active-filter colour everywhere
+  /* NOT BLUE, checkbox included. Blue is the active-filter color everywhere
      else in this toolbar, and this is neither a filter nor active state - it is
      an option on the button it sits in. accent-color overrides the browser's
      blue tick. */
@@ -4453,7 +4453,7 @@
   #btn-sf-new-filter #sf-new-count { background: var(--jmt-green); }
   .styles-active-filter-chip.sf-active-filter-new { color: var(--jmt-green); background: rgba(63,157,82,0.10); border-color: rgba(63,157,82,0.5); }
   /* A chip type needs TWO rules, not one: .styles-active-filter-remove has
-     its own colour (--jmt-blue), so the × does NOT inherit the chip's. Every
+     its own color (--jmt-blue), so the × does NOT inherit the chip's. Every
      other type carries this companion rule; New was missing it and its × came
      out blue on a green chip. (Spotted 2026-09-02.) */
   .styles-active-filter-chip.sf-active-filter-new .styles-active-filter-remove { color: var(--jmt-green); }
@@ -4473,9 +4473,9 @@
      nothing, so the filter could be ON with no way to see it. Same blue as its
      twin, because the ACTIVE state means the same thing on both; the label and
      the muted badge are what say which polarity. */
-  /* ACTIVE IS A FILL HERE, NOT A COLOUR. Every other chip tints itself with
-     the colour it stands for; this one stands for the LEFTOVER set and has no
-     colour of its own, so borrowing its twin's blue fought the grey badge sitting
+  /* ACTIVE IS A FILL HERE, NOT A COLOR. Every other chip tints itself with
+     the color it stands for; this one stands for the LEFTOVER set and has no
+     color of its own, so borrowing its twin's blue fought the grey badge sitting
      inside it. A fill says "on" without importing a meaning from somewhere else,
      and the chip stays entirely greyscale. (2026-09-02: "the blue outline on
      the grey still feels off... can we fill the tile when selected instead?") */
@@ -4485,7 +4485,7 @@
      against the badge - so the chip reads as filled and the pill still reads as a
      pill sitting in it. */
   /* THE THIRD BASE RULE THIS CHIP HAD TO OPT OUT OF, and it is a pattern in
-     this stylesheet: a filter chip inherits colour from THREE places -
+     this stylesheet: a filter chip inherits color from THREE places -
      .styles-tag-filter-btn:hover (blue), .styles-active-filter-remove (blue),
      and its own .active rule. A chip that is not blue has to override all
      three, and missing any one shows up only in that one state. */
@@ -4614,8 +4614,8 @@
   .style-card-effects:not(:has(.style-effect-chip.active)) { display: none; }
   .style-effect-chip.active { color: var(--jmt-blue); background: rgba(0,130,255,0.1); border-color: rgba(0,130,255,0.35); opacity: 1; }
   .style-card-effects { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
-  /* A style's colours, at the foot of the card as a font's Font and Hum are. Each colour draws once
-     and every dot of that colour shares the picture; the animated swatch is only under the pointer. [B-603] */
+  /* A style's colors, at the foot of the card as a font's Font and Hum are. Each color draws once
+     and every dot of that color shares the picture; the animated swatch is only under the pointer. [B-603] */
   .style-card-colors { display: flex; gap: 4px; margin-top: auto; padding-top: 5px; }
   .style-card-color { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 27px; cursor: pointer; }
   .style-card-color:hover .style-card-color-name { color: var(--c-text); }
@@ -4818,12 +4818,12 @@
      at a glance. Trigger color cascades to options in the open list,
      so the non-ghost options need an explicit reset back to text color. */
   .config-common-content select.ghost-selected { color: #e44; }
-  /* A DIFFERENT red from ghost-selected on purpose, even though the colour matches:
+  /* A DIFFERENT red from ghost-selected on purpose, even though the color matches:
      ghost means "this name is not in your library", duplicate means "this is the same
      folder as one above". Sharing a class would merge two states that need different
-     fixes. The action options keep their own inline colour. [B-014]
+     fixes. The action options keep their own inline color. [B-014]
      The reset on the second line is not optional, and ghost-selected above learned it
-     first: a colour on the trigger CASCADES into every option in the open list, so
+     first: a color on the trigger CASCADES into every option in the open list, so
      without it the whole dropdown paints red and the one red thing stops meaning
      anything. Ghost options keep theirs. */
   .config-common-content select.duplicate-pack,
@@ -5069,11 +5069,11 @@
   .preset-detail-field-value[data-placeholder]:empty::after { content: attr(data-placeholder); color: var(--c-text-hint); font-style: italic; }
   /* A suggested preset name rides the same placeholder mechanism, so the element stays
      EMPTY and click-to-edit still opens on what the config really holds.
-     ITALIC ONLY, AND DELIBERATELY NO COLOUR. A pseudo-element that declares its own
-     colour overrides the element's, which meant a suggested name could not go red and
+     ITALIC ONLY, AND DELIBERATELY NO COLOR. A pseudo-element that declares its own
+     color overrides the element's, which meant a suggested name could not go red and
      the missing-font warning silently vanished on exactly the rows carrying one. It
      also dimmed half the list - the half you are reading in order to name it.
-     Inheriting keeps not-in-library red, the selected-row colour, and legibility, and
+     Inheriting keeps not-in-library red, the selected-row color, and legibility, and
      italic alone carries "suggested, not a value". [B-323] */
   .preset-row-name[data-placeholder]:empty::after,
   .preset-detail-name[data-placeholder]:empty::after { content: attr(data-placeholder); font-style: italic; }
@@ -5138,12 +5138,12 @@
   .preset-slot-tile.slot-ref     { background: rgba(40,180,170,0.12); color: var(--c-text); }
   .preset-slot-tile.slot-inline  { background: rgba(220,170,40,0.10); color: var(--c-text); }
   .preset-slot-tile.slot-missing, .preset-slot-tile.slot-excess, .preset-slot-tile.slot-unlinked { background: rgba(228,68,68,0.12); color: #e44; border-color: rgba(228,68,68,0.45); }
-  /* FOLLOWING IS A SECOND CHANNEL, NOT A COLOUR. Hue above says where the expression came from;
+  /* FOLLOWING IS A SECOND CHANNEL, NOT A COLOR. Hue above says where the expression came from;
      intensity says who authored it. A followed slot takes its style from another blade, so it is
-     shown quieter than one that was written here - and it returns to full colour the instant the
+     shown quieter than one that was written here - and it returns to full color the instant the
      text diverges, which is the whole confirmation that an override just happened.
      Opacity rather than a second set of backgrounds: those tints are already 0.10-0.12 with no room
-     to go quieter, and one property carries the expression text and the colour swatch with it,
+     to go quieter, and one property carries the expression text and the color swatch with it,
      which are equally derived. Never grey - grey reads as disabled, and a followed slot is
      precisely the one that CAN be edited. Hover restores it so it stays readable while being read. */
   .preset-slot-tile.slot-following { opacity: 0.55; }
@@ -5214,7 +5214,7 @@
   .preset-slot-unlinked-label { font-size: 0.62rem; color: #e44; font-style: italic; opacity: 0.85; }
   .preset-slot-color { display: inline-flex; align-items: center; gap: 4px; font-size: 0.68rem; color: var(--c-text-muted); }
   .preset-slot-color-swatch { flex-shrink: 0; }
-  /* A B2+ colour that matches B1 is shown at the follow mute, closed and open; an overridden one at
+  /* A B2+ color that matches B1 is shown at the follow mute, closed and open; an overridden one at
      full strength. Not inside a followed tile, which is already muted as a whole. Hover restores. */
   .preset-slot-tile:not(.slot-following) .preset-slot-color.color-matched,
   .preset-slot-tile:not(.slot-following) .slot-arg-row.color-matched > .slot-arg-swatch,
@@ -5223,7 +5223,7 @@
   .preset-slot-tile:not(.slot-following) .slot-arg-row.color-matched:hover > .slot-arg-swatch,
   .preset-slot-tile:not(.slot-following) .slot-arg-row.color-matched:hover > .slot-arg-name { opacity: 0.9; }
   /* [B-078] A fact about the numbers, not a warning about them — nothing is wrong with
-     a 16-bit colour. Fainter and smaller than the colour label it qualifies. */
+     a 16-bit color. Fainter and smaller than the color label it qualifies. */
   .preset-slot-color-scale { font-size: 0.58rem; color: var(--c-text-faint); border: 1px solid var(--c-border-faint);
                              border-radius: 3px; padding: 0 3px; line-height: 1.5; flex-shrink: 0; }
 
@@ -12597,7 +12597,7 @@ window.getVersionTargetLine = function () {
   // resets on save, so it answers "does this match the file on disk" - use it
   // here and changing the version then pressing Ctrl+S produces a sentence
   // claiming the binary came from a version that was never compiled.
-  // The same test the red uses, so the sentence and the colour can never
+  // The same test the red uses, so the sentence and the color can never
   // disagree about whether anything moved.
   if (!_buildTargetMoved()) return now;
 
@@ -14723,7 +14723,7 @@ function _sdCardSummaryHtml(c, wide) {
   const v = c.verdict || {}, cls = c.classification || {}, ct = cls.counts || {};
   // GREY WINS OVER THE VERDICT ONCE THE CARD IS EJECTED. [B-424, 2026-09-30] Settled as: *"green
   // isn't right anymore since removed... could be grey, or some other indication of disconnected."*
-  // The verdict is still TRUE - it described a healthy card - but a live-status colour on a volume
+  // The verdict is still TRUE - it described a healthy card - but a live-status color on a volume
   // that is gone is the dialog asserting something it can no longer know. Grey is the absence of a
   // claim, which is the accurate thing to show.
   // Scoped to the card actually ejected, so the multi-card chooser is untouched.
@@ -16022,7 +16022,7 @@ function populateVersionSelect(sel, versions, selectedName) {
   sel.style.color = '';
   // Dimmed while empty so "No versions installed" reads as the absence of a
   // value rather than as the name of one. The two sentinel options below set
-  // their own colour inline, so they are unaffected.
+  // their own color inline, so they are unaffected.
   sel.style.color = versions.length ? '' : 'var(--c-text-dim)';
   if (!versions.length) {
     const placeholder = document.createElement('option');
@@ -16064,7 +16064,7 @@ function populateVersionSelect(sel, versions, selectedName) {
   // hit on the substitute and the field went green. 2026-08-19: "it would be
   // better to make no selection than decide on even the default and not be red."
   //
-  // An empty required field needs no colour convention and no tooltip to be
+  // An empty required field needs no color convention and no tooltip to be
   // understood, and compileBlockedReason already refuses to build without a
   // version. So the whole class of silently-confident states stops existing rather
   // than each one earning its own warning.
@@ -22489,10 +22489,10 @@ let _activeFilterHelpers         = new Set();
 let _activeFilterHelpersMissing  = new Set();
 let _activeFilterSegments        = new Set();
 let _activeFilterSegmentsMissing = new Set();
-// Colour families picked and left out, read from a style's Base or detected colour. [B-608]
+// Color families picked and left out, read from a style's Base or detected color. [B-608]
 let _activeFilterColors        = new Set();
 let _activeFilterColorsMissing = new Set();
-// A colour clicked on a card, narrowing to that colour in that slot: 'slot|r,g,b' to its chip text. [B-609]
+// A color clicked on a card, narrowing to that color in that slot: 'slot|r,g,b' to its chip text. [B-609]
 let _activeFilterSlots = new Map();
 let _activeFilterSlotsMissing = new Map();
 let _activeFilterEffects   = new Set();
@@ -23374,7 +23374,7 @@ function _foldConstArgs(expr) {
   });
 }
 
-// THE PRESET'S COLOURS, WRITTEN IN. The editor link carries the expression alone, so a preset's
+// THE PRESET'S COLORS, WRITTEN IN. The editor link carries the expression alone, so a preset's
 // StylePtr<...>("65535,0,0") would draw in the style's defaults (DeepSkyBlue, not the red it was
 // set to; seen 2026-10-28). Each argument the string sets replaces its use in the style:
 // RgbArg<BASE_COLOR_ARG,DeepSkyBlue> -> Rgb<255,0,0>, IntArg<X,n> -> Int<v>. Read with the same
@@ -23876,13 +23876,13 @@ function _styleInNamesScope(card, kind, on, off) {
 }
 function _styleInHelperScope(card)  { return _styleInNamesScope(card, 'helpers',  _activeFilterHelpers,  _activeFilterHelpersMissing); }
 function _styleInSegmentScope(card) { return _styleInNamesScope(card, 'segments', _activeFilterSegments, _activeFilterSegmentsMissing); }
-// Picked families OR; left-out families AND-NOT. A style with neither Base nor a detected colour has no family.
+// Picked families OR; left-out families AND-NOT. A style with neither Base nor a detected color has no family.
 function _styleInColorScope(card) {
   const c = card.dataset.colorFamily;
   if (_activeFilterColors.size && !_activeFilterColors.has(c)) return false;
   return !_activeFilterColorsMissing.has(c);
 }
-// Colours clicked in one slot OR, different slots AND: Base one of these, and Clash that. A colour
+// Colors clicked in one slot OR, different slots AND: Base one of these, and Clash that. A color
 // right-clicked leaves out every style with it in that slot.
 function _styleInSlotScope(card) {
   const slots = new Map();
@@ -23962,7 +23962,7 @@ function _computeAvailableNamesWithCounts(kind, own, on, off) {
     _facetSortCompare(a[0], a[1], sel(a[0]), b[0], b[1], sel(b[0])));
 }
 
-// The colour families, in wheel order, with the styles in each. A picked one keeps its row at 0.
+// The color families, in wheel order, with the styles in each. A picked one keeps its row at 0.
 function _computeAvailableColorsWithCounts() {
   const counts = new Map();
   _matchingCardsForFacet('color').forEach(card => {
@@ -24010,7 +24010,7 @@ async function _loadFacetSort() {
   } catch {}
 }
 window.loadFacetSort = _loadFacetSort;
-// The named-colour list's order (colour or A-Z), remembered the same way.
+// The named-color list's order (color or A-Z), remembered the same way.
 window._namedColorSort = 'color';
 (async () => {
   try { if (await window.electronAPI.getSetting('namedColorSort', 'color') === 'name') window._namedColorSort = 'name'; } catch {}
@@ -24465,19 +24465,19 @@ function _styleExprHead(expr) {
   const m = s.slice(i).match(/^[A-Za-z_]\w*/);
   return { name: m ? m[0] : '', at: m ? i : -1 };
 }
-// A layer with its colours blanked, so two layers that differ only in colour compare equal. A colour
+// A layer with its colors blanked, so two layers that differ only in color compare equal. A color
 // set by a preset (RgbArg<BASE_COLOR_ARG, ...>) and a fixed one (DodgerBlue) stay different: one
 // follows the preset and one never does, so they are not the same layer on the blade.
-const _COLOUR_RE = /Rgb(?:16)?<\d+,\d+,\d+(?:,\d+)?>|\b(?:Red|Green|Blue|White|Black|Cyan|Magenta|Yellow|Orange|Pink|DodgerBlue|DeepSkyBlue|SteelBlue|Azure|AliceBlue|Aqua|Chartreuse|Coral|Gold|GreenYellow|HotPink|LightCyan|LightPink|LightSkyBlue|LightYellow|Lime|NavajoWhite|OrangeRed|Purple|SpringGreen|Tomato|Violet)\b/g;
+const _COLOR_RE = /Rgb(?:16)?<\d+,\d+,\d+(?:,\d+)?>|\b(?:Red|Green|Blue|White|Black|Cyan|Magenta|Yellow|Orange|Pink|DodgerBlue|DeepSkyBlue|SteelBlue|Azure|AliceBlue|Aqua|Chartreuse|Coral|Gold|GreenYellow|HotPink|LightCyan|LightPink|LightSkyBlue|LightYellow|Lime|NavajoWhite|OrangeRed|Purple|SpringGreen|Tomato|Violet)\b/g;
 function _layerTint(s) {
-  return _stripComments(s).replace(/\s+/g, '').replace(_COLOUR_RE, '#');
+  return _stripComments(s).replace(/\s+/g, '').replace(_COLOR_RE, '#');
 }
-// The first colour that differs between two layers that are otherwise the same, or null:
-// { theirs, mine, fallback } — fallback when it is the default of a preset's colour (RgbArg<..._ARG, X>),
+// The first color that differs between two layers that are otherwise the same, or null:
+// { theirs, mine, fallback } — fallback when it is the default of a preset's color (RgbArg<..._ARG, X>),
 // which only shows when a preset sets none.
-function _colourDifference(a, b) {
+function _colorDifference(a, b) {
   const sa = _stripComments(a).replace(/\s+/g, ''), sb = _stripComments(b).replace(/\s+/g, '');
-  const ma = [...sa.matchAll(_COLOUR_RE)], mb = [...sb.matchAll(_COLOUR_RE)];
+  const ma = [...sa.matchAll(_COLOR_RE)], mb = [...sb.matchAll(_COLOR_RE)];
   for (let i = 0; i < Math.max(ma.length, mb.length); i++) {
     if ((ma[i] && ma[i][0]) === (mb[i] && mb[i][0])) continue;
     const at = ma[i] ? ma[i].index : -1;
@@ -24487,10 +24487,10 @@ function _colourDifference(a, b) {
   return null;
 }
 
-// ── A SEGMENT THAT TAKES ITS COLOURS FROM THE STYLE [B-177] ──
+// ── A SEGMENT THAT TAKES ITS COLORS FROM THE STYLE [B-177] ──
 // `template<class baseCOLOR = White> using VolumePercentBlade = ...RgbArg<BASE_COLOR_ARG, baseCOLOR>...;`
-// is used as VolumePercentBlade<Rgb<255,0,0>>: each style passes its own fallback colour, so a preset
-// that sets no colour still has the volume match the blade. C++ needs the brackets: VolumePercentBlade<>
+// is used as VolumePercentBlade<Rgb<255,0,0>>: each style passes its own fallback color, so a preset
+// that sets no color still has the volume match the blade. C++ needs the brackets: VolumePercentBlade<>
 // for the defaults. The app writes them; the parameter's name does not matter, only which
 // RgbArg<..._ARG, P> it sits in.
 
@@ -24518,7 +24518,7 @@ function _segmentParams(gapText, usingCode) {
 function _segInfo(e) {
   return { name: e.name, usingCode: e.usingCode, params: _segmentParams(e.gapText, e.usingCode) };
 }
-const _COLOUR_TOKEN = 'Rgb(?:16)?<\\d+,\\d+,\\d+(?:,\\d+)?>|[A-Za-z_]\\w*';
+const _COLOR_TOKEN = 'Rgb(?:16)?<\\d+,\\d+,\\d+(?:,\\d+)?>|[A-Za-z_]\\w*';
 // The segment's body, comments and spaces out, with these values for its parameters (a default where none).
 function _segmentBodyWith(seg, values = []) {
   let b = _stripComments(String(seg.usingCode || '').replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, '')).replace(/\s+/g, '');
@@ -24545,7 +24545,7 @@ function _matchSegmentLayer(seg, layer) {
   for (const m of body.matchAll(new RegExp(`\\b(${ps.map(p => p.name).join('|')})\\b`, 'g'))) {
     src += esc(body.slice(last, m.index));
     const k = order.indexOf(m[1]);
-    if (k < 0) { order.push(m[1]); src += `(${_COLOUR_TOKEN})`; } else src += `\\${k + 1}`;
+    if (k < 0) { order.push(m[1]); src += `(${_COLOR_TOKEN})`; } else src += `\\${k + 1}`;
     last = m.index + m[1].length;
   }
   src += esc(body.slice(last));
@@ -24553,14 +24553,14 @@ function _matchSegmentLayer(seg, layer) {
   if (!mm) return null;
   return ps.map(p => { const k = order.indexOf(p.name); return k < 0 ? p.def : mm[k + 1]; });
 }
-// A style's own colour for each of the segment's parameters: the fallback it already gives that
-// argument (its first RgbArg<ARG, X>); for Base on a style with none, its detected colour; or the
+// A style's own color for each of the segment's parameters: the fallback it already gives that
+// argument (its first RgbArg<ARG, X>); for Base on a style with none, its detected color; or the
 // segment's default.
-function _styleColoursFor(seg, styleCode) {
+function _styleColorsFor(seg, styleCode) {
   const s = _stripComments(styleCode).replace(/\s+/g, '');
   return (seg.params || []).map(p => {
     if (!p.arg) return p.def;
-    const m = s.match(new RegExp(`RgbArg<${p.arg},(${_COLOUR_TOKEN})>`));
+    const m = s.match(new RegExp(`RgbArg<${p.arg},(${_COLOR_TOKEN})>`));
     if (m) return m[1];
     const detected = p.arg === 'BASE_COLOR_ARG' && window.styleArgResolver.styleColors(styleCode).mainText;
     return detected ? detected.replace(/\s+/g, '') : p.def;
@@ -24591,48 +24591,48 @@ function _expandSegmentRefs(code, seg) {
   return _mapSegmentRefs(code, seg.name, (values) => _segmentBodyWith(seg, values));
 }
 // Every use of a segment in a style's `usingCode` renamed the way it now takes values: each with the
-// style's own colours (after its parameters change, or it starts taking them).
+// style's own colors (after its parameters change, or it starts taking them).
 function _restateSegmentRefs(usingCode, seg) {
-  const colours = _styleColoursFor(seg, usingCode);
-  return _mapSegmentRefs(usingCode, seg.name, () => _segmentRef(seg, colours));
+  const colors = _styleColorsFor(seg, usingCode);
+  return _mapSegmentRefs(usingCode, seg.name, () => _segmentRef(seg, colors));
 }
-// What a ProffieOS colour argument is called in a sentence: BASE_COLOR_ARG -> "the base colour".
-function _colourArgWords(arg) {
-  return `the ${arg.replace(/_ARG$/, '').toLowerCase().replace(/_/g, ' ').replace(/\bcolor\b/, 'colour')}`;
+// What a ProffieOS color argument is called in a sentence: BASE_COLOR_ARG -> "the base color".
+function _colorArgWords(arg) {
+  return `the ${arg.replace(/_ARG$/, '').toLowerCase().replace(/_/g, ' ')}`;
 }
-// Offered when a segment is saved with a fixed fallback colour for a preset's colour argument: take it
+// Offered when a segment is saved with a fixed fallback color for a preset's color argument: take it
 // as a parameter instead, so each style fills in its own (and versions that differ only there match).
 // Resolves { tmpl, code }: changed on yes, as given otherwise. Asked on every save that still has one,
 // so a "Keep as is" is never remembered out of sight.
-async function _offerColourParams(name, tmpl, code) {
+async function _offerColorParams(name, tmpl, code) {
   if (tmpl && /\btemplate\s*</.test(tmpl)) return { tmpl, code };
-  const found = _segmentColourArgs(code);
+  const found = _segmentColorArgs(code);
   if (!found.length) return { tmpl, code };
-  const what = found.map(f => `${_colourArgWords(f.arg)} (${f.colour})`).join(' and ');
-  const yes = await promptConfirm({ title: 'Let each style fill in its colour?',
-    message: `${name} gives ${what} a fixed fallback colour. Let each style fill in its own instead, so a preset that sets no colour still matches the blade.\n\nIt can then replace every version of this layer that differs only in that colour.`,
+  const what = found.map(f => `${_colorArgWords(f.arg)} (${f.color})`).join(' and ');
+  const yes = await promptConfirm({ title: 'Let each style fill in its color?',
+    message: `${name} gives ${what} a fixed fallback color. Let each style fill in its own instead, so a preset that sets no color still matches the blade.\n\nIt can then replace every version of this layer that differs only in that color.`,
     cancelText: 'Keep as is', confirmText: 'Let each style fill it in', confirmKind: 'primary' });
   if (!yes) return { tmpl, code };
   return _parameteriseSegment(code, found);
 }
-// A segment's own fallback colours, offered as parameters: [{ arg, colour, name }] for each
-// RgbArg<X_ARG, colour> it gives a fixed colour, one per argument. Its parameter name is the
+// A segment's own fallback colors, offered as parameters: [{ arg, color, name }] for each
+// RgbArg<X_ARG, color> it gives a fixed color, one per argument. Its parameter name is the
 // argument's, camel case with COLOR kept: BASE_COLOR_ARG -> baseCOLOR (BASE_COLOR is ProffieOS's own).
-function _segmentColourArgs(usingCode) {
+function _segmentColorArgs(usingCode) {
   const s = _stripComments(usingCode).replace(/\s+/g, '');
   const seen = new Map();
-  for (const m of s.matchAll(new RegExp(`RgbArg<(\\w+_ARG),(${_COLOUR_TOKEN})>`, 'g'))) {
+  for (const m of s.matchAll(new RegExp(`RgbArg<(\\w+_ARG),(${_COLOR_TOKEN})>`, 'g'))) {
     if (seen.has(m[1])) continue;
     const name = m[1].replace(/_ARG$/, '').toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()).replace(/Color/, 'COLOR');
-    seen.set(m[1], { arg: m[1], colour: m[2], name: /COLOR/.test(name) ? name : `${name}COLOR` });
+    seen.set(m[1], { arg: m[1], color: m[2], name: /COLOR/.test(name) ? name : `${name}COLOR` });
   }
   return [...seen.values()];
 }
 // The segment rewritten to take them: { tmpl, code }.
 function _parameteriseSegment(usingCode, found) {
   let code = usingCode;
-  for (const f of found) code = code.replace(new RegExp(`RgbArg<(\\s*)${f.arg}(\\s*),(\\s*)(${_COLOUR_TOKEN})(\\s*)>`, 'g'), `RgbArg<$1${f.arg}$2,$3${f.name}$5>`);
-  return { tmpl: `template<${found.map(f => `class ${f.name} = ${f.colour}`).join(', ')}>`, code };
+  for (const f of found) code = code.replace(new RegExp(`RgbArg<(\\s*)${f.arg}(\\s*),(\\s*)(${_COLOR_TOKEN})(\\s*)>`, 'g'), `RgbArg<$1${f.arg}$2,$3${f.name}$5>`);
+  return { tmpl: `template<${found.map(f => `class ${f.name} = ${f.color}`).join(', ')}>`, code };
 }
 
 // The order of segments at the end of a style, by the effect each answers to; anything else after these.
@@ -24712,9 +24712,9 @@ function _addSegmentToExpr(expr, seg, segments = []) {
       layersArgs = _splitArgsRaw(src.slice(open + 1, p));
     }
   }
-  // How this style names it: a segment that takes colours gets the style's own (see A SEGMENT THAT
-  // TAKES ITS COLOURS FROM THE STYLE).
-  const ref = _segmentRef(seg, _styleColoursFor(seg, src));
+  // How this style names it: a segment that takes colors gets the style's own (see A SEGMENT THAT
+  // TAKES ITS COLORS FROM THE STYLE).
+  const ref = _segmentRef(seg, _styleColorsFor(seg, src));
   if (!layersArgs) {
     if (hasName) return { already: true };
     const inside = hasEffect ? _swapNestedExact(src, seg, _SEGMENT_ORDER[mine]) : null;
@@ -24722,8 +24722,8 @@ function _addSegmentToExpr(expr, seg, segments = []) {
     const whole = `Layers<${src.trim()},${ref}>`;
     return hasEffect ? { nested: true, expr: whole } : { expr: whole };
   }
-  // The same layer written in: first one the segment IS, with whatever colours it was given (so a
-  // segment that takes its colour matches every version that differs only there); else the same
+  // The same layer written in: first one the segment IS, with whatever colors it was given (so a
+  // segment that takes its color matches every version that differs only there); else the same
   // outermost template answering to the same effects (EFFECT_ and LOCKUP_ names; an _ARG is a
   // setting, not an effect). A Responsive...L layer names none and is one of its kind.
   const segBody = String(seg.usingCode || '').replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
@@ -24731,7 +24731,7 @@ function _addSegmentToExpr(expr, seg, segments = []) {
   const squash = (s) => _stripComments(s).replace(/\s+/g, '');
   const keyTokens = (s) => [...new Set((_stripComments(s).match(/\b(?:EFFECT|LOCKUP)_\w+/g) || []).filter(t => !/_ARG$/.test(t)))];
   const segEffects = keyTokens(segBody);
-  // A segment already there is known by its name, with or without <colours>, and stands for its code:
+  // A segment already there is known by its name, with or without <colors>, and stands for its code:
   // PowerSave20 in a style is a power save when PowerSave25 is added, not a layer of some other kind.
   const bodyOf = new Map(segments.map(s => [s.name, s.usingCode]));
   const namedSeg = (a) => {
@@ -24788,10 +24788,10 @@ function _addSegmentToExpr(expr, seg, segments = []) {
     const run = layersArgs.findIndex((a, i) => i > 0 && i + parts.length <= layersArgs.length
       && _matchSegmentLayer(seg, `Layers<${layersArgs.slice(i, i + parts.length).join(',')}>`) !== null);
     if (run > 0 && kind.every(i => i >= run && i < run + parts.length)) {
-      const colours = _matchSegmentLayer(seg, `Layers<${layersArgs.slice(run, run + parts.length).join(',')}>`);
+      const colors = _matchSegmentLayer(seg, `Layers<${layersArgs.slice(run, run + parts.length).join(',')}>`);
       const rest = layersArgs.filter((a, i) => i < run || i >= run + parts.length);
       const movedFrom = readout && placeIn(rest) !== run;
-      rest.splice(run, 0, _segmentRef(seg, colours));
+      rest.splice(run, 0, _segmentRef(seg, colors));
       return { swap: true, expr: before + rest.join(',') + after, same: true, position: movedFrom };
     }
   }
@@ -24822,14 +24822,14 @@ function _addSegmentToExpr(expr, seg, segments = []) {
   }
   if (namedSeg(old) === seg.name) return { already: true, position };
   const swapped = (layer) => { const args = layersArgs.slice(); args.splice(i, 1, layer); return before + args.join(',') + after; };
-  // Its own colours carried into the name: nothing changes on the blade.
+  // Its own colors carried into the name: nothing changes on the blade.
   if (isExact(old)) return { swap: true, expr: swapped(_segmentRef(seg, _matchSegmentLayer(seg, old))), same: true, position };
   const out = swapped(ref);
   const other = namedSeg(old);
   if (other) return { swap: true, expr: out, same: false, other, position };
-  // Only a colour apart: say which, rather than "a different version".
-  const mineBody = _segmentBodyWith(seg, _styleColoursFor(seg, src));
-  if (_layerTint(old) === _layerTint(mineBody)) return { swap: true, expr: out, same: false, colours: _colourDifference(old, mineBody), position };
+  // Only a color apart: say which, rather than "a different version".
+  const mineBody = _segmentBodyWith(seg, _styleColorsFor(seg, src));
+  if (_layerTint(old) === _layerTint(mineBody)) return { swap: true, expr: out, same: false, colors: _colorDifference(old, mineBody), position };
   return { swap: true, expr: out, same: false, position };
 }
 
@@ -24862,9 +24862,9 @@ function _librarySegments() {
     .map(_segInfo);
 }
 
-// A colour argument's short name, on a card and in the window; hovering the name shows the real one.
+// A color argument's short name, on a card and in the window; hovering the name shows the real one.
 // A card shows these seven, in this order, whatever a style lacks left out. The window shows every
-// colour argument. A style with no Base shows its detected colour first, as a preset slot does. [B-603]
+// color argument. A style with no Base shows its detected color first, as a preset slot does. [B-603]
 const _COLOR_NAMES = { BASE_COLOR_ARG: 'Base', ALT_COLOR_ARG: 'Alt', IGNITION_COLOR_ARG: 'Ignition', BLAST_COLOR_ARG: 'Blast',
   CLASH_COLOR_ARG: 'Clash', LOCKUP_COLOR_ARG: 'Lockup', DRAG_COLOR_ARG: 'Drag', LB_COLOR_ARG: 'Lightning', STAB_COLOR_ARG: 'Stab',
   SWING_COLOR_ARG: 'Swing', EMITTER_COLOR_ARG: 'Emitter', PREON_COLOR_ARG: 'PreOn', RETRACTION_COLOR_ARG: 'Retraction',
@@ -24892,7 +24892,7 @@ function _colorDotHtml(rgb16, title) {
 
 // What a card or the window draws: [{ slot, label, real, find, rgb16 }], from code with its helpers and
 // segments written in. A Base only a segment brings doesn't count. find is what the code editor searches
-// for when the colour is clicked. [B-609] [B-611]
+// for when the color is clicked. [B-609] [B-611]
 function _styleColorList(code, blocks, cardOnly) {
   const { args, main, mainText } = styleArgResolver.styleColors(_withSegmentBodies(code, blocks),
     _withSegmentBodies(code, blocks.filter(b => !b.isSegment)));
@@ -24901,7 +24901,7 @@ function _styleColorList(code, blocks, cardOnly) {
     .map(a => ({ slot: a.name, label: _COLOR_NAMES[a.name] || a.name, real: a.name, find: a.name, rgb16: a.rgb16 }))];
 }
 
-// The window's colours on one row if they fit, otherwise in even rows: 10 go 5 and 5, not 8 and 2.
+// The window's colors on one row if they fit, otherwise in even rows: 10 go 5 and 5, not 8 and 2.
 // Columns are 72px, room for the longest name, with a 4px gap.
 function _balancedColorColumns(count, width) {
   const fit = Math.max(1, Math.floor((width + 4) / 76));
@@ -24914,8 +24914,8 @@ function _balanceDetailColors() {
 }
 
 // A GlowSwatch is the full blade render frozen, about 17ms and half a megabyte each, so 750 of them
-// is 13 seconds (measured). A library has far fewer colours than dots: each colour renders once, at
-// idle, and its dots share the picture. Until then a dot is its plain colour.
+// is 13 seconds (measured). A library has far fewer colors than dots: each color renders once, at
+// idle, and its dots share the picture. Until then a dot is its plain color.
 const _colorDotImages = new Map(), _colorDotQueue = new Set();
 let _colorDotIdle = false;
 function _drawColorDotImages() {
@@ -24965,7 +24965,7 @@ function _withSegmentBodies(code, segments) {
   let out = String(code || '');
   for (const s of segments || []) {
     if (typeof window !== 'undefined' && window.PROFFIE_NAMES && window.PROFFIE_NAMES.has(s.name)) continue;
-    // One that takes colours is written in with the colours given where it is used.
+    // One that takes colors is written in with the colors given where it is used.
     const params = s.params !== undefined ? s.params : _segmentParams(s.gapText, s.usingCode);
     if (params && params.length) { out = _expandSegmentRefs(out, { ...s, params }); continue; }
     const body = String(s.usingCode || '').replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
@@ -24994,16 +24994,16 @@ async function _settleSegmentResult(r, styleName, segName) {
   }
   // An identical replacement changes nothing on the blade, so it isn't asked.
   if (r.swap && !r.same) {
-    // Only a colour apart: a preset's colour with another fallback (seen only when a preset sets none),
-    // or a fixed colour (seen always).
-    const c = r.colours;
+    // Only a color apart: a preset's color with another fallback (seen only when a preset sets none),
+    // or a fixed color (seen always).
+    const c = r.colors;
     return !!(await promptConfirm({ title: `Replace with ${segName}?`,
       message: r.other
         ? `${styleName} uses ${r.other}, a different version of this layer. The blade will do what ${segName} does instead.`
         : c
           ? (c.fallback
-            ? `${styleName} has this layer with a different fallback colour (${c.theirs} here, ${c.mine} in ${segName}). The fallback only shows when a preset sets no base colour.`
-            : `${styleName} has this layer in a different colour (${c.theirs} here, ${c.mine} in ${segName}). The blade will show ${segName}'s colour instead.`)
+            ? `${styleName} has this layer with a different fallback color (${c.theirs} here, ${c.mine} in ${segName}). The fallback only shows when a preset sets no base color.`
+            : `${styleName} has this layer in a different color (${c.theirs} here, ${c.mine} in ${segName}). The blade will show ${segName}'s color instead.`)
           : `${styleName} has a different version of this layer. The blade will do what ${segName} does instead.`,
       confirmText: 'Replace', confirmKind: 'primary' }));
   }
@@ -25057,7 +25057,7 @@ function _removeTopLevelLayer(usingCode, name) {
   if (head.name !== 'Layers') return null;
   const open = body.indexOf('<', head.at), close = body.lastIndexOf('>');
   const args = _splitArgsRaw(body.slice(open + 1, close));
-  // The name alone, or with the <colours> a segment that takes them is given.
+  // The name alone, or with the <colors> a segment that takes them is given.
   const isIt = (a) => { const t = _stripComments(a).trim(); return _styleExprHead(t).name === name && /^\w+\s*(<[\s\S]*>)?$/.test(t); };
   const kept = args.filter((a, i) => i === 0 || !isIt(a));
   if (kept.length === args.length) return null;
@@ -25114,7 +25114,7 @@ function _wireMoreNames() {
 // Sorts styles into groups by what each already has:
 //   has   - already uses the segment: nothing to do
 //   same  - the same layer written out: becomes the name, nothing changes on the blade
-//   swap  - a different version (other colours or settings, or another segment of the kind by name)
+//   swap  - a different version (other colors or settings, or another segment of the kind by name)
 //   add   - no such layer
 //   built - a readout built into another layer: left alone
 //   many  - more than one readout of this kind: left alone
@@ -25178,7 +25178,7 @@ function _styleTopLayers(e) {
   const b = e.usingCode.replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, ''), h = _styleExprHead(b);
   return h.name === 'Layers' ? _splitArgsRaw(b.slice(b.indexOf('<', h.at) + 1, b.lastIndexOf('>'))).slice(1) : [];
 }
-// The layers of style `e` that segment `seg` IS (with whatever colours they have, when it takes them),
+// The layers of style `e` that segment `seg` IS (with whatever colors they have, when it takes them),
 // each with the name it becomes: [{ from, to }].
 function _segmentLayersIn(e, seg) {
   return _styleTopLayers(e).map(a => ({ a, v: _matchSegmentLayer(seg, a) }))
@@ -25280,25 +25280,25 @@ async function _useNewSegmentInLibrary(segName, origin) {
       const v = _matchSegmentLayer(seg, there);
       if (v !== null) mine = { entry: o, from: there, to: _segmentRef(seg, v) };
       else if (await _settleSegmentResult({ swap: true, same: false }, origin.styleName, segName)) {
-        swaps.push({ entry: o, from: there, to: _segmentRef(seg, _styleColoursFor(seg, bodyOf(o))) });
+        swaps.push({ entry: o, from: there, to: _segmentRef(seg, _styleColorsFor(seg, bodyOf(o))) });
       }
     }
   }
   const others = entries.filter(e => !e.isHelper && e.name !== origin?.styleName && matches(e).length);
-  // The same layer apart from its colours, in styles it was not offered to: said, not changed (merging
+  // The same layer apart from its colors, in styles it was not offered to: said, not changed (merging
   // those is later work). Only when there are some, so it never promises what is not there. A segment
-  // that takes its colours already matches those, so this counts only what is still apart.
+  // that takes its colors already matches those, so this counts only what is still apart.
   const taken = new Set([origin?.styleName, ...others.map(e => e.name)]);
   const tinted = _layerTint(_segmentBodyWith(seg));
   const near = entries.filter(e => !e.isHelper && !taken.has(e.name) && topLayers(e).some(a => _layerTint(a) === tinted)).length;
-  const tip = near ? `${near === 1 ? '1 more style has' : `${near} more styles have`} this layer in a different colour. ${near === 1 ? 'It keeps its' : 'They keep their'} own copy for now.` : '';
+  const tip = near ? `${near === 1 ? '1 more style has' : `${near} more styles have`} this layer in a different color. ${near === 1 ? 'It keeps its' : 'They keep their'} own copy for now.` : '';
   if (others.length) {
     // One question for all of them, the style it came from counted in: Not now / Only that one / All.
     const all = others.length + (mine ? 1 : 0);
     const who = mine
       ? `${mine.entry.name}, where you made it, and ${others.length === 1 ? '1 other style have' : `${others.length} other styles have`}`
       : (others.length === 1 ? '1 style has' : `${others.length} styles have`);
-    const what = seg.params.length ? 'this layer written in (each keeps its own colour)' : 'this exact layer written in';
+    const what = seg.params.length ? 'this layer written in (each keeps its own color)' : 'this exact layer written in';
     const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const asked = promptConfirm({ title: `Use ${segName} in other styles?`,
       messageHtml: `${esc(`${who} ${what}:`)}<br>${_namesListHtml(others.map(e => e.name), 8)}<br><br>Nothing changes on the blade.`
@@ -25733,7 +25733,7 @@ async function _deleteStyleEntry(entry, isHelper) {
     const re = new RegExp(`\\b${entry.name}\\b`);
     const users = _classifyStyleEntries(_parseStyleEntries(_stylesEditorInstance.getValue()))
       .filter(e => e.name !== entry.name && re.test(_stripComments(e.usingCode))).map(e => e.name);
-    // A segment whose only values are colours can be written in with each style's own; any other
+    // A segment whose only values are colors can be written in with each style's own; any other
     // helper that takes values cannot.
     const plain = entry.isSegment ? _segmentParams(entry.gapText, entry.usingCode) !== null : !_getHelperTemplateParams(entry.name).length;
     const listHtml = _namesListHtml(users, 10, true);
@@ -26108,9 +26108,9 @@ document.getElementById('btn-helper-save').addEventListener('click', async () =>
       nameInput.select();
       return;
     }
-    // A segment with a fixed fallback colour is offered taking it from each style instead. [B-177]
+    // A segment with a fixed fallback color is offered taking it from each style instead. [B-177]
     let addTmpl = editorTmpl;
-    if (_helperEditorKind === 'segment') ({ tmpl: addTmpl, code: codeToWrite } = await _offerColourParams(newName, editorTmpl, codeToWrite));
+    if (_helperEditorKind === 'segment') ({ tmpl: addTmpl, code: codeToWrite } = await _offerColorParams(newName, editorTmpl, codeToWrite));
     const newBlock = _buildHelperBlock(newName, notes, addTmpl, codeToWrite, true, _helperEditorKind === 'segment');
     const { preamble, segments } = _buildSegments(current, allEntries);
     const helperSegs = segments.filter(s => s.entry.isHelper);
@@ -26199,13 +26199,13 @@ document.getElementById('btn-helper-save').addEventListener('click', async () =>
   }
 
   const keepHelperTag = /\/\/\s*@jmt:helper/.test(target.gapText || '');
-  // A segment: a fixed fallback colour offered as a parameter, as on Create; and a change to what it
+  // A segment: a fixed fallback color offered as a parameter, as on Create; and a change to what it
   // takes is carried to the styles using it, which would not compile naming it the old way. They are
-  // updated (each with its own colours), or the change is saved as a copy and they keep the old
+  // updated (each with its own colors), or the change is saved as a copy and they keep the old
   // one. [B-177]
   let editTmpl = editorTmpl, editCode = compacted, restate = null;
   if (target.isSegment) {
-    ({ tmpl: editTmpl, code: editCode } = await _offerColourParams(targetName, editorTmpl, compacted));
+    ({ tmpl: editTmpl, code: editCode } = await _offerColorParams(targetName, editorTmpl, compacted));
     const was = (_segmentParams(target.gapText, target.usingCode) || []).map(p => p.name).join();
     const now = _segmentParams(editTmpl, editCode);
     if (now && was !== now.map(p => p.name).join()) {
@@ -26215,7 +26215,7 @@ document.getElementById('btn-helper-save').addEventListener('click', async () =>
         const copyName = (() => { for (let n = 2; ; n++) if (!allEntries.some(e => e.name === `${targetName}${n}`)) return `${targetName}${n}`; })();
         const asked = promptConfirm({ title: 'Update the styles using it?',
           messageHtml: `${users.length === 1 ? '1 style uses' : `${users.length} styles use`} ${target.name}:<br>${_namesListHtml(users.map(e => e.name), 10, true)}<br><br>`
-            + `This change means ${users.length === 1 ? 'it has' : 'they have'} to name it differently. Update ${users.length === 1 ? 'it' : 'them'}: each fills in its own colours. Save as a copy: they keep ${target.name} as it was, and this is saved as ${copyName}.`,
+            + `This change means ${users.length === 1 ? 'it has' : 'they have'} to name it differently. Update ${users.length === 1 ? 'it' : 'them'}: each fills in its own colors. Save as a copy: they keep ${target.name} as it was, and this is saved as ${copyName}.`,
           middleText: 'Save as a copy', confirmText: 'Update them', confirmKind: 'primary' });
         _wireMoreNames();
         const r = await asked;
@@ -26265,7 +26265,7 @@ document.getElementById('btn-helper-save').addEventListener('click', async () =>
   document.getElementById('btn-helper-save').disabled = true;
   _updateHelperEditorButtons();
   if (_renamedFrom) window._styleAfterRename?.(_renamedFrom, targetName); // [B-651]
-  // Now taking its colours from the style, it matches more of the library: offered, as for a new one.
+  // Now taking its colors from the style, it matches more of the library: offered, as for a new one.
   if (target.isSegment && editTmpl !== editorTmpl) await _useNewSegmentInLibrary(targetName, null);
 });
 
@@ -29064,7 +29064,7 @@ function _styleNameError(name) {
   return _styleNameOutsideClash(n);
 }
 // A NAME SOMETHING ELSE ALREADY OWNS. [B-177] A library entry named like a ProffieOS template,
-// function or colour (`using VolumeLevel = ...`) replaces it in every style that uses it, and refers
+// function or color (`using VolumeLevel = ...`) replaces it in every style that uses it, and refers
 // to itself if it uses it too: the library stops compiling and Test Style writes it into itself.
 // Found 2026-10-28 on a segment named VolumeLevel. So a ProffieOS name is refused, and so is a name
 // the library already uses without defining (an add-on's, such as ChargeFullPropF). An entry
@@ -31089,9 +31089,9 @@ require(['vs/editor/editor.main'], function () {
       // TRI-STATE, not a boolean: '' off, 'in' = used by the open config,
       // 'not' = everything else. The Effects filter is already tri-state, so this
       // matches an existing idea rather than inventing one.
-      // THE LABEL CARRIES THE POLARITY, NOT A COLOUR. Red would read as an
+      // THE LABEL CARRIES THE POLARITY, NOT A COLOR. Red would read as an
       // error (it means corruption elsewhere) and grey is what the chip already
-      // looks like when OFF, so a colour could only say "on" ambiguously. The
+      // looks like when OFF, so a color could only say "on" ambiguously. The
       // active styling says the filter is on; the word says which way. (
       // 2026-09-02.) [B-213]
       let _sfInUseFilter = '';
@@ -32932,7 +32932,7 @@ require(['vs/editor/editor.main'], function () {
         // row over (the `+ Import version` / `> Download version` pair): a leading
         // glyph, inline var(--jmt-blue), no heading and no separator. Same meta-bar
         // row, same visual weight, so this is the app's existing pattern rather than a
-        // second one. Inline colour also survives the ghost-selected reset below
+        // second one. Inline color also survives the ghost-selected reset below
         // without needing an exception.
         //
         // NOT an <optgroup> - it indents its options natively and the indent cannot be
@@ -34296,7 +34296,7 @@ require(['vs/editor/editor.main'], function () {
         });
         // Same words either way would be wrong somewhere: on V2 the requirement is
         // plain information, on V1 it is a warning about the choice being made right
-        // now, and the consequence half wears the warning colour. (2026-09-06.)
+        // now, and the consequence half wears the warning color. (2026-09-06.)
         const _vpNote = document.getElementById('sf-voicepack-version-note');
         if (_vpNote) {
           _vpNote.innerHTML = version === 'v1'
@@ -36179,8 +36179,8 @@ require(['vs/editor/editor.main'], function () {
           messageHtml:
             // RED, NOT AMBER. Amber marks uncertainty - a close variant, a low-confidence match,
             // something to check before continuing. A read that failed is not uncertain: it has
-            // already happened and it is terminal for that file. Same colour on the completion
-            // screen, so the fact wears one colour across the question and the report.
+            // already happened and it is terminal for that file. Same color on the completion
+            // screen, so the fact wears one color across the question and the report.
             `<p style="color:var(--c-danger-text);">${n === 1 ? 'This file' : 'These files'} `
             + `could not be opened, so ${n === 1 ? 'it' : 'they'} cannot go into the backup.</p>`
             + `<div style="margin:10px 0;">${rows}</div>`
@@ -36773,7 +36773,7 @@ require(['vs/editor/editor.main'], function () {
           // "oh library filtered to those. that's the way. much better. and then
           // it becomes show in library." The dialog NAMES N fonts the user has no
           // other way to go and look at, so landing on exactly those is a real
-          // destination and the blue slot earns its colour.
+          // destination and the blue slot earns its color.
           //
           // The single-match case keeps "Open existing" - opening the one font you
           // already have is more specific than filtering to a set of one.
@@ -53463,7 +53463,7 @@ require(['vs/editor/editor.main'], function () {
         // written, and a bare "Destination:" says nothing about what happened.
         // Wanted a common folder, library has none. Not asked about up front —
         // there is nothing to choose from — but said once here, in the app's
-        // amber caution colour, because the destination will need one for the
+        // amber caution color, because the destination will need one for the
         // menu prompts to work. (2026-07-31.)
         if (commonMissing) {
           lines.push(`<span style="color:#d97706">No common folder was included, because your library does not have one. `
@@ -65650,16 +65650,16 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
           colorRow.appendChild(document.createTextNode(window.proffieArgs ? window.proffieArgs.colorLabel(_rgb16[0], _rgb16[1], _rgb16[2]) : `Rgb<${_rgb8.join(',')}>`));
           // ── [B-078] SAY WHICH SCALE THE NUMBERS ARE IN ─────────────────────────
           //
-          // The ruling settles the TEXT: editing one colour rewrites only that colour,
+          // The ruling settles the TEXT: editing one color rewrites only that color,
           // and a foreign Rgb16 the user never touched is left alone. Normalising the
           // whole slot would churn their config and produce diff noise in lines they
           // never edited.
           //
           // THE "16-bit" SCALE TAG WAS REMOVED 2026-09-15, UNBUILT RATHER THAN RETUNED.
-          // It rendered next to the colour name on every slot whose value came from a
-          // colour ARGUMENT - and colour arguments in ProffieOS must be 16-bit to work at
+          // It rendered next to the color name on every slot whose value came from a
+          // color ARGUMENT - and color arguments in ProffieOS must be 16-bit to work at
           // all. So on that surface the tag stated a constant: always true, never
-          // informative, and sitting where it read as a property of the colour ("Green
+          // informative, and sitting where it read as a property of the color ("Green
           // 16-bit") rather than of the numbers.
           // It also made this entry's "second surface" claim false: a CSV argument cannot
           // carry MIXED scales, because it only has one. Mixing is possible only in the
@@ -65924,23 +65924,23 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
     // expression. Returns null if no color can be determined. Shared by the slot
     // tile's swatch render and the "Match B1" affordance in the expanded slot
     // editor.
-    // ── [B-060] WHAT COLOUR IS THIS SLOT, ANSWERED ONCE ────────────────────────
+    // ── [B-060] WHAT COLOR IS THIS SLOT, ANSWERED ONCE ────────────────────────
     //
     // THE FAULT: a style that defines no BASE_COLOR_ARG and paints its blade from a
     // hardcoded `Rgb<...>` literal — very common in Fett263 library entries, e.g.
     // GreyscaleFontsSkotos using `AudioFlicker<RotateColorsX<Variation,Rgb<135,0,255>>,...>`
     // — fell through to the FIRST RgbArg's default. That is usually an EFFECT arg
-    // (LOCKUP_COLOR_ARG → White, SWING_COLOR_ARG, …), which is not the blade colour
+    // (LOCKUP_COLOR_ARG → White, SWING_COLOR_ARG, …), which is not the blade color
     // anyone sees. The inner detail view resolved it correctly via the helper body, so
     // the card and the detail disagreed on screen.
     //
-    // THE ORDER IS THE FIX: an explicit BASE beats everything; a colour written INTO
+    // THE ORDER IS THE FIX: an explicit BASE beats everything; a color written INTO
     // the style beats a DEFAULT for an argument nobody set; the first-RgbArg guess is a
     // last resort rather than a third preference.
     //
     //   1-3  BASE_COLOR_ARG  — from the slot's own parens, the registry, then inline
-    //   4    hardcoded colour in the library definition (leaf-resolved)
-    //   5    hardcoded colour in the slot expression itself
+    //   4    hardcoded color in the library definition (leaf-resolved)
+    //   5    hardcoded color in the slot expression itself
     //   6-8  first RgbArg of any name — parens, registry, inline
     //
     // ONE IMPLEMENTATION, TWO RENDER PATHS. The slot card and _resolveSlotColor each
@@ -65951,8 +65951,8 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
     // Returns { rgb16, hardcodedInfo, colorIsDefault, source }. `source` names the rung
     // that answered, so a surprising card can be explained without re-deriving it.
     function _pickSlotPrimary(slot) {
-      // [B-078] `scale` says which NUMBER SPACE the colour was written in ('8' | '16' |
-      // null for a named colour). Advice in this community is given in 8-bit - "try
+      // [B-078] `scale` says which NUMBER SPACE the color was written in ('8' | '16' |
+      // null for a named color). Advice in this community is given in 8-bit - "try
       // around 100" - and 100 in a 16-bit slot is 100/65535, which is black. The user
       // cannot tell from the number alone, and the app itself writes three forms.
       const out = { rgb16: null, hardcodedInfo: null, colorIsDefault: false, source: null, scale: null };
@@ -65985,7 +65985,7 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
             && take(p.slice(0, 3), 'colorarg-csv')) {
           // [B-078] A SECOND SURFACE THE PICKER CANNOT REACH: 16-bit values inside a
           // quoted CSV argument, e.g. ("0,25700,65535"). No swatch edits that, so a fix
-          // scoped to the colour picker misses it entirely.
+          // scoped to the color picker misses it entirely.
           // Only claim 16-bit when a value COULD NOT be 8-bit - below 256 the two
           // scales are indistinguishable, and guessing is worse than saying nothing.
           out.scale = p.slice(0, 3).some(n => n > 255) ? '16' : null;
@@ -65997,10 +65997,10 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
       // 3 — BASE_COLOR_ARG's default written inline in the expression.
       if (pa && take(defaultOf(inline.find(isBase)), 'base-inline')) return out;
 
-      // 4 — A colour hardcoded in the LIBRARY DEFINITION. Leaf-resolved through wrapper
+      // 4 — A color hardcoded in the LIBRARY DEFINITION. Leaf-resolved through wrapper
       // INNER params, or `PixelSwitchWrapper<MyPurpleStyle>` scans the wrapper's own
       // body and picks up a White literal deep in its TransitionEffect machinery,
-      // masking the purple the user actually sees. The wrapper delegates colour inward.
+      // masking the purple the user actually sees. The wrapper delegates color inward.
       if (pa) {
         const leaf = _resolveLeafStyleName(slot.expr);
         if (leaf) {
@@ -66008,7 +66008,7 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
           if (hit && take(hit.rgb16, 'helper-hardcoded')) { out.scale = hit.scale; return out; }
         }
       }
-      // 5 — A colour hardcoded in the slot expression itself.
+      // 5 — A color hardcoded in the slot expression itself.
       if (pa) {
         const hit = _earliestColorInText(slot.expr || '');
         if (hit && take(hit.rgb16, 'expr-hardcoded')) {
@@ -66020,7 +66020,7 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
       }
 
       // 6-8 — LAST RESORT: the first RgbArg of any name. This is the rung that used to
-      // sit at 4 and steal the answer; an effect colour is a guess, and a guess should
+      // sit at 4 and steal the answer; an effect color is a guess, and a guess should
       // lose to anything written down.
       if (take(valuesOf(resolved.find(isAnyRgb)), 'first-arg')) return out;
       if (pa && take(defaultOf(regArgs.find(isAnyRgb)), 'first-registry')) return out;
@@ -66417,7 +66417,7 @@ function _getFreshFieldRange(fieldName) {
       // coordinates to a Monaco range edit corrupts the config, so hand off to
       // the rebuild and let it reopen this slot with fresh coordinates. This is
       // the same mechanism applyEdit already uses. (2026-08-15)
-      // A write that went in immediately (a colour picked on B1 and carried to its matched blades)
+      // A write that went in immediately (a color picked on B1 and carried to its matched blades)
       // leaves `preset` stale too, without anything pending to commit. [B-519]
       if (_closeSlotArgEdit() || _presetChangedSinceParse(preset)) {
         _reopenAfterRebuild = { presetIdx: _selectedPresetIndex, slotIdx };
@@ -66622,7 +66622,7 @@ function _getFreshFieldRange(fieldName) {
 
         // THE CHECKBOX REPORTS THIS PRESET, NOT THE DECLARATION. It used to mirror the marker, which
         // made it a global switch wearing a per-preset control's clothes. Reading the state the tile
-        // colour already shows gives three states instead of two, and turns "get this preset
+        // color already shows gives three states instead of two, and turns "get this preset
         // following again" from an unreachable corner into a click on a control already on screen.
         //
         //   no declaration            -> unchecked, target hidden
@@ -66985,8 +66985,8 @@ function _getFreshFieldRange(fieldName) {
         // to one click. Only shown when B1's color is resolvable AND the current arg
         // value doesn't already equal it (no point offering "Match B1" if we already
         // match). Visibility updated whenever the effective color changes.
-        // Once matched it STAYS matched: B1's colour changes carry here (_colorMatchEdits) until this
-        // colour is changed by hand or this blade's style is. A quiet label says so in the button's
+        // Once matched it STAYS matched: B1's color changes carry here (_colorMatchEdits) until this
+        // color is changed by hand or this blade's style is. A quiet label says so in the button's
         // place, for a default that equals B1's as well.
         let matchBtn = null;
         let matchedLbl = null;
@@ -67112,7 +67112,7 @@ function _getFreshFieldRange(fieldName) {
       // claims. The slot reopens with the committed state ~50ms later (same flow
       // every dropdown change uses), so the user just experiences "click → slot
       // opens with the right values."
-      // The wrapper takes B1's colour along with B1's style, the same as Match B1. [B-519]
+      // The wrapper takes B1's color along with B1's style, the same as Match B1. [B-519]
       if (_prepopulatedFromB1) {
         const b1Rgb = _matchColorOf(preset.styles[0]);
         const wrapped = { expr: composeHelperExpr(), colorArg: slot.colorArg };
@@ -67693,12 +67693,12 @@ function _getFreshFieldRange(fieldName) {
       // THE PRIMARY SLOT BELONGS TO BASE_COLOR_ARG OR TO NOBODY. [B-460]
       //
       // `registryArgs` is sorted by `pos`, and this code took index 0 as "the base
-      // colour" — true only when the base arg is actually in the set. A style that is
+      // color" — true only when the base arg is actually in the set. A style that is
       // PARTIALLY argified (args, but no BASE_COLOR_ARG) had its lowest-numbered arg
       // promoted into the headline position instead: ALT_COLOR_ARG (2), BLAST (9),
       // CLASH (10), or OFF_COLOR_ARG (31) on the ChassisAccentStrip. The collapsed tile
-      // meanwhile fell to the ladder and showed the style's hardcoded colour, so the
-      // two views reported different colours for one slot with no way to tell which.
+      // meanwhile fell to the ladder and showed the style's hardcoded color, so the
+      // two views reported different colors for one slot with no way to tell which.
       //
       // The diagnosis, and the fix is a condition rather than a feature: *"It was
       // args that had no right to the primary slot. Needed ladder. But instead
@@ -67918,7 +67918,7 @@ function _getFreshFieldRange(fieldName) {
           // slot showed a friendly name until this updater ran and then showed numbers -
           // reported as "some were showing the rgb value rather than the word green". Two
           // render paths disagreeing about one slot, which is the same fault [B-060] fixed
-          // for the colour itself. (2026-09-15)
+          // for the color itself. (2026-09-15)
           const _argLabel = (() => {
             const p = String(currentColorArg).split(',').map(s => parseInt(s.trim(), 10));
             return (p.length === 3 && p.every(Number.isFinite) && window.proffieArgs)
@@ -68189,7 +68189,7 @@ function _getFreshFieldRange(fieldName) {
       if (window.proffieArgs?.namedColors) {
         const _pa = window.proffieArgs;
         const _colorOrder = _pa.colorOrder;
-        // In colour order by default, or A-Z; the choice is remembered (namedColorSort).
+        // In color order by default, or A-Z; the choice is remembered (namedColorSort).
         const _byColor = (a, b) => {
           if (a.order.ach !== b.order.ach) return a.order.ach ? 1 : -1;
           if (a.order.ach) return a.order.l - b.order.l;
@@ -68238,12 +68238,12 @@ function _getFreshFieldRange(fieldName) {
         phRow.addEventListener('mouseenter', () => { phRow.style.background = 'var(--c-bg-hover)'; });
         phRow.addEventListener('mouseleave', () => { phRow.style.background = ''; });
         phRow.addEventListener('click', e => { e.stopPropagation(); list.style.display = 'none'; });
-        // The sort switch, in the filter dropdowns' look: Colour | A-Z.
+        // The sort switch, in the filter dropdowns' look: Color | A-Z.
         const sortBar = document.createElement('div');
         sortBar.className = 'facet-sort-bar';
         const _drawSortBar = () => {
           const byName = window._namedColorSort === 'name';
-          sortBar.innerHTML = `<button type="button" class="facet-sort-btn${byName ? '' : ' active'}" data-sort="color" title="Sort by colour">Colour</button>`
+          sortBar.innerHTML = `<button type="button" class="facet-sort-btn${byName ? '' : ' active'}" data-sort="color" title="Sort by color">Color</button>`
             + `<button type="button" class="facet-sort-btn${byName ? ' active' : ''}" data-sort="name" title="Sort by name">A–Z</button>`;
         };
         sortBar.addEventListener('click', e => {
@@ -68292,7 +68292,7 @@ function _getFreshFieldRange(fieldName) {
         _drawRows();
 
         // Type to jump while the list is open: letters build a prefix ("O", then "Or" -> Orange),
-        // a pause of 800 ms starts a new one; Enter picks the marked colour, Escape closes.
+        // a pause of 800 ms starts a new one; Enter picks the marked color, Escape closes.
         let _typed = '', _typedAt = 0;
         const _onKey = (e) => {
           if (!document.body.contains(list)) { document.removeEventListener('keydown', _onKey, true); return; }
@@ -68808,7 +68808,7 @@ function _getFreshFieldRange(fieldName) {
       // "it's more about stating what it does... PC follows CC and that relationship will be
       // removed." That is right, and it is the same trim as every other one today - the symptom
       // version asks the reader to model time, while "following" is already a visible concept in
-      // this UI with its own colour and its own row.
+      // this UI with its own color and its own row.
       //
       // It also collapses the two cases into one sentence. The deleted blade can be the FOLLOWER or
       // the TARGET; either way exactly one relationship exists and it is removed for this preset.
@@ -69657,13 +69657,13 @@ function _getFreshFieldRange(fieldName) {
 
     /**
      * The text `srcText` should take in a preset whose B1 is `tgtB1`: the wrapper swap, then the
-     * colour match. A colour matched to the source's B1 (B-519) arrives matched to the target's B1,
+     * color match. A color matched to the source's B1 (B-519) arrives matched to the target's B1,
      * so it keeps following there; into a preset whose B1 is still empty it takes the placeholder's
-     * colour and follows once B1 gets a real one.
+     * color and follows once B1 gets a real one.
      */
     function _copyTextFor(srcText, srcBladeExpr, srcB1, tgtB1, bladeNum) {
       const t = _copyWrapperFor(srcText, srcBladeExpr, srcB1?.expr || '', tgtB1?.expr || '');
-      // B1 is the colour the others match, not one of them: copied as B1 it arrives as written.
+      // B1 is the color the others match, not one of them: copied as B1 it arrives as written.
       if (bladeNum === 1) return t;
       const from = _matchColorOf(srcB1);
       const to = _matchColorOf(tgtB1);
@@ -69675,7 +69675,7 @@ function _getFreshFieldRange(fieldName) {
         const at = np === null ? -1 : t.lastIndexOf(`"${one.colorArg}"`);
         if (at >= 0) return t.slice(0, at) + `"${np}"` + t.slice(at + one.colorArg.length + 2);
       }
-      // A base colour left at its default that equals the source's B1 is matched too (BUG-025):
+      // A base color left at its default that equals the source's B1 is matched too (BUG-025):
       // it arrives written as the target's B1.
       if (!_takesBaseColor(one.expr)) return t;
       const cur = window.proffieArgs?.readRegistryArg('BASE_COLOR_ARG', one.colorArg || '');
@@ -69686,7 +69686,7 @@ function _getFreshFieldRange(fieldName) {
 
     function _copyWrapperFor(srcText, srcBladeExpr, srcB1Expr, tgtB1Expr) {
       if (!srcB1Expr || !tgtB1Expr) return srcText;
-      // B1 written as a library style name, not a built-in colour; a blade that IS B1 rather than
+      // B1 written as a library style name, not a built-in color; a blade that IS B1 rather than
       // wrapping it is copied as written.
       if (!/^[A-Za-z_]\w*$/.test(srcB1Expr) || window.proffieArgs?.isNamedColor?.(srcB1Expr)) return srcText;
       if (presetParser.sameExpr(srcBladeExpr, srcB1Expr)) return srcText;
@@ -69698,7 +69698,7 @@ function _getFreshFieldRange(fieldName) {
      * what most of the bank's presets have there, a tie going to the earliest. Only live presets
      * count: a disabled one is commented out, and the charge preset is not a pattern anyone chose.
      * A wrapper around its own preset's B1 counts as one pattern across presets and lands around the
-     * new B1, its matched colour moved to B1's, exactly as copy-to writes it. No presets: all Black.
+     * new B1, its matched color moved to B1's, exactly as copy-to writes it. No presets: all Black.
      * Every way of adding a preset to a bank with presets in it builds its blades here.
      */
     function _newPresetSlotTexts(arr, bladeCount, b1Text) {
@@ -69718,7 +69718,7 @@ function _getFreshFieldRange(fieldName) {
           const text = model.getValueInRange(_slotRange(slot));
           const b1 = p.styles[0] || null;
           // The pattern is the text as it would land in a preset whose B1 is the plain placeholder:
-          // a wrapper of its own B1 then reads the same in every preset, and so does its matched colour.
+          // a wrapper of its own B1 then reads the same in every preset, and so does its matched color.
           const key = _copyTextFor(text, slot.expr, b1, { expr: 'Black' }, n).replace(/\s+/g, '');
           const hit = seen.get(key);
           if (hit) hit.count++;
@@ -69738,7 +69738,7 @@ function _getFreshFieldRange(fieldName) {
      * Shaped like _bulkFollowEdits: { replace, fill, matched, disabled }.
      */
     function _copyPlan(src, bladeNum, targets) {
-      // `extra` is what the writes carry to other blades (wrapper repair, matched colours, Follow);
+      // `extra` is what the writes carry to other blades (wrapper repair, matched colors, Follow);
       // it is applied with them but never counted as a preset changed.
       const out = { replace: [], fill: [], matched: 0, disabled: 0, extra: [] };
       if (!editor) return out;
@@ -70242,21 +70242,21 @@ function _getFreshFieldRange(fieldName) {
         .map(w => ({ range: _slotRange(here.preset.styles[w.blade - 1]), text: w.text }));
     }
 
-    // ── Sticky Match B1: a matched colour moves with B1's colour ──────────────────
+    // ── Sticky Match B1: a matched color moves with B1's color ──────────────────
     //
     // The rule, 2026-10-21: "once you match it stays matched till you either delete/change the
-    // style for it (B2 in this case) or manually change the color." COLOUR ONLY; the blade keeps its
+    // style for it (B2 in this case) or manually change the color." COLOR ONLY; the blade keeps its
     // own style, unlike Follow, which copies the whole expression.
-    // Nothing records the match, for Follow's reason: a colour set on a blade that still equals B1's
-    // colour IS matched, and one that differs was changed by hand. So when B1's colour moves, every
-    // colour in that preset still equal to B1's OLD colour moves with it, a base colour left at its
+    // Nothing records the match, for Follow's reason: a color set on a blade that still equals B1's
+    // color IS matched, and one that differs was changed by hand. So when B1's color moves, every
+    // color in that preset still equal to B1's OLD color moves with it, a base color left at its
     // default included.
     const _sameRgb = (a, b) => !!a && !!b && (a[0]||0) === (b[0]||0) && (a[1]||0) === (b[1]||0) && (a[2]||0) === (b[2]||0);
 
     /**
-     * A blade's colour for matching. The empty placeholder StylePtr<Black>() counts as black: the
-     * general resolver skips an all-zero named colour, but a colour copied in while B1 is empty is
-     * matched to exactly this, and has to move when B1 gets a real colour.
+     * A blade's color for matching. The empty placeholder StylePtr<Black>() counts as black: the
+     * general resolver skips an all-zero named color, but a color copied in while B1 is empty is
+     * matched to exactly this, and has to move when B1 gets a real color.
      */
     function _matchColorOf(slotLike) {
       if (!slotLike) return null;
@@ -70264,14 +70264,14 @@ function _getFreshFieldRange(fieldName) {
       return _resolveSlotColor(slotLike);
     }
 
-    /** B1's colour as `text` would show it. */
+    /** B1's color as `text` would show it. */
     function _colorOfSlotText(text) {
       const one = (presetParser.extractStyleSlots(text || '') || [])[0];
       return one ? _matchColorOf(one) : null;
     }
 
     /**
-     * Edits that carry a change of B1's colour to the colours matched to it in the same preset.
+     * Edits that carry a change of B1's color to the colors matched to it in the same preset.
      * `taken` are edits already planned (Follow's); a blade they rewrite is left to them.
      */
     function _colorMatchEditsAt(here, newText, taken, bases) {
@@ -70288,14 +70288,14 @@ function _getFreshFieldRange(fieldName) {
         const range = _slotRange(s);
         const sameRange = e => e.range.startLineNumber === range.startLineNumber && e.range.startColumn === range.startColumn;
         if ((taken || []).some(sameRange)) return;
-        // A blade another rule is already rewriting (the wrapper repair) gets its colour moved on
+        // A blade another rule is already rewriting (the wrapper repair) gets its color moved on
         // top of that text, as ONE edit: two edits on one blade cannot both apply.
         const base = (bases || []).find(sameRange);
         const text = base ? base.text : model.getValueInRange(range);
         const one = (presetParser.extractStyleSlots(text) || [])[0];
         if (!one) return;
         let np = one.colorArg ? (window.proffieArgs?.rematchColors(one.colorArg, oldRgb, newRgb) ?? null) : null;
-        // A base colour left at its default matches too, when it shows B1's old colour.
+        // A base color left at its default matches too, when it shows B1's old color.
         if (np === null && _takesBaseColor(one.expr) && _sameRgb(_matchColorOf(one), oldRgb)) {
           np = window.proffieArgs.writeRegistryArg('BASE_COLOR_ARG', newRgb, one.colorArg || '');
         }
@@ -70334,7 +70334,7 @@ function _getFreshFieldRange(fieldName) {
       return edits;
     }
 
-    /** Everything a write to a blade carries to other blades of its preset: Follow, wrappers, matched colours. */
+    /** Everything a write to a blade carries to other blades of its preset: Follow, wrappers, matched colors. */
     function _propagationAt(here, newText) {
       const follow = _followEditsAt(here, newText);
       const wrap = _wrapperRepairEditsAt(here, newText, follow);
@@ -70351,11 +70351,11 @@ function _getFreshFieldRange(fieldName) {
     }
 
     /**
-     * A style copied onto B1 keeps the preset's colour, when the style takes a base colour. [B-519]
-     * 1. B1's current style takes a base colour that is not black: that colour, set or default.
-     * 2. Otherwise the first other blade, B2 first, whose style takes a non-black base colour.
+     * A style copied onto B1 keeps the preset's color, when the style takes a base color. [B-519]
+     * 1. B1's current style takes a base color that is not black: that color, set or default.
+     * 2. Otherwise the first other blade, B2 first, whose style takes a non-black base color.
      * 3. Otherwise the style arrives as written.
-     * Blades matched to B1's old colour then follow the new one (_propagationAt).
+     * Blades matched to B1's old color then follow the new one (_propagationAt).
      */
     function _keepMatchedColor(here, newText) {
       if (!editor || !here || here.bladeNum !== 1) return newText;
@@ -70375,7 +70375,7 @@ function _getFreshFieldRange(fieldName) {
       return _withColorArg(newText, one, np);
     }
 
-    /** Whether a style expression takes a base colour argument. */
+    /** Whether a style expression takes a base color argument. */
     function _takesBaseColor(expr) {
       const lead = ((expr || '').match(/^(\w+)/) || [])[1] || '';
       const isBase = (a) => a && a.name === 'BASE_COLOR_ARG';
@@ -70383,7 +70383,7 @@ function _getFreshFieldRange(fieldName) {
           || (lead ? _getHelperRegistryArgs(lead) : []).some(isBase);
     }
 
-    /** `text` (one slot, parsed as `one`) with its colour argument string replaced by `np`. */
+    /** `text` (one slot, parsed as `one`) with its color argument string replaced by `np`. */
     function _withColorArg(text, one, np) {
       if (one.colorArg != null) {
         const at = text.lastIndexOf(`"${one.colorArg}"`);
@@ -70647,7 +70647,7 @@ function _getFreshFieldRange(fieldName) {
     // ── The Style Library card menu's two verbs ─────────────────────────────── [B-541]
     // Add: a new preset at the end of the bank, the style on B1, the other blades in the bank's
     // pattern (_newPresetSlotTexts). Replace: the style onto the chosen blade as copy-to writes it, so
-    // the preset keeps its colour and its wrappers and matched colours follow.
+    // the preset keeps its color and its wrappers and matched colors follow.
     // `styleName` may be a list: one preset each, in one edit.
     // A placeholder preset: no font folder of its own (a shared folder after the ';' is what + seeds),
     // no track, every blade Black or empty. Add to config fills the first one in the bank instead of

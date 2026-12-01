@@ -21,7 +21,7 @@ if ((process.argv || []).includes('--jmt-download-wait')) {
     if (!bar) {
       bar = document.createElement('div');
       bar.setAttribute('role', 'status');
-      // In the app's colours: light mode when Studio passed --jmt-light.
+      // In the app's colors: light mode when Studio passed --jmt-light.
       const light = (process.argv || []).includes('--jmt-light');
       bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;'
         + 'padding:10px 14px;border-radius:6px;'

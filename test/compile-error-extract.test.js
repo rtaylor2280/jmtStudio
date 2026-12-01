@@ -6,7 +6,7 @@
 // ten lines were arduino-cli's own post-failure "Used library / Used platform"
 // table plus the echoed g++ invocation - a single line carrying every -D and -I
 // on the command. The user was handed several thousand characters of include
-// paths as the reason their build failed, with the ANSI colour escapes from that
+// paths as the reason their build failed, with the ANSI color escapes from that
 // table rendered literally as `[92m`.
 //
 // The fixture below is the user's real captured output, trimmed in the middle of the
@@ -73,13 +73,13 @@ const out = extractCompileError(REAL_FAILURE);
 check('reports arduino-cli\'s own reason, and only that',
   out, 'Error during build: exit status 1');
 checkThat('no ANSI escape survives', !/\x1B\[/.test(out), JSON.stringify(out));
-checkThat('no literal colour token survives', !/\[9[0-9]m/.test(out), JSON.stringify(out));
+checkThat('no literal color token survives', !/\[9[0-9]m/.test(out), JSON.stringify(out));
 checkThat('the echoed compiler command is never the summary', !out.includes('-mcpu='), out.slice(0, 120));
 checkThat('no include path is shown', !out.includes('-IC:\\'), out.slice(0, 120));
 checkThat('summary stays short', out.length < 200, `length ${out.length}`);
 
 // ── ANSI stripping at the line reader ──────────────────────────────────────
-check('strips SGR colour codes',
+check('strips SGR color codes',
   _stripAnsi(`${ESC}[92mUsed library${ESC}[0m`), 'Used library');
 check('leaves ordinary text alone',
   _stripAnsi('Compiling sketch...'), 'Compiling sketch...');
