@@ -6103,6 +6103,65 @@ function _attachFindBar(page) {
   page.webContents.on('did-finish-load', tellContext);
   _findBarContext.set(page.webContents.id, tellContext);
 }
+// A small nav bar docked to the in-app browser's top-left corner: back, forward, reload and an address
+// field. A child window of its own, like the find bar. It sits narrow and faint over the page, and widens
+// to show the address while the mouse is on it or the address is being typed in. Alt+Left/Right and the
+// mouse's back and forward buttons work too. [B-757]
+const _navBars = new Map();   // nav bar webContents id -> { bar, page, setOpen }
+const NAV_BAR_SHUT_W = 92, NAV_BAR_OPEN_W = 560, NAV_BAR_H = 30;
+function _attachNavBar(page) {
+  const wc = page.webContents;
+  let bar = null;
+  let open = false;
+  const place = () => {
+    if (!bar || bar.isDestroyed() || page.isDestroyed()) return;
+    const b = page.getContentBounds();
+    const w = open ? Math.max(NAV_BAR_SHUT_W, Math.min(NAV_BAR_OPEN_W, b.width - 16)) : NAV_BAR_SHUT_W;
+    bar.setBounds({ x: b.x + 8, y: b.y + 8, width: w, height: NAV_BAR_H });
+  };
+  const state = () => {
+    if (!bar || bar.isDestroyed() || page.isDestroyed()) return;
+    let url = '';
+    try { url = wc.getURL(); } catch {}
+    bar.webContents.send('navbar:state', { url, canGoBack: wc.canGoBack(), canGoForward: wc.canGoForward() });
+  };
+  const showBar = () => {
+    if (!bar || bar.isDestroyed() || page.isDestroyed() || !page.isVisible()) return;
+    place();
+    bar.showInactive();
+  };
+  const back = () => { if (!page.isDestroyed() && wc.canGoBack()) wc.goBack(); };
+  const forward = () => { if (!page.isDestroyed() && wc.canGoForward()) wc.goForward(); };
+  _appBackground().then((bg) => {
+    if (page.isDestroyed()) return;
+    const light = bg === '#f2f2f2';
+    bar = new BrowserWindow({
+      parent: page, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+      resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false,
+      width: NAV_BAR_SHUT_W, height: NAV_BAR_H, ...WINDOW_ICON,
+      webPreferences: { preload: path.join(__dirname, 'navBarPreload.js'), sandbox: true, contextIsolation: true },
+    });
+    const id = bar.webContents.id;
+    _navBars.set(id, { bar, page, back, forward, setOpen: (v) => { open = !!v; place(); } });
+    bar.loadFile(path.join(__dirname, 'renderer', 'nav-bar.html'), light ? { query: { theme: 'light' } } : {});
+    bar.once('ready-to-show', () => { state(); showBar(); });
+    bar.on('closed', () => { _navBars.delete(id); bar = null; });
+  }).catch(() => {});
+  page.on('move', place);
+  page.on('resize', place);
+  page.on('show', showBar);
+  page.on('hide', () => { if (bar && !bar.isDestroyed()) bar.hide(); });
+  for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-finish-load']) wc.on(ev, state);
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    if ((input.alt && input.key === 'ArrowLeft') || (input.meta && input.key === '[')) { e.preventDefault(); back(); }
+    else if ((input.alt && input.key === 'ArrowRight') || (input.meta && input.key === ']')) { e.preventDefault(); forward(); }
+  });
+  page.on('app-command', (_e, cmd) => {
+    if (cmd === 'browser-backward') back();
+    else if (cmd === 'browser-forward') forward();
+  });
+}
 // The topic id in a Discourse thread URL: /t/<slug>/<id>[/<post>] or /t/<id>.
 // The in-app browser's background before a page draws: the app's own, so a dark app does not flash
 // white between pages. A site's own background replaces it as soon as it paints.
@@ -6538,6 +6597,22 @@ ipcMain.on('findbar:close', (e) => {
   const f = _findBars.get(e.sender.id);
   if (f && !f.bar.isDestroyed()) f.bar.close();
 });
+const _navBarFor = (e) => {
+  const n = _navBars.get(e.sender.id);
+  return n && !n.page.isDestroyed() ? n : null;
+};
+ipcMain.on('navbar:back', (e) => { const n = _navBarFor(e); if (n) n.back(); });
+ipcMain.on('navbar:forward', (e) => { const n = _navBarFor(e); if (n) n.forward(); });
+ipcMain.on('navbar:reload', (e) => { const n = _navBarFor(e); if (n) n.page.webContents.reload(); });
+ipcMain.on('navbar:expand', (e, { open } = {}) => { const n = _navBarFor(e); if (n) n.setOpen(open); });
+ipcMain.on('navbar:go', (e, { text } = {}) => {
+  const n = _navBarFor(e);
+  if (!n) return;
+  const url = require('./navBarUrl').addressToUrl(text);
+  if (!url) return;
+  n.page.webContents.loadURL(url).catch(() => {});
+  n.page.focus();
+});
 
 ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, savePicks } = {}) => {
   const os = require('os');
@@ -6704,6 +6779,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
     });
     _keepWithStudio(bw);
     _attachFindBar(bw);
+    _attachNavBar(bw);
     if (savePicks) {
       _attachLinkPicks(bw, {
         getDir: () => {
@@ -6856,6 +6932,7 @@ ipcMain.handle('linkCapture:open', async (event, { url, fonts, allLabel, forName
   const noDownloads = (_e, item, wc) => { if (wc === bw.webContents) { try { item.cancel(); } catch {} } };
   ses.on('will-download', noDownloads);
   _attachFindBar(bw);
+  _attachNavBar(bw);
   _attachLinkPicks(bw, {
     fonts: () => _captureFonts,
     images: () => _captureImages,
