@@ -1462,7 +1462,7 @@ function _forensicsOpenModal(title) {
   setBarMode('knightrider');
 }
 
-// Ends the way a compile or flash ends: finishBuildModal sets the title colour, bar, status and buttons.
+// Ends the way a compile or flash ends: finishBuildModal sets the title color, bar, status and buttons.
 function _forensicsEndModal(ok, title, statusText, { isFlash = false } = {}) {
   finishBuildModal(ok, title, statusText || '', { isFlash });
 }
@@ -2038,7 +2038,7 @@ function updateUsbChangedIndicator() {
 }
 
 // Two things can make the port worth a second look, and they share the existing `.field-changed`
-// red rather than inventing a second warning colour.
+// red rather than inventing a second warning color.
 //
 // Flashing is no longer gated on the port being a recognised Proffieboard, so this is what replaces
 // the block: the control is live, and it says plainly that we did not find a board here. Marking is
@@ -5421,7 +5421,7 @@ function applyOSVersionSignal() {
   // what made "could not read" render identically to "board agrees" - the whole
   // defect this entry opens with. Only speaks when there is a REASON: a null
   // reason means the probe has not run yet, which resolves in a moment and is not
-  // worth a line. Deliberately no colour change: nothing is known to be WRONG, the
+  // worth a line. Deliberately no color change: nothing is known to be WRONG, the
   // selected version may be perfectly right, and red would be a claim we cannot
   // support. This states what is unknown, which is all we have. (2026-08-19)
   if (!_boardOSVersion && _boardOSReason && selectedPort && selectedPortIsProffieboard) {

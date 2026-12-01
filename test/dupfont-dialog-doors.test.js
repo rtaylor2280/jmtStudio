@@ -16,7 +16,7 @@
  *     "oh library filtered to those. that's the way. much better. and then it becomes
  *      show in library."
  * The dialog NAMES N fonts the user has no other way to reach. Landing on exactly those
- * makes the blue slot worth its colour instead of worth deleting.
+ * makes the blue slot worth its color instead of worth deleting.
  *
  * NOT COVERED HERE ON PURPOSE: the "Import anyway under a new name" door. That is
  * [B-363], settled by dev test 2026-09-14 — "don't block them. they want to they can."
@@ -47,7 +47,7 @@ function ok(name, cond, extra) {
   ok('the dead label is gone from everywhere a user could read it',
      !/textContent\s*=\s*[^;]*Back to my library/.test(html)
      && !/<button[^>]*>[^<]*Back to my library/.test(html),
-     'it was Cancel wearing the primary colour');
+     'it was Cancel wearing the primary color');
 
   ok('one match opens the font; several show the set',
      /els\.openBtn\.textContent = one \? 'Open existing' : 'Show in library';/.test(html));

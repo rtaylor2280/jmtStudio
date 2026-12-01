@@ -29,9 +29,9 @@ const fn = (name) => {
   return '';
 };
 const constLine = (name) => (html.match(new RegExp(`^const ${name} = .*$`, 'm')) || [''])[0];
-const names = ['_styleExprHead', '_segmentRank', '_splitArgsRaw', '_addSegmentToExpr', '_swapNestedExact', '_withSegmentBodies', '_layerTint', '_colourDifference',
-  '_segmentParams', '_segmentBodyWith', '_segmentRef', '_matchSegmentLayer', '_styleColoursFor', '_mapSegmentRefs', '_expandSegmentRefs',
-  '_restateSegmentRefs', '_segmentColourArgs', '_parameteriseSegment',
+const names = ['_styleExprHead', '_segmentRank', '_splitArgsRaw', '_addSegmentToExpr', '_swapNestedExact', '_withSegmentBodies', '_layerTint', '_colorDifference',
+  '_segmentParams', '_segmentBodyWith', '_segmentRef', '_matchSegmentLayer', '_styleColorsFor', '_mapSegmentRefs', '_expandSegmentRefs',
+  '_restateSegmentRefs', '_segmentColorArgs', '_parameteriseSegment',
   '_wrapSegmentLayers', '_buildHelperBlock', '_classifyStyleEntries', '_parseStyleEntries', '_parseStyleMeta', '_findUsingExprEnd'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
@@ -43,11 +43,11 @@ const env = new Function(`
   const _SL_CHARGING_SYMBOL_RE = /\\bChargeFullPropF\\b/; const _SL_PIXEL_RELAY_SYMBOL_RE = /\\bPixelRelayL?\\b/;
   ${constLine('_stripComments')}
   ${constLine('_SEGMENT_ORDER')}
-  ${constLine('_COLOUR_RE')}
-  ${constLine('_COLOUR_TOKEN')}
+  ${constLine('_COLOR_RE')}
+  ${constLine('_COLOR_TOKEN')}
   ${names.map(fn).join('\n')}
   return { add: _addSegmentToExpr, block: _buildHelperBlock, classify: (t) => _classifyStyleEntries(_parseStyleEntries(t)),
-    bodies: _withSegmentBodies, params: _segmentParams, ref: _segmentRef, match: _matchSegmentLayer, colours: _segmentColourArgs,
+    bodies: _withSegmentBodies, params: _segmentParams, ref: _segmentRef, match: _matchSegmentLayer, colors: _segmentColorArgs,
     param: _parameteriseSegment, restate: _restateSegmentRefs, expand: _expandSegmentRefs };`)();
 
 const PS = { name: 'PowerSaveSeg',
@@ -156,7 +156,7 @@ check('a different TransitionEffectL (clash) is not taken for it', !env.add(`Lay
   check('the name beside an old readout is more than one', env.add(`Layers<Red,${IG},${OLDB},SetSeg>`, SET, [SET]).many === true);
   const SETC = { name: 'SetC', usingCode: 'using SetC = Layers<TransitionEffectL<RgbArg<BASE_COLOR_ARG,baseCOLOR>,EFFECT_BATTERY_LEVEL>,TransitionEffectL<RgbArg<BASE_COLOR_ARG,baseCOLOR>,EFFECT_VOLUME_LEVEL>>;', params: [{ name: 'baseCOLOR', def: 'Blue', arg: 'BASE_COLOR_ARG' }] };
   const setC = env.add(`Layers<Red,${IG},TransitionEffectL<RgbArg<BASE_COLOR_ARG,Green>,EFFECT_BATTERY_LEVEL>,TransitionEffectL<RgbArg<BASE_COLOR_ARG,Green>,EFFECT_VOLUME_LEVEL>>`, SETC, [SETC]);
-  check('a run in the style\'s own colour is exact, and keeps the colour', setC.same === true && setC.expr === `Layers<Red,${IG},SetC<Green>>`, JSON.stringify(setC));
+  check('a run in the style\'s own color is exact, and keeps the color', setC.same === true && setC.expr === `Layers<Red,${IG},SetC<Green>>`, JSON.stringify(setC));
   // 2026-11-04: a using holds one thing, so a pasted list of layers is wrapped when saved.
   const blockOf = (code) => env.block('Set', '', '', code, true, true);
   check('layers pasted into a segment are wrapped', blockOf('using Set = A<1>,B<2,3>,C;').includes('using Set = Layers<A<1>,B<2,3>,C>;'));
@@ -195,23 +195,23 @@ check('a different TransitionEffectL (clash) is not taken for it', !env.add(`Lay
     !env.add(`Layers<Red,Mix<IntArg<LOCKUP_POSITION_ARG,16000>,Red,Blue>,${IG}>`, { name: 'MixSeg', usingCode: 'using MixSeg = Mix<Int<1>,Red,Blue>;' }, []).swap);
 }
 
-console.log('3d. a swap that is only a colour apart says so');
+console.log('3d. a swap that is only a color apart says so');
 {
   const vol = (c) => `TransitionEffectL<TrConcat<TrExtend<2000,TrWipe<100>>,AlphaL<${c},SmoothStep<VolumeLevel,Int<-1>>>,TrFade<300>>,EFFECT_VOLUME_LEVEL>`;
   const VSEG = { name: 'VolumeSeg', usingCode: `using VolumeSeg = ${vol('RgbArg<BASE_COLOR_ARG,Blue>')};` };
   const fb = env.add(`Layers<Red,${IG},${vol('RgbArg<BASE_COLOR_ARG,Rgb<255,0,0>>')}>`, VSEG, [VSEG]);
-  check('a different fallback colour: named, and called a fallback', fb.swap && fb.same === false && fb.colours
-    && fb.colours.theirs === 'Rgb<255,0,0>' && fb.colours.mine === 'Blue' && fb.colours.fallback === true, JSON.stringify(fb.colours));
+  check('a different fallback color: named, and called a fallback', fb.swap && fb.same === false && fb.colors
+    && fb.colors.theirs === 'Rgb<255,0,0>' && fb.colors.mine === 'Blue' && fb.colors.fallback === true, JSON.stringify(fb.colors));
   const FSEG = { name: 'FixedSeg', usingCode: `using FixedSeg = ${vol('White')};` };
   const fx = env.add(`Layers<Red,${IG},${vol('DodgerBlue')}>`, FSEG, [FSEG]);
-  check('a different fixed colour: named, not a fallback', fx.swap && fx.colours && fx.colours.theirs === 'DodgerBlue' && fx.colours.mine === 'White' && fx.colours.fallback === false, JSON.stringify(fx.colours));
+  check('a different fixed color: named, not a fallback', fx.swap && fx.colors && fx.colors.theirs === 'DodgerBlue' && fx.colors.mine === 'White' && fx.colors.fallback === false, JSON.stringify(fx.colors));
   const mixed = env.add(`Layers<Red,${IG},${vol('DodgerBlue')}>`, VSEG, [VSEG]);
-  check("a preset's colour against a fixed one is not called a colour difference", mixed.swap && !mixed.colours, JSON.stringify(mixed));
-  check('the question says which', /has this layer with a different fallback colour \(\$\{c\.theirs\} here, \$\{c\.mine\} in \$\{segName\}\)\. The fallback only shows when a preset sets no base colour\./.test(html)
-    && /has this layer in a different colour \(\$\{c\.theirs\} here, \$\{c\.mine\} in \$\{segName\}\)\. The blade will show/.test(html));
+  check("a preset's color against a fixed one is not called a color difference", mixed.swap && !mixed.colors, JSON.stringify(mixed));
+  check('the question says which', /has this layer with a different fallback color \(\$\{c\.theirs\} here, \$\{c\.mine\} in \$\{segName\}\)\. The fallback only shows when a preset sets no base color\./.test(html)
+    && /has this layer in a different color \(\$\{c\.theirs\} here, \$\{c\.mine\} in \$\{segName\}\)\. The blade will show/.test(html));
 }
 
-console.log('3e. a segment that takes its colours from the style');
+console.log('3e. a segment that takes its colors from the style');
 {
   const VBODY = 'TransitionEffectL<TrConcat<TrExtend<2000,TrWipe<100>>,AlphaL<RgbArg<BASE_COLOR_ARG,baseCOLOR>,SmoothStep<VolumeLevel,Int<-1>>>,TrFade<300>>,EFFECT_VOLUME_LEVEL>';
   const vUsing = `using VolSeg = ${VBODY};`;
@@ -221,36 +221,36 @@ console.log('3e. a segment that takes its colours from the style');
   const VS = { name: 'VolSeg', usingCode: vUsing, params: ps };
   const vol = (c) => VBODY.replace('baseCOLOR', c);
   check('C++ needs the brackets: the default is VolSeg<>', env.ref(VS, ['White']) === 'VolSeg<>' && env.ref(VS, []) === 'VolSeg<>' && env.ref(VS, ['Rgb<255,0,0>']) === 'VolSeg<Rgb<255,0,0>>');
-  check('a written layer in any colour matches, its colour read back', JSON.stringify(env.match(VS, vol('Rgb<255,0,0>'))) === '["Rgb<255,0,0>"]'
+  check('a written layer in any color matches, its color read back', JSON.stringify(env.match(VS, vol('Rgb<255,0,0>'))) === '["Rgb<255,0,0>"]'
     && JSON.stringify(env.match(VS, vol('DodgerBlue'))) === '["DodgerBlue"]');
-  check('a fixed colour (no RgbArg) does not match', env.match(VS, VBODY.replace('RgbArg<BASE_COLOR_ARG,baseCOLOR>', 'DodgerBlue')) === null);
+  check('a fixed color (no RgbArg) does not match', env.match(VS, VBODY.replace('RgbArg<BASE_COLOR_ARG,baseCOLOR>', 'DodgerBlue')) === null);
   const style = (c) => `Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>,Black,50>,${IG},${vol(c)}>`;
   const sw = env.add(style('Rgb<255,0,0>'), VS, [VS]);
-  check('a swap keeps the layer\'s own fallback colour: nothing changes on the blade', sw.swap && sw.same === true
+  check('a swap keeps the layer\'s own fallback color: nothing changes on the blade', sw.swap && sw.same === true
     && sw.expr === `Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>,Black,50>,${IG},VolSeg<Rgb<255,0,0>>>`, JSON.stringify(sw));
   const ad = env.add(`Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>,Black,50>,${IG}>`, VS, [VS]);
-  check('added new, it takes the style\'s own base colour', ad.expr === `Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>,Black,50>,${IG},VolSeg<Rgb<0,0,255>>>`, ad.expr);
-  check('a style with no Base gives it the colour it detects', env.add(`Layers<Red,${IG}>`, VS, [VS]).expr === `Layers<Red,${IG},VolSeg<Red>>`);
-  check('the detected colour goes in with no spaces, and an argument\'s default is not it',
+  check('added new, it takes the style\'s own base color', ad.expr === `Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>,Black,50>,${IG},VolSeg<Rgb<0,0,255>>>`, ad.expr);
+  check('a style with no Base gives it the color it detects', env.add(`Layers<Red,${IG}>`, VS, [VS]).expr === `Layers<Red,${IG},VolSeg<Red>>`);
+  check('the detected color goes in with no spaces, and an argument\'s default is not it',
     env.add(`Layers<AudioFlicker<Rgb< 0, 0, 200 >,Blue>,RgbArg<CLASH_COLOR_ARG,Red>,${IG}>`, VS, [VS]).expr.endsWith(',VolSeg<Rgb<0,0,200>>>'));
   check('nothing detected, the segment\'s default', env.add(`Layers<RgbArg<CLASH_COLOR_ARG,Red>,${IG}>`, VS, [VS]).expr.endsWith(',VolSeg<>>'));
-  check('one already there with <colours> counts as already there', env.add(`Layers<Red,${IG},VolSeg<Red>>`, VS, [VS]).already === true);
+  check('one already there with <colors> counts as already there', env.add(`Layers<Red,${IG},VolSeg<Red>>`, VS, [VS]).already === true);
   const PSG = { name: 'PowerSaveSeg', usingCode: PS.usingCode, params: [] };
-  check('the order still holds past a name with <colours>: power save goes under it',
+  check('the order still holds past a name with <colors>: power save goes under it',
     env.add(`Layers<Red,${IG},VolSeg<Red>>`, PSG, [PSG, VS]).expr === `Layers<Red,${IG},PowerSaveSeg,VolSeg<Red>>`);
-  check('written in with the colour it was given', env.expand(`Layers<Red,VolSeg<Rgb<1,2,3>>>`, VS) === `Layers<Red,${vol('Rgb<1,2,3>')}>`
+  check('written in with the color it was given', env.expand(`Layers<Red,VolSeg<Rgb<1,2,3>>>`, VS) === `Layers<Red,${vol('Rgb<1,2,3>')}>`
     && env.expand('Layers<Red,VolSeg<>>', VS) === `Layers<Red,${vol('White')}>`);
-  check('a style naming it the old way is restated with its own colour',
+  check('a style naming it the old way is restated with its own color',
     env.restate('using A = Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<255,0,0>>,Black,50>,VolSeg>;', VS) === 'using A = Layers<HumpFlicker<RgbArg<BASE_COLOR_ARG,Rgb<255,0,0>>,Black,50>,VolSeg<Rgb<255,0,0>>>;');
-  const found = env.colours(`using V = ${vol('White')};`);
+  const found = env.colors(`using V = ${vol('White')};`);
   check('a fixed fallback is found, named after its argument (baseCOLOR, not ProffieOS\'s BASE_COLOR)',
-    found.length === 1 && found[0].name === 'baseCOLOR' && found[0].colour === 'White' && found[0].arg === 'BASE_COLOR_ARG', JSON.stringify(found));
+    found.length === 1 && found[0].name === 'baseCOLOR' && found[0].color === 'White' && found[0].arg === 'BASE_COLOR_ARG', JSON.stringify(found));
   const pz = env.param(`using V = ${vol('White')};`, found);
   check('and offered as a parameter with that default', pz.tmpl === 'template<class baseCOLOR = White>' && pz.code === `using V = ${VBODY};`, JSON.stringify(pz));
-  check('LB_COLOR_ARG becomes lbCOLOR', env.colours('using L = AlphaL<RgbArg<LB_COLOR_ARG,Rgb<255,255,255>>,Int<1>>;')[0].name === 'lbCOLOR');
+  check('LB_COLOR_ARG becomes lbCOLOR', env.colors('using L = AlphaL<RgbArg<LB_COLOR_ARG,Rgb<255,255,255>>,Int<1>>;')[0].name === 'lbCOLOR');
   check('wired: offered on Create and on edit; an edit that changes what it takes updates its styles or saves a copy',
-    /\(\{ tmpl: addTmpl, code: codeToWrite \} = await _offerColourParams\(newName, editorTmpl, codeToWrite\)\);/.test(html)
-    && /\(\{ tmpl: editTmpl, code: editCode \} = await _offerColourParams\(targetName, editorTmpl, compacted\)\);/.test(html)
+    /\(\{ tmpl: addTmpl, code: codeToWrite \} = await _offerColorParams\(newName, editorTmpl, codeToWrite\)\);/.test(html)
+    && /\(\{ tmpl: editTmpl, code: editCode \} = await _offerColorParams\(targetName, editorTmpl, compacted\)\);/.test(html)
     && /middleText: 'Save as a copy', confirmText: 'Update them'/.test(html) && /_restateSegmentRefs\(u\.usingCode, restate\.seg\)/.test(html)
     && /if \(target\.isSegment && editTmpl !== editorTmpl\) await _useNewSegmentInLibrary\(targetName, null\);/.test(html)
     && /cancelText: 'Keep as is', confirmText: 'Let each style fill it in'/.test(html));
@@ -272,16 +272,16 @@ console.log('3c. Create Segment from Selection');
   const swapExact = new Function(`${constLine('_stripComments')}\n${fn('_styleExprHead')}\n${fn('_splitArgsRaw')}\n${fn('_swapExactLayer')}\nreturn _swapExactLayer;`)();
   const blast = 'TransitionEffectL<TrInstant,EFFECT_BLAST>';
   check('an exact layer is swapped for the name in its own place', swapExact(`Layers<Red,${blast},${IG}>`, 'TransitionEffectL< TrInstant, EFFECT_BLAST >', 'BlastSeg') === `Layers<Red,BlastSeg,${IG}>`);
-  check('a near match (another colour) is not swapped', swapExact(`Layers<Red,TransitionEffectL<TrInstant,EFFECT_CLASH>,${IG}>`, blast, 'BlastSeg') === null);
+  check('a near match (another color) is not swapped', swapExact(`Layers<Red,TransitionEffectL<TrInstant,EFFECT_CLASH>,${IG}>`, blast, 'BlastSeg') === null);
   check('the base is never swapped', swapExact(`Layers<${blast},Red>`, blast, 'BlastSeg') === null);
   check('after a new segment saves: its style uses it, and exact copies elsewhere are offered',
     /if \(madeSegment\) await _useNewSegmentInLibrary\(newName, origin\);/.test(html)
     && /if \(styleName\) _segmentOrigin = \{ styleName, layer \};/.test(html)
     && /no longer has that layer, so it still has its own copy\./.test(html)
-    && /'this layer written in \(each keeps its own colour\)' : 'this exact layer written in'/.test(html) && /Nothing changes on the blade\./.test(html)
+    && /'this layer written in \(each keeps its own color\)' : 'this exact layer written in'/.test(html) && /Nothing changes on the blade\./.test(html)
     && /cancelText: 'Not now', \.\.\.\(mine \? \{ middleText: `Only \$\{mine\.entry\.name\}` \} : \{\}\),/.test(html)
     && /confirmText: all === 1 \? 'Use in 1 style' : `All \$\{all\} styles`/.test(html)
-    && /this layer in a different colour\. \$\{near === 1 \? 'It keeps its' : 'They keep their'\} own copy for now\./.test(html)
+    && /this layer in a different color\. \$\{near === 1 \? 'It keeps its' : 'They keep their'\} own copy for now\./.test(html)
     && /\(tip \? `<br><br><em>\$\{esc\(tip\)\}<\/em>` : ''\)/.test(html) && /if \(tip\) note = note \? `\$\{note\} \$\{tip\}` : tip;/.test(html)
     && /function _closeHelperEditor\(\) \{\s*_helperEditorMode = 'edit';\s*_helperEditorKind = 'helper';\s*_segmentOrigin = null;/.test(html));
   check('deleting one in use writes it into what uses it (helpers too), one undo; one taking values still warns',

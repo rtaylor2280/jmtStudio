@@ -2,7 +2,7 @@
 //
 // WHY THIS EXISTS. 2026-09-30, [B-448]. Three classes did the same job under
 // different names - `.ui-divider`, `.toolbar-divider` (stretch) and
-// `.sf-toolbar-divider` (fixed, weaker border colour) - and a FOURTH was nearly
+// `.sf-toolbar-divider` (fixed, weaker border color) - and a FOURTH was nearly
 // added on 2026-09-29 before anyone noticed the duplication. That is the whole
 // failure: "reuse the existing pattern" is useless advice when nobody can tell
 // which of three is the pattern.

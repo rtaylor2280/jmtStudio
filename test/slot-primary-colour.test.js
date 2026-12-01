@@ -1,22 +1,22 @@
 /**
- * Which colour is this slot's primary?  [B-060]
+ * Which color is this slot's primary?  [B-060]
  *
  * THE FAULT: a style that defines no BASE_COLOR_ARG and paints its blade from a
  * hardcoded `Rgb<...>` literal — very common in Fett263 library entries, e.g.
  * GreyscaleFontsSkotos using
  *     AudioFlicker<RotateColorsX<Variation,Rgb<135,0,255>>, ...>
  * — fell through to the FIRST RgbArg's default. That is usually an EFFECT argument
- * (LOCKUP_COLOR_ARG → White, SWING_COLOR_ARG, …), which is not the blade colour anyone
+ * (LOCKUP_COLOR_ARG → White, SWING_COLOR_ARG, …), which is not the blade color anyone
  * sees. The inner detail view resolved it correctly from the helper body, so the card
  * and the detail disagreed about the same slot.
  *
- * THE ORDER IS THE FIX. An explicit BASE beats everything; a colour written INTO the
+ * THE ORDER IS THE FIX. An explicit BASE beats everything; a color written INTO the
  * style beats a DEFAULT for an argument nobody set; the first-RgbArg guess is a last
  * resort rather than a third preference.
  *
  *   1-3  BASE_COLOR_ARG   — slot parens, registry, inline
- *   4    hardcoded colour in the library definition (leaf-resolved)
- *   5    hardcoded colour in the slot expression
+ *   4    hardcoded color in the library definition (leaf-resolved)
+ *   5    hardcoded color in the slot expression
  *   6-8  first RgbArg of any name — parens, registry, inline
  *
  * ONE IMPLEMENTATION, TWO RENDER PATHS. The card and _resolveSlotColor each carried
@@ -77,7 +77,7 @@ ok('the ladder was lifted', SRC.length > 500);
     inline: [{ kind: 'RgbArg', name: 'LOCKUP_COLOR_ARG', defaultExpr: R(255, 255, 255) }],
   });
   const r = f({ expr: 'GreyscaleFontsSkotos<>' });
-  ok('the hardcoded blade colour wins over an effect default',
+  ok('the hardcoded blade color wins over an effect default',
      JSON.stringify(r.rgb16) === '[135,0,255]', JSON.stringify(r));
   ok('and the rung is named', r.source === 'helper-hardcoded', r.source);
 }
@@ -100,21 +100,21 @@ ok('the ladder was lifted', SRC.length > 500);
   const swing = { kind: 'RgbArg', name: 'SWING_COLOR_ARG', defaultExpr: R(7, 7, 7) };
   ok('with nothing written down, first-RgbArg still answers',
      make({ inline: [swing] })({ expr: 'S<>' }).source === 'first-inline');
-  ok('but a colour in the EXPRESSION beats it',
+  ok('but a color in the EXPRESSION beats it',
      make({ inline: [swing] })({ expr: `Layers<${R(2, 2, 2)},Black>` }).source === 'expr-hardcoded');
-  ok('and a colour in the DEFINITION beats it',
+  ok('and a color in the DEFINITION beats it',
      make({ inline: [swing], leaf: 'X', helperText: R(3, 3, 3) })({ expr: 'S<>' }).source === 'helper-hardcoded');
 }
 
 // ── the extras the card needs ──────────────────────────────────────────────
 {
   const r = make({})({ expr: `Layers<${R(4, 4, 4)},Black>` });
-  ok('an expression colour reports where it was found',
+  ok('an expression color reports where it was found',
      r.hardcodedInfo && r.hardcodedInfo.matchStr === R(4, 4, 4), JSON.stringify(r.hardcodedInfo));
-  ok('and marks the colour as a default', r.colorIsDefault === true);
-  // Only the expression rung sets these — a helper-body colour is not editable in the
+  ok('and marks the color as a default', r.colorIsDefault === true);
+  // Only the expression rung sets these — a helper-body color is not editable in the
   // slot, so offering to rewrite it there would edit the wrong file.
-  ok('a helper-body colour does NOT claim to be editable in the slot',
+  ok('a helper-body color does NOT claim to be editable in the slot',
      make({ leaf: 'X', helperText: R(3, 3, 3) })({ expr: 'S<>' }).hardcodedInfo === null);
 }
 
@@ -124,7 +124,7 @@ ok('the ladder was lifted', SRC.length > 500);
      JSON.stringify(make({})({ expr: 'S<>', colorArg: '10, 20, 30' }).rgb16) === '[10,20,30]');
   ok('and it is attributed to the parens, not to a fallback',
      make({})({ expr: 'S<>', colorArg: '10,20,30' }).source === 'colorarg-csv');
-  ok('a slot with no colour anywhere returns null', make({})({ expr: 'S<>' }).rgb16 === null);
+  ok('a slot with no color anywhere returns null', make({})({ expr: 'S<>' }).rgb16 === null);
   ok('no slot at all is safe', make({})(null).rgb16 === null);
 }
 
@@ -139,5 +139,5 @@ ok('the ladder was lifted', SRC.length > 500);
   ok('no copy of the old combined "BASE or first" lookup survives', dupes === 0, `${dupes} left`);
 }
 
-console.log(failures ? `\n${failures} FAILURE(S)` : '\nall slot primary colour tests passed');
+console.log(failures ? `\n${failures} FAILURE(S)` : '\nall slot primary color tests passed');
 process.exit(failures ? 1 : 0);

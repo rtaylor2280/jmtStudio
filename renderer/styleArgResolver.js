@@ -111,12 +111,12 @@
   }
 
   /**
-   * A style's colours as written: { args, main, mainText }. args holds each RgbArg it uses, once, in the
+   * A style's colors as written: { args, main, mainText }. args holds each RgbArg it uses, once, in the
    * registry's order, as { name, label, rgb16 }, the default it is written with. A default that
-   * isn't a colour yet (a template parameter) has no value to show, so it is left out. main is
-   * the first colour written outside its arguments when it has no Base, or null, and mainText
-   * that colour as the code spells it. [B-608] own is the style without its segments: a Base only
-   * a segment brings colours that segment, not the blade, so it is no Base here. [B-611]
+   * isn't a color yet (a template parameter) has no value to show, so it is left out. main is
+   * the first color written outside its arguments when it has no Base, or null, and mainText
+   * that color as the code spells it. [B-608] own is the style without its segments: a Base only
+   * a segment brings colors that segment, not the blade, so it is no Base here. [B-611]
    */
   function styleColors(code, own = code) {
     const pa = root.proffieArgs;
@@ -138,8 +138,8 @@
   }
 
   /**
-   * The first colour written into a style, read past its arguments: an argument's default is what
-   * that argument starts as, not what the blade paints. This is a detected colour wherever one is
+   * The first color written into a style, read past its arguments: an argument's default is what
+   * that argument starts as, not what the blade paints. This is a detected color wherever one is
    * shown or used. { rgb16, matchStr, matchIndex, scale } or null, matchIndex being a place in text
    * as given, so the arguments are blanked rather than cut. [B-611]
    */

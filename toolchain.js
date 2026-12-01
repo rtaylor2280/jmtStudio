@@ -446,7 +446,7 @@ function _isCompileErrorLine(line) {
   return !/\b(warning|note)\s*:/i.test(line);
 }
 
-// arduino-cli colours its post-build "Used library / Used platform" summary with
+// arduino-cli colors its post-build "Used library / Used platform" summary with
 // ANSI SGR escapes. Nothing downstream renders them - the modal log, the Build
 // Output panel and the error extractor all treat them as literal text - so they
 // reach the user as `[92m` garbage in front of every column. Strip once at the
@@ -1566,11 +1566,11 @@ async function compile(configContent, fqbn, buildOptions, onLog) {
           stylesContent, durationMs, buildOptions && buildOptions.configId);
       } catch (e) {
         cacheSaveError = e.message;
-        // Say it, do not swallow it, and colour it RED. The build itself is fine - it is in
+        // Say it, do not swallow it, and color it RED. The build itself is fine - it is in
         // build-output and the flash reads it from there - but the app was asked to store it and
         // could not, so it is a failed operation and should look like one. What is lost is the next
         // build of this config being instant, which the second line says outright rather than
-        // leaving it implied by a soft colour.
+        // leaving it implied by a soft color.
         //
         // Report the REAL reason instead of guessing "disk full": build-output and build-cache are
         // siblings under userData and a compile writes far more than this copy does, so a space

@@ -187,8 +187,8 @@
     return [0, 0, 0];
   }
 
-  // The first colour written in a piece of style code, skipping black. What a style paints as its main
-  // colour is styleArgResolver.mainColor, which reads this past the arguments.
+  // The first color written in a piece of style code, skipping black. What a style paints as its main
+  // color is styleArgResolver.mainColor, which reads this past the arguments.
   function earliestColor(text) {
     if (!text) return null;
     const m16 = /\bRgb16\s*<\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*>/.exec(text);
@@ -411,9 +411,9 @@
   }
 
   /**
-   * `parens` with every colour set in it that equals `oldRgb` changed to `newRgb`, or null when none
-   * did. The sticky Match B1: a colour matched to B1 still equals B1's old colour, so it moves with
-   * it. Unset (default) colours never count; nobody matched those.
+   * `parens` with every color set in it that equals `oldRgb` changed to `newRgb`, or null when none
+   * did. The sticky Match B1: a color matched to B1 still equals B1's old color, so it moves with
+   * it. Unset (default) colors never count; nobody matched those.
    */
   function rematchColors(parens, oldRgb, newRgb) {
     if (!parens || !oldRgb || !newRgb) return null;
@@ -445,7 +445,7 @@
     return `Rgb<${Math.round(r16/257)},${Math.round(g16/257)},${Math.round(b16/257)}>`;
   }
 
-  // Where a colour sits on the wheel: reds, oranges, yellows, greens, cyans, blues, purples, pinks,
+  // Where a color sits on the wheel: reds, oranges, yellows, greens, cyans, blues, purples, pinks,
   // then achromatic (black/grays/white).
   //
   // Achromatic detection uses CHROMA (max channel − min channel) rather than HSL saturation. HSL's
@@ -466,8 +466,8 @@
     return { ach: false, h: h / 6, l };
   }
 
-  // The families a style's colour is filtered by, in wheel order. `to` is where the family's hue ends,
-  // in degrees, set against NAMED_COLORS; Proffie's own colours decide it, so Pink (351) is pink and
+  // The families a style's color is filtered by, in wheel order. `to` is where the family's hue ends,
+  // in degrees, set against NAMED_COLORS; Proffie's own colors decide it, so Pink (351) is pink and
   // Magenta (300) is purple. [B-608]
   const COLOR_FAMILIES = [
     { name: 'Red',    swatch: 'Red',      to: 7 },

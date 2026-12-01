@@ -1,27 +1,27 @@
 /**
- * The slot's colour reads the same however it was rendered  [B-078]
+ * The slot's color reads the same however it was rendered  [B-078]
  *
  * THIS FILE REPLACED A SUITE FOR A FEATURE THAT WAS UNBUILT ON 2026-09-15, and the
  * reason matters more than the code. It used to assert a "16-bit" scale tag beside the slot
- * colour. That tag was never asked for - it was this entry's own proposed third option,
+ * color. That tag was never asked for - it was this entry's own proposed third option,
  * written up as the settled answer - and two facts killed it:
  *
- *   1. Colour ARGUMENTS in ProffieOS must be 16-bit to work. So on every slot whose colour
+ *   1. Color ARGUMENTS in ProffieOS must be 16-bit to work. So on every slot whose color
  *      comes from an argument the tag stated a constant: always true, never informative, and
- *      placed where it read as a property of the colour ("Green 16-bit") rather than of the
+ *      placed where it read as a property of the color ("Green 16-bit") rather than of the
  *      numbers. It also made the entry's "second surface" claim false - a CSV argument cannot
  *      carry MIXED scales, because it only has one.
  *   2. It made the actual reported bug WORSE. See below.
  *
  * THE REAL FAULT, and it is a display inconsistency rather than anything about scale:
- * the slot showed the friendly colour NAME until the slot-arg editor's updater ran, and then
+ * the slot showed the friendly color NAME until the slot-arg editor's updater ran, and then
  * showed the raw CSV. Reported as "some were showing the rgb value rather than the word green
  * in some circumstance" - the circumstance being simply that the updater had run.
  *
  *   initial render   (index.html ~43522)  ->  colorLabel(...)      ->  "Green"
  *   the update path  (index.html ~45698)  ->  currentColorArg      ->  "0,65535,0"
  *
- * TWO RENDER PATHS DISAGREEING ABOUT ONE SLOT - the same fault [B-060] fixed for the colour
+ * TWO RENDER PATHS DISAGREEING ABOUT ONE SLOT - the same fault [B-060] fixed for the color
  * itself, in the same panel, found five weeks later.
  *
  * AND THE TAG TURNED A REPLACE INTO AN APPEND. The updater took `colorRow.lastChild` and
@@ -53,14 +53,14 @@ const codeOnly = s => s.replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\
   const code = codeOnly(html);
   ok('no scale tag element is created',
      !/preset-slot-color-scale'/.test(code) || !/createElement\('span'\)[\s\S]{0,120}preset-slot-color-scale/.test(code),
-     'the tag stated a constant on argument-sourced colours, which are always 16-bit');
+     'the tag stated a constant on argument-sourced colors, which are always 16-bit');
   ok('and nothing renders the literal "16-bit"', !/textContent = '16-bit'/.test(code), code.slice(0, 0));
   ok('and the scale is no longer read into the tile render',
      !/_colorScale/.test(code),
      'left orphaned when the tag went; a variable written and never read is its own defect');
 }
 
-// ── both render paths label a colour the same way ──────────────────────────
+// ── both render paths label a color the same way ──────────────────────────
 {
   const code = codeOnly(html);
   // The initial render has always used the friendly label.
@@ -85,7 +85,7 @@ const codeOnly = s => s.replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\
      !/const tn = colorRow\.lastChild;/.test(code));
 
   // The swatch itself still takes the raw argument - it needs the numbers, not a name.
-  ok('the swatch still uses the raw argument for its colour',
+  ok('the swatch still uses the raw argument for its color',
      /_colorArgToCSS\(currentColorArg\)/.test(code),
      'a swatch needs values; only the text needed the label');
 }
@@ -96,14 +96,14 @@ const codeOnly = s => s.replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\
   // Matched on the MECHANISM, not the August spelling. The entry cites
   // "index.html:38477 does split(match).join(token)"; that exact text no longer exists and
   // the line number is five weeks stale. The behaviour it describes does - a targeted
-  // split/join on the matched colour string rather than a rewrite of the slot.
-  ok('the picker still replaces only the colour it resolved',
+  // split/join on the matched color string rather than a rewrite of the slot.
+  ok('the picker still replaces only the color it resolved',
      /\.split\(_matchStr2\)\.join\(_tok\)/.test(code),
      'normalising the whole slot would churn a config in lines the user never edited');
   ok('and the app still never emits Rgb16',
      !/createTextNode\(`Rgb16</.test(code) && !/= `Rgb16<\$\{/.test(code),
-     'every Rgb16 in the codebase is a read path; every write is 8-bit or a named colour');
+     'every Rgb16 in the codebase is a read path; every write is 8-bit or a named color');
 }
 
-console.log(failures ? `\n${failures} FAILURE(S)` : '\nall colour-label consistency tests passed');
+console.log(failures ? `\n${failures} FAILURE(S)` : '\nall color-label consistency tests passed');
 process.exit(failures ? 1 : 0);

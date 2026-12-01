@@ -180,7 +180,7 @@ console.log('4. wiring');
   const detail = slice('const newUsingCode = `using ${newName} =', '_detailName         = newName;');
   check('the detail rename keeps the old name', /_styleSetFormerNames\(current, newName, \[\.\.\.\(\(_detailEntry\?\.meta\?\.formerNames\) \|\| \[\]\), oldName\]\)/.test(detail));
   check('the detail rename follows, only on a real rename', /if \(newName !== oldName\) window\._styleAfterRename\?\.\(oldName, newName\);/.test(detail));
-  const helper = slice("document.getElementById('btn-helper-save').addEventListener('click'", '// Now taking its colours');
+  const helper = slice("document.getElementById('btn-helper-save').addEventListener('click'", '// Now taking its colors');
   check('the helper editor knows the name it renamed from', /const _renamedFrom = _helperEditorOrigName && _helperEditorOrigName !== targetName/.test(helper));
   check('both helper save branches carry the old names', (helper.match(/_styleSetFormerNames\(newContent, targetName/g) || []).length === 2);
   check('both helper save branches follow the rename', (helper.match(/if \(_renamedFrom\) window\._styleAfterRename\?\.\(_renamedFrom, targetName\)/g) || []).length === 2);
