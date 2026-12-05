@@ -13256,40 +13256,8 @@ function loadContent(rawContent, filePath) {
   // A font folder this config names that is a library font's former name. [B-561]
   // The same review covers a style the Style Library renamed: one review, never two. [B-656]
   setTimeout(() => { window._sfCheckConfigFormerNames?.(); }, 0);
-  // A config opened from a folder that holds the styles file an SD Export wrote beside it: the
-  // same as opening it from the card report, for a card copied off or a config saved there. [B-761]
-  if (isElectron && filePath) {
-    setTimeout(() => { _bringInConfigStyles(filePath).catch(() => {}); }, 0);
-  }
-}
-
-// Renames for a config opened from a folder. A config can be edited and saved after its styles
-// came in, so one that already uses a rename's target name (a name not itself being renamed) has
-// been through this: it is left as it is, or a preset added since with the library's own style of
-// the old name would be switched too. [B-761]
-function _configFollowsRenames(text, renames) {
-  if (!renames || !renames.size) return text;
-  const used = new Set();
-  String(text).replace(/"(?:\\.|[^"\\\n])*"|\b[A-Za-z_]\w*\b/g, (t) => { if (t[0] !== '"') used.add(t); return t; });
-  for (const to of renames.values()) if (used.has(to) && !renames.has(to)) return text;
-  return _renameStyleIdents(text, renames);
-}
-
-async function _bringInConfigStyles(filePath) {
-  const cardStyles = await _sdCardStylesFor(editor.getValue(), filePath);
-  if (!cardStyles) return;
-  const lib = await _libraryTextForMerge();
-  const name = String(filePath).split(/[\\/]/).pop();
-  const m = { ..._mergeIncomingStyles(lib.text, cardStyles, { switchToLibrary: true }), created: lib.created };
-  await _addMergedStyles(m.text, `add styles from ${name}`, { save: true });
-  // Opened something else meanwhile: the library has the styles, and this config is not on screen.
-  if (currentFilePath !== filePath) return;
-  const before = editor.getValue();
-  const after = _configFollowsRenames(before, m.renames);
-  // An edit, not a reload, so the config shows unsaved and Save keeps the new names.
-  if (after !== before) _atomicEdit(editor, 'config-styles-renames', [{ range: editor.getModel().getFullModelRange(), text: after }]);
-  // Every open of this config passes through here, so it speaks only when styles came in. [B-761]
-  if (_stylesMergeChangedSomething(m)) await _showStylesMergeSummary(m, { title: `Styles from ${name}`, from: 'the styles file beside it', config: true });
+  // Styles beside a config come in only through the Proffie SD card read. Opening a config any other
+  // way just opens it: a styles file beside a working config is often older than the library. [B-766]
 }
 
 function clearMeta() {
@@ -15160,9 +15128,11 @@ async function _sdOpenConfigCopy(name, filePath) {
         title: 'Open this config?',
         // No em dash. [B-443] This is user-facing chrome, and the ratchet caught the first
         // draft of this very sentence - two sentences say it without the tell.
-        message: `${name} opens in the editor as a copy. The file on the card is never edited in `
-               + `place, and the card has already been read, so nothing else needs it.`
-               + (_cardStyles ? '\n\nIts styles come into your Style Library too.' : ''),
+        message: `${name} opens in the Config Manager as a copy. Save to keep it.`
+               + (!_cardStyles ? ''
+                 : _stylesFileImported
+                   ? `\n\nThe card also has a Style Library. Any styles you don't already have will be added to yours.`
+                   : `\n\nThe card also has a Style Library, and its styles will be the very first in your brand new Style Library.`),
         confirmText: 'Eject and open',
         confirmKind: 'primary',
         middleText:  'Open, leave card in',
@@ -21363,18 +21333,17 @@ async function _libraryTextForMerge() {
   if (!_stylesFileImported) {
     const content = _buildStyleLibraryJmtHeader(_jmtLocalDateString()) + '\n\n';
     await window.electronAPI.writeStylesFile(content);
-    await window._applyStylesImportButtons(true);
-    document.querySelector('.tab[data-tab="styles"]')?.style.setProperty('display', '');
-    if (_stylesEditorInstance) { _stylesEditorInstance.setValue(content); _stylesUndoReset(); _setStylesDirty(false); }
+    // The same start as Create, card view included, without leaving the tab the user is on.
+    await _activateStylesLibrary(content, { showTab: false });
     return { text: content, created: true };
   }
   return { text: _stylesEditorInstance ? _stylesEditorInstance.getValue() : ((await window.electronAPI.readStylesFile()) || ''), created: false };
 }
 
-async function _activateStylesLibrary(content) {
+async function _activateStylesLibrary(content, { showTab = true } = {}) {
   await window._applyStylesImportButtons(true);
   document.querySelector('.tab[data-tab="styles"]')?.style.setProperty('display', '');
-  switchTab('styles');
+  if (showTab) switchTab('styles');
   if (_stylesEditorInstance) {
     _stylesEditorInstance.setValue(content);
     _stylesUndoReset();
@@ -27690,12 +27659,17 @@ function _mergeStylesSummary(m) {
 // `config` says a config is being opened with them. [B-761]
 function _mergeStylesSummaryHtml(m, { from = 'the file', config = false } = {}) {
   const esc = _sdEsc;
-  const n = m.added.length;
+  // Helpers and segments are parts of other styles, so the count is the styles that stand on their own.
+  let helpers = new Set();
+  try { helpers = new Set(_classifyStyleEntries(_parseStyleEntries(m.text || '')).filter(e => e.isHelper).map(e => e.name)); } catch {}
+  const standalone = m.added.filter(x => !helpers.has(x));
+  const added = standalone.length ? standalone : m.added;
+  const n = added.length;
   const under = [...m.switched, ...(m.already || [])];
   const list = (pairs, join) => pairs.map(([a, b]) => `<strong>${esc(a)}</strong>${join}<strong>${esc(b)}</strong>`).join('<br>');
   const blocks = [];
-  if (m.created && n) blocks.push(`JMT Studio created your Style Library with <strong>${n === 1 ? esc(m.added[0]) : `${n} styles`}</strong> from ${esc(from)}.`);
-  else if (n === 1) blocks.push(`<strong>${esc(m.added[0])}</strong> from ${esc(from)} was added to your Style Library.`);
+  if (m.created && n) blocks.push(`JMT Studio created your Style Library with <strong>${n === 1 ? esc(added[0]) : `${n} styles`}</strong> from ${esc(from)}.`);
+  else if (n === 1) blocks.push(`<strong>${esc(added[0])}</strong> from ${esc(from)} was added to your Style Library.`);
   else if (n) blocks.push(`<strong>${n} styles</strong> from ${esc(from)} were added to your Style Library.`);
   else if (!config && m.total) blocks.push(`Nothing new to add: ${m.total === 1 ? 'the style' : `all ${m.total} styles`} from ${esc(from)} `
     + `${m.total === 1 ? 'is' : 'are'} already in your Style Library.`);

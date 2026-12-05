@@ -46,11 +46,15 @@ const src = [
   extractConst('_SL_PIXEL_RELAY_GUARD'),
   extractConst('_STYLE_CREDIT_LINE_RE'),
   extractConst('_stripComments'),
+  extractConst('_SL_JMT_DEPENDENT_SYMBOLS'),
+  extractConst('_SL_CHARGING_SYMBOL_RE'),
+  extractConst('_SL_PIXEL_RELAY_SYMBOLS'),
+  extractConst('_SL_PIXEL_RELAY_SYMBOL_RE'),
   ...['_stripStyleLibraryStructure', '_parseStyleEntries', '_parseStyleMeta', '_findUsingExprEnd',
       '_compactStyleCode', '_splitTemplatePrefix', '_styleLeadStart', '_styleTemplateLine', '_jmtNumberedName', '_renameStyleIdents', '_styleCodeKey', '_segInfo', '_segmentParams', '_withSegmentBodies', '_expandSegmentRefs', '_mapSegmentRefs', '_segmentBodyWith', '_splitArgsRaw', '_mergeIncomingStyles',
-      '_mergeStylesSummary', '_buildStyleBlock', '_configFollowsRenames', '_sdEsc', '_mergeStylesSummaryHtml', '_stylesMergeChangedSomething'].map(extractFn),
+      '_mergeStylesSummary', '_buildStyleBlock', '_sdEsc', '_mergeStylesSummaryHtml', '_stylesMergeChangedSomething', '_classifyStyleEntries'].map(extractFn),
 ].join('\n');
-vm.runInContext(src + '\nthis.api = { html: _mergeStylesSummaryHtml, changed: _stylesMergeChangedSomething, _mergeIncomingStyles, _renameStyleIdents, _mergeStylesSummary, _buildStyleBlock, _parseStyleEntries, follow: _configFollowsRenames };', sandbox);
+vm.runInContext(src + '\nthis.api = { html: _mergeStylesSummaryHtml, changed: _stylesMergeChangedSomething, _mergeIncomingStyles, _renameStyleIdents, _mergeStylesSummary, _buildStyleBlock, _parseStyleEntries };', sandbox);
 const { _mergeIncomingStyles: merge, _renameStyleIdents: rename, _mergeStylesSummary: summary,
         _buildStyleBlock: block, _parseStyleEntries: parse } = sandbox.api;
 
@@ -103,7 +107,7 @@ console.log('same code under another name');
   check('opening a config: not added', open.added.length === 0);
   check('opening a config: Ocean switches to Blue', open.renames.get('Ocean') === 'Blue');
   const app = merge(lib, incoming);
-  // The contents decide, never the name (his rule 2026-12-04): Append leaves it out too.
+  // The contents decide, never the name (2026-12-04): Append leaves it out too.
   check('Append: left out, reported as your Blue', app.added.length === 0
     && app.already.some(([a, b]) => a === 'Ocean' && b === 'Blue'), JSON.stringify([app.added, app.already]));
 }
@@ -135,21 +139,12 @@ console.log('the config follows the renames');
     rename('A A_2', new Map([['A', 'A_2'], ['A_2', 'A_3']])) === 'A_2 A_3');
 }
 
-console.log('a config opened again from a folder');
+console.log('a config opened from a folder brings nothing in [B-766]');
 {
-  const follow = sandbox.api.follow;
-  const fresh = 'StylePtr<Fire>(), StylePtr<Glow>()';
-  const map = new Map([['Fire', 'Fire_2']]);
-  check('a fresh card config follows the rename', follow(fresh, map) === 'StylePtr<Fire_2>(), StylePtr<Glow>()', follow(fresh, map));
-  // Opened once (Fire -> Fire_2), saved, then a preset added with the library's own Fire.
-  const edited = 'StylePtr<Fire_2>(), StylePtr<Fire>()';
-  check('one that already uses Fire_2 is left as it is, so the new Fire preset keeps Fire',
-    follow(edited, map) === edited, follow(edited, map));
-  // An exporter whose library had Fire and Fire_2: both are renamed, so Fire_2 being there is not a reopen.
-  const chain = new Map([['Fire', 'Fire_2'], ['Fire_2', 'Fire_3']]);
-  check('a target that is itself being renamed does not count as already done',
-    follow('StylePtr<Fire>(), StylePtr<Fire_2>()', chain) === 'StylePtr<Fire_2>(), StylePtr<Fire_3>()');
-  check('a target found only inside a string does not count', follow('"Fire_2" StylePtr<Fire>()', map) === '"Fire_2" StylePtr<Fire_2>()');
+  const H = HTML;
+  const loadAt = H.indexOf('Styles beside a config come in only through the Proffie SD card read');
+  check('the folder-open hook is gone, with its note in its place', loadAt > 0 && !/_bringInConfigStyles\(/.test(H));
+  check('control: the card door still brings styles in', /_sdCardStylesFor\(file\.content, filePath\)/.test(H));
 }
 
 console.log('a style left out keeps the next style whole [B-746]');
@@ -226,7 +221,7 @@ console.log('the contents decide: comments and whitespace do not count');
 
 console.log('a style that calls a segment matches the same code written out');
 {
-  // 12-04: his library moved code into segments after the card was exported; the card's styles
+  // 12-04: the library moved code into segments after the card was exported; the card's styles
   // have it written out. Same blade, so nothing comes in.
   const seg = '/*---- PowerSave25 ----\n*/\n// @jmt:segment\n// position: under\nusing PowerSave25 = EffectSequence<EFFECT_POWERSAVE,AlphaL<Black,Int<8192>>,AlphaL<Black,Int<0>>>;\n/*----*/\n\n';
   const libSeg = seg + block('Volt', 'Layers<Blue,PowerSave25>', '', []);
@@ -262,7 +257,7 @@ console.log('the same file a second time adds nothing');
 console.log('the completion summary');
 {
   const html = sandbox.api.html, changed = sandbox.api.changed;
-  // His 12-04 run: the card had a style he had deleted, one he had changed, and one he had not touched.
+  // The 12-04 run: the card had a style deleted from the library, one changed there, and one untouched.
   const card = block('Fire', 'StyleFire<Green,Cyan>', '', []) + block('Wave', 'Layers<Cyan>', '', [])
              + block('Blue', 'Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>>', '', []);
   const first = merge(lib, card, { switchToLibrary: true });
@@ -293,6 +288,16 @@ console.log('the completion summary');
   const hm = html(made, { from: 'the card', config: true });
   check('no library yet: says JMT Studio created it, with the count', hm === 'JMT Studio created your Style Library with <strong>3 styles</strong> from the card.', hm);
   check('control: the same merge without the flag reads as an ordinary add', html({ ...made, created: false }, { from: 'the card', config: true }).startsWith('<strong>3 styles</strong> from the card were added'));
+  // Helpers and segments are parts of other styles, so only the styles that stand on their own are counted.
+  // A helper and a segment carry no StylePtr line of their own; the styles that use them do.
+  const parts = 'using BaseGlow = AudioFlicker<Blue,Cyan>;\n\n'
+              + '// @jmt:segment\nusing DimTip = AlphaL<Black,Int<8000>>;\n\n'
+              + block('Saber1', 'Layers<BaseGlow,DimTip>', '', [])
+              + block('Saber2', 'Layers<BaseGlow,InOutTrL<TrWipe<300>,TrWipeIn<500>>>', '', []);
+  const mp = { ...merge('', parts, { switchToLibrary: true }), created: true };
+  check('control: all four came in', mp.added.length === 4, mp.added.join(','));
+  const hp = html(mp, { from: 'the card', config: true });
+  check('a helper and a segment are not counted as styles', hp === 'JMT Studio created your Style Library with <strong>2 styles</strong> from the card.', hp);
   check('names are escaped', html({ added: ['A<b>'], numbered: [], switched: [], skipped: 0, total: 1 }).includes('A&lt;b&gt;'));
 }
 
