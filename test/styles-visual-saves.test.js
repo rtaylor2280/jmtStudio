@@ -95,7 +95,7 @@ const fn = (name) => {
   check('the entry Save writes at once', /setValue\(current\);\s*_stylesChanged\(\);/.test(html));
   check('Add Style, Append, delete, reorder, undo and redo write at once',
     /setValue\(_stylesEditorInstance\.getValue\(\) \+ block\);\s*_stylesChanged\(\);/.test(html)
-    && /collapsedIncoming\.trimStart\(\)\);\s*_stylesChanged\(\);/.test(html)
+    && /\+ '\\n' \+ text\.trimStart\(\)\);\s*_stylesChanged\(\);/.test(html)
     && /s\.entry\.name === entry\.name \? s\.tail : s\.text\)\.join\(''\)\);\s*_stylesChanged\(\);/.test(html)
     && /_stylesEditorInstance\.setValue\(step\.text\);\s*_stylesChanged\(\);/.test(html));
   check("Code view's Condense and Expand still wait for Save", /_stylesEditorInstance\.setValue\(result\);\s*_setStylesDirty\(true\);/.test(html));

@@ -4010,7 +4010,7 @@
   .sf-doc-viewer-frame { width: 100%; height: 100%; border: none; background: #fff; }
   .sf-doc-viewer-nopreview { color: var(--c-text-dim); font-family: inherit; text-align: center; padding: 24px; }
   .sf-doc-viewer-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
-  #sf-doc-viewer-style-pick { margin-right: auto; padding: 2px 6px; background: var(--c-bg-inset); color: var(--c-text); border: 1px solid var(--c-border-strong); border-radius: 3px; font-size: 0.8rem; }
+  #sf-doc-viewer-style-pick, .sf-doc-viewer-style-pick { margin-right: auto; padding: 2px 6px; background: var(--c-bg-inset); color: var(--c-text); border: 1px solid var(--c-border-strong); border-radius: 3px; font-size: 0.8rem; }
   /* Proof of Purchase row: chips like Included Files, plus inline add/link. */
   .sf-pop-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
   /* An empty name slot takes no room, or the flex gap before it indents "+ Add". */
@@ -13256,6 +13256,40 @@ function loadContent(rawContent, filePath) {
   // A font folder this config names that is a library font's former name. [B-561]
   // The same review covers a style the Style Library renamed: one review, never two. [B-656]
   setTimeout(() => { window._sfCheckConfigFormerNames?.(); }, 0);
+  // A config opened from a folder that holds the styles file an SD Export wrote beside it: the
+  // same as opening it from the card report, for a card copied off or a config saved there. [B-761]
+  if (isElectron && filePath) {
+    setTimeout(() => { _bringInConfigStyles(filePath).catch(() => {}); }, 0);
+  }
+}
+
+// Renames for a config opened from a folder. A config can be edited and saved after its styles
+// came in, so one that already uses a rename's target name (a name not itself being renamed) has
+// been through this: it is left as it is, or a preset added since with the library's own style of
+// the old name would be switched too. [B-761]
+function _configFollowsRenames(text, renames) {
+  if (!renames || !renames.size) return text;
+  const used = new Set();
+  String(text).replace(/"(?:\\.|[^"\\\n])*"|\b[A-Za-z_]\w*\b/g, (t) => { if (t[0] !== '"') used.add(t); return t; });
+  for (const to of renames.values()) if (used.has(to) && !renames.has(to)) return text;
+  return _renameStyleIdents(text, renames);
+}
+
+async function _bringInConfigStyles(filePath) {
+  const cardStyles = await _sdCardStylesFor(editor.getValue(), filePath);
+  if (!cardStyles) return;
+  const lib = await _libraryTextForMerge();
+  const name = String(filePath).split(/[\\/]/).pop();
+  const m = { ..._mergeIncomingStyles(lib.text, cardStyles, { switchToLibrary: true }), created: lib.created };
+  await _addMergedStyles(m.text, `add styles from ${name}`, { save: true });
+  // Opened something else meanwhile: the library has the styles, and this config is not on screen.
+  if (currentFilePath !== filePath) return;
+  const before = editor.getValue();
+  const after = _configFollowsRenames(before, m.renames);
+  // An edit, not a reload, so the config shows unsaved and Save keeps the new names.
+  if (after !== before) _atomicEdit(editor, 'config-styles-renames', [{ range: editor.getModel().getFullModelRange(), text: after }]);
+  // Every open of this config passes through here, so it speaks only when styles came in. [B-761]
+  if (_stylesMergeChangedSomething(m)) await _showStylesMergeSummary(m, { title: `Styles from ${name}`, from: 'the styles file beside it', config: true });
 }
 
 function clearMeta() {
@@ -15079,11 +15113,30 @@ async function _sdOpenConfigFromCard() {
 // file path, Save delegates to Save As, so the user picks name + location the
 // first time they save (and the card is never a write target). Non-destructive,
 // same model as viewing a text file.
+// The styles file an SD Export put beside the config: one the config #includes by name from its
+// own folder, carrying the header Studio writes on it. Anything else is not ours to take. [B-761]
+// Either of Studio's own styles files: the one an SD Export writes beside its config ("Styles used
+// by my_config.h"), or a whole Style Library export ("Style Library · JMT Studio"). [B-761]
+const _STUDIO_STYLES_FILE_RE = /^\/\/ (?:Styles used by \S+|Style Library\b)[^\n]*JMT Studio/m;
+async function _sdCardStylesFor(configText, configPath) {
+  const dir = String(configPath).replace(/[\\/][^\\/]*$/, '');
+  for (const m of String(configText || '').matchAll(/^\s*#include\s+"([^"\\/]+\.h)"\s*$/mg)) {
+    try {
+      const f = await window.electronAPI.readFile(`${dir}/${m[1]}`);
+      if (f && typeof f.content === 'string' && _STUDIO_STYLES_FILE_RE.test(f.content.slice(0, 600))) return f.content;
+    } catch { /* not there, or unreadable: nothing to bring in */ }
+  }
+  return null;
+}
+
 async function _sdOpenConfigCopy(name, filePath) {
   // Read the FULL file — readSdText is capped at 200KB for the on-screen preview
   // and a real config can exceed that; a truncated open would be silently wrong.
   const file = await window.electronAPI.readFile(filePath);
   if (!file || file.content == null) { await promptConfirm({ title: "Couldn't open the config", message: 'That file could not be read.', confirmText: 'OK', confirmKind: 'primary', hideCancel: true }); return; }
+  // Studio's styles file comes into the library with its config, renamed where the library
+  // already has a different style of that name, and the config follows the renames. [B-761]
+  const _cardStyles = await _sdCardStylesFor(file.content, filePath);
   // Same guard as the normal Open flow — offer to save the current file first.
   if (!await guardUnsaved('Save current file before opening this config?')) return;
 
@@ -15108,7 +15161,8 @@ async function _sdOpenConfigCopy(name, filePath) {
         // No em dash. [B-443] This is user-facing chrome, and the ratchet caught the first
         // draft of this very sentence - two sentences say it without the tell.
         message: `${name} opens in the editor as a copy. The file on the card is never edited in `
-               + `place, and the card has already been read, so nothing else needs it.`,
+               + `place, and the card has already been read, so nothing else needs it.`
+               + (_cardStyles ? '\n\nIts styles come into your Style Library too.' : ''),
         confirmText: 'Eject and open',
         confirmKind: 'primary',
         middleText:  'Open, leave card in',
@@ -15123,7 +15177,18 @@ async function _sdOpenConfigCopy(name, filePath) {
     }
   } catch { /* an offer we cannot make must not block opening the config */ }
 
-  loadContent(file.content, null);
+  let _configText = file.content, _stylesMerge = null;
+  if (_cardStyles) {
+    try {
+      const lib = await _libraryTextForMerge();
+      const m = { ..._mergeIncomingStyles(lib.text, _cardStyles, { switchToLibrary: true }), created: lib.created };
+      await _addMergedStyles(m.text, `add styles from ${name}`, { save: true });
+      _configText = _renameStyleIdents(_configText, m.renames);
+      _stylesMerge = m;
+    } catch { /* the config still opens; its styles can be appended by hand */ }
+  }
+
+  loadContent(_configText, null);
   // Suggest the card's config name for the eventual Save As.
   const base = String(name || 'config').replace(/\.[^.]+$/, '').trim();
   if (base) { const fn = document.getElementById('input-filename'); if (fn) fn.value = base; }
@@ -15134,8 +15199,12 @@ async function _sdOpenConfigCopy(name, filePath) {
   // Routed through the toast helper with `auto` forced, so the eject reports its four outcomes
   // the same way everywhere else does - including `busy`, which gets a modal rather than a toast
   // that scrolls away.
-  if (_wantEject && window._sfOfferEjectInToast) {
-    await window._sfOfferEjectInToast(filePath, `Opened ${name}`, 'from', true);
+  // A card carrying Studio's styles file brought in a config AND its styles, so it ends with the
+  // styles summary, the eject riding it (pressed already when they chose Eject and open). [B-761]
+  if (_stylesMergeChangedSomething(_stylesMerge)) {
+    await _showStylesMergeSummary(_stylesMerge, { title: `Opened ${name}`, ejectSource: filePath, ejectAuto: _wantEject, from: 'the card', config: true });
+  } else if (_wantEject && window._sfOfferEjectInToast) {
+    await window._sfOfferEjectInToast(filePath, `Opened ${name}`, 'from', true, null, '');
   }
 }
 async function _sdImportFontsFromCard() {
@@ -15620,7 +15689,7 @@ function _sdEnsureDocModal() {
       + '<button class="modal-btn-close" id="sd-doc-close" title="Close">&#10005;</button>'
       + '<div class="sf-doc-viewer-header"><span class="sf-doc-viewer-name" id="sd-doc-name"></span><span class="sf-doc-viewer-size" id="sd-doc-size"></span></div>'
       + '<div class="sf-doc-viewer-body" id="sd-doc-body"></div>'
-      + '<div class="sf-doc-viewer-actions" id="sd-doc-actions" style="display:none"><button class="modal-btn-primary" id="sd-doc-open-editor"></button></div>'
+      + '<div class="sf-doc-viewer-actions" id="sd-doc-actions" style="display:none"></div>'
       + '</div>';
     document.body.appendChild(ov);
     const close = () => ov.classList.remove('active');
@@ -15629,15 +15698,17 @@ function _sdEnsureDocModal() {
   }
   return ov;
 }
-// Show already-fetched content. Pass { text } for text, { imageSrc } for an
-// image data URL, and an optional { action: { label, onClick } } footer button.
-function _sdShowDoc(name, { size, text, imageSrc, action } = {}) {
+// Show already-fetched content. Pass { text } for text, { imageSrc } for an image data URL, and
+// footer buttons as { action: { label, onClick } } or { actions: [...] }. A button closes the
+// viewer before its onClick unless it has keepOpen; `primary` picks the blue one. An optional
+// `picker` ({ options, onChange }) puts a select before the buttons.
+function _sdShowDoc(name, { size, text, imageSrc, action, actions: buttons, picker } = {}) {
   const ov = _sdEnsureDocModal();
   ov.querySelector('#sd-doc-name').textContent = name;
   ov.querySelector('#sd-doc-size').textContent = size != null ? _sdFmtBytes(size) : '';
   const body = ov.querySelector('#sd-doc-body');
   const actions = ov.querySelector('#sd-doc-actions');
-  const openBtn = ov.querySelector('#sd-doc-open-editor');
+  const list = buttons || (action ? [{ ...action, primary: true }] : []);
   if (imageSrc != null) {
     body.classList.add('sf-doc-viewer-media');
     body.innerHTML = '<img class="sf-doc-viewer-img" alt="">';
@@ -15648,19 +15719,42 @@ function _sdShowDoc(name, { size, text, imageSrc, action } = {}) {
     body.classList.remove('sf-doc-viewer-media');
     body.textContent = text != null ? text : '';
   }
-  if (action) {
-    actions.style.display = '';
-    openBtn.textContent = action.label || 'Open';
-    openBtn.onclick = () => { ov.classList.remove('active'); action.onClick(); };
-  } else {
-    actions.style.display = 'none';
+  actions.replaceChildren();
+  if (picker && picker.options && picker.options.length > 1) {
+    const sel = document.createElement('select');
+    sel.className = 'sf-doc-viewer-style-pick';
+    picker.options.forEach((label, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = label; sel.appendChild(o); });
+    sel.onchange = () => picker.onChange(parseInt(sel.value, 10) || 0);
+    actions.appendChild(sel);
   }
+  for (const b of list) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = b.primary ? 'modal-btn-primary' : 'modal-btn-cancel';
+    btn.textContent = b.label || 'Open';
+    if (b.title) btn.title = b.title;
+    if (b.ref) b.ref(btn);
+    btn.onclick = () => { if (!b.keepOpen) ov.classList.remove('active'); b.onClick(btn); };
+    actions.appendChild(btn);
+  }
+  actions.style.display = list.length ? '' : 'none';
   ov.classList.add('active');
 }
 window._sdShowDoc = _sdShowDoc;
 // SD card convenience: fetch text/image from a card path and show it. For
 // Proffie configs it offers "Open in editor" (always via a saved copy — never
 // the live card).
+// The name a style from a file on a card starts with: the font folder it sits in, as the Sound
+// Fonts viewer names it from its font; at the card's root, the style's own title from its
+// copyright line ("copyright Fett263 Simple (Primary Blade) OS7 Style" -> "Simple"). [B-761]
+function _cardStyleFileName(filePath, root, text) {
+  const norm = (p) => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
+  const dir = String(filePath || '').replace(/[\\/][^\\/]*$/, '');
+  if (dir && norm(dir) !== norm(root)) return dir.split(/[\\/]/).pop();
+  const m = /copyright\s+\S+\s+([^(\n]+?)\s*(?:\(|\bOS\s*\d|\bStyle\b|\n|$)/i.exec(String(text || ''));
+  return m ? m[1].trim() : '';
+}
+
 async function _sdOpenDoc(filePath, name, opts = {}) {
   const token = (window._sdDocToken = (window._sdDocToken || 0) + 1);
   const isImg = /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(name);
@@ -15686,11 +15780,79 @@ async function _sdOpenDoc(filePath, name, opts = {}) {
   // genuine config.
   const looksConfig = /\.(txt|h|hpp|ino)$/i.test(name)
     && /(CONFIG_TOP|proffieboard_v\d|#include\s+"proffieboard)/i.test(txt);
-  _sdShowDoc(name, {
-    size: opts.size,
-    text: txt,
-    action: looksConfig ? { label: 'Open in editor', onClick: () => _sdOpenConfigCopy(name, filePath) } : null,
-  });
+  if (looksConfig) {
+    _sdShowDoc(name, { size: opts.size, text: txt,
+      action: { label: 'Open in editor', onClick: () => _sdOpenConfigCopy(name, filePath) } });
+    return;
+  }
+  // A styles file (named styles, as Studio's own export writes them): one button that brings
+  // them into the Style Library through the same merge as Append. [B-761]
+  if (_parseStyleEntries(txt).length) {
+    _sdShowDoc(name, { size: opts.size, text: txt, actions: [{
+      label: 'Add to Style Library', primary: true,
+      title: 'Add the styles your library does not have yet',
+      onClick: async () => {
+        // The whole file: the preview text is capped at 200 KB.
+        const file = await window.electronAPI.readFile(filePath).catch(() => null);
+        const full = file && file.content != null ? file.content : txt;
+        const lib = await _libraryTextForMerge();
+        const m = { ..._mergeIncomingStyles(lib.text, full), created: lib.created };
+        await _addMergedStyles(m.text, `add styles from ${name}`, { save: true });
+        await _showStylesMergeSummary(m, { from: name });
+      },
+    }] });
+    return;
+  }
+  // A creator's style file (StylePtr<...>, as vendors ship them): Copy, Test and Add, as in the
+  // Sound Fonts viewer. On a card there is no font behind it, so Add only adds the style. [B-761]
+  const styles = _findFileStyles(txt);
+  if (styles.length) {
+    let pick = 0, addBtn = null;
+    // A style already in the library: Add stays, greyed, and its tooltip says where (as in the
+    // Sound Fonts viewer).
+    const syncAdd = () => {
+      if (!addBtn) return;
+      const have = _libraryStyleWithCode(styles[pick].parsed.expr);
+      addBtn.disabled = !!have;
+      addBtn.title = have ? `Already in your Style Library as ${have}` : 'Add this style to your Style Library';
+    };
+    _sdShowDoc(name, { size: opts.size, text: txt,
+      picker: { options: styles.map((_, i) => `Style ${i + 1} of ${styles.length}`), onChange: (i) => { pick = i; syncAdd(); } },
+      actions: [
+        { label: 'Copy style', keepOpen: true, title: 'Copy the style code', onClick: (btn) => {
+          navigator.clipboard.writeText(styles[pick].code).then(() => {
+            btn.textContent = '✓ Copied';
+            setTimeout(() => { btn.textContent = 'Copy style'; }, 1500);
+          });
+        } },
+        { label: 'Test style', keepOpen: true, title: 'See this style in the online ProffieOS style editor before adding it',
+          onClick: () => _testStyleInEditor(styles[pick].code) },
+        { label: 'Add to Style Library', primary: true, ref: (b) => { addBtn = b; }, onClick: () => {
+          const s = styles[pick];
+          if (_libraryStyleWithCode(s.parsed.expr)) {
+            promptConfirm({ title: 'Already in your Style Library', message: `This style is in your Style Library as ${_libraryStyleWithCode(s.parsed.expr)}.`, confirmText: 'OK', confirmKind: 'primary', hideCancel: true });
+            return;
+          }
+          const form = _fontStyleForm(s.parsed, { fontName: _cardStyleFileName(filePath, _sdActiveRoot(), txt),
+            fileName: name, fileLabel: `${name} on the card`, copyright: _fileCopyrightLines(txt) }, pick, styles.length);
+          // Add Style sits under the card browser, so the browser steps aside while it is open.
+          const sdOv = document.getElementById('sd-report-overlay');
+          const wasUp = sdOv && sdOv.classList.contains('active');
+          if (wasUp) sdOv.classList.remove('active');
+          const addModal = document.getElementById('modal-add-style');
+          _openAddFontStyle(form, () => {});
+          const mo = new MutationObserver(() => {
+            if (addModal.classList.contains('active')) return;
+            mo.disconnect();
+            if (wasUp) sdOv.classList.add('active');
+          });
+          mo.observe(addModal, { attributes: true, attributeFilter: ['class'] });
+        } },
+      ] });
+    syncAdd();
+    return;
+  }
+  _sdShowDoc(name, { size: opts.size, text: txt });
 }
 // `_sdRenderText` WAS DELETED HERE. [2026-09-23] A full second implementation of the
 // card's text viewer, superseded by `_sdShowDoc` (8 live call sites) and left behind with no
@@ -21193,6 +21355,22 @@ function _updateStylesLinkBtn() {
   }
 }
 
+// The library text styles are merged into. With no Style Library yet, one is made (the JMT header,
+// as Create > Blank writes it) and the Style Library tab turns on, without leaving the tab the
+// user is on: styles coming in with a config need somewhere to live, or the config's
+// #include "my_styles.h" has nothing to find. [B-761]
+async function _libraryTextForMerge() {
+  if (!_stylesFileImported) {
+    const content = _buildStyleLibraryJmtHeader(_jmtLocalDateString()) + '\n\n';
+    await window.electronAPI.writeStylesFile(content);
+    await window._applyStylesImportButtons(true);
+    document.querySelector('.tab[data-tab="styles"]')?.style.setProperty('display', '');
+    if (_stylesEditorInstance) { _stylesEditorInstance.setValue(content); _stylesUndoReset(); _setStylesDirty(false); }
+    return { text: content, created: true };
+  }
+  return { text: _stylesEditorInstance ? _stylesEditorInstance.getValue() : ((await window.electronAPI.readStylesFile()) || ''), created: false };
+}
+
 async function _activateStylesLibrary(content) {
   await window._applyStylesImportButtons(true);
   document.querySelector('.tab[data-tab="styles"]')?.style.setProperty('display', '');
@@ -22800,6 +22978,8 @@ function _stripStyleLibraryStructure(content) {
     // EVERY copy, not the first: a second banner (left by an Append before B-675) otherwise
     // survives every save, since the save strips one and writes one.
     .replace(new RegExp(_SL_JMT_HEADER_RE.source, 'gm'), '')
+    // The banner SD Export writes on a card's styles file is that file's, not a style. [B-761]
+    .replace(/^\/\/ =+\r?\n\/\/ Styles used by [^\n]*\r?\n(?:\/\/ @jmt:[^\n]*\r?\n)*\/\/ =+\r?\n?/gm, '')
     // Strip legacy blank-creation header format (old "JMT Studio — Style Library" / "Created:" block)
     .replace(/^\/\/ =+\r?\n\/\/ JMT Studio[^\n]*\r?\n(?:\/\/[^\n]*\r?\n)*\/\/ =+\r?\n?/m, '')
     .replace(/\/\*[*\s]*Helper\s+functions[*\s]*\*\/[ \t]*\r?\n?/gi, '')
@@ -27395,68 +27575,201 @@ document.getElementById('btn-styles-discard').addEventListener('click', async ()
   await _loadStylesFile();
   if (_stylesViewMode === 'visual') _buildStylesVisual();
 });
+// Renames whole identifiers outside string literals. A string in a config is a font folder
+// ("Skoll;common"), and a style can share a font's name, so strings are never touched.
+const _STYLE_CREDIT_LINE_RE = /^\s*(?:\/\/\s*|\/\*-*\s*)?(?:source|url|copyright|creator)\b\s*:?/i;
+function _renameStyleIdents(text, renames) {
+  if (!renames || !renames.size) return text;
+  return String(text).replace(/"(?:\\.|[^"\\\n])*"|\b[A-Za-z_]\w*\b/g,
+    (t) => (t[0] === '"' ? t : (renames.get(t) ?? t)));
+}
+
+// Merges a styles file into the library text, one entry at a time in file order, so a style
+// that builds on an earlier one sees that one's final name. [B-761]
+//   same name, same code         -> left out, already in the library
+//   same code under another name -> left out; with `switchToLibrary` the incoming name is
+//                                   renamed to the library's (a config is being opened with it)
+//   same name, different code    -> comes in numbered (Foo_2), renamed throughout
+// Returns the text to add and every rename, so a config can follow them.
+// Where a style's own lines begin: its header, or its using line, plus the lines directly above
+// that belong to it (a template<...> line, an #if guard, // notes), up to a blank line. [B-746]
+function _styleLeadStart(text, from) {
+  let i = from;
+  while (i > 0) {
+    const lineStart = text.lastIndexOf('\n', i - 2) + 1;
+    const line = text.slice(lineStart, i).trim();
+    if (!/^(template\s*<|#\s*(if|ifdef|ifndef|elif|else)\b|\/\/)/.test(line)) break;
+    i = lineStart;
+  }
+  return i;
+}
+
+// A style's template<...> parameter line, whitespace collapsed, or '' when it has none. [B-746]
+function _styleTemplateLine(text, leadStart, usingIdx) {
+  const lead = text.slice(leadStart, usingIdx);
+  const at = lead.lastIndexOf('template');
+  return at === -1 ? '' : lead.slice(at).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, '');
+}
+
+function _mergeIncomingStyles(existing, incomingRaw, { switchToLibrary = false } = {}) {
+  // Two styles are the same when their contents are: the template line and the code with every
+  // comment and all whitespace stripped. The name never decides. [B-761]
+  const lib = _parseStyleEntries(existing);
+  // A segment is a named piece of the same code, so it is written back in before comparing: a
+  // style that calls PowerSave25 and one with that code written out make the same blade. [B-761]
+  const segs = lib.filter(e => !e.implComment && /\/\/\s*@jmt:segment/.test(e.gapText || '')).map(_segInfo);
+  const body = (code) => {
+    const expr = String(code || '').replace(/^\s*using\s+\w+\s*=/, '').replace(/;\s*$/, '');
+    return _styleCodeKey(segs.length ? _withSegmentBodies(expr, segs) : expr);
+  };
+  const libKey = (e) => _styleTemplateLine(existing, _styleLeadStart(existing, e.blockStart), e.usingIdx) + body(e.usingCode);
+  const libBody = new Map(lib.map(e => [e.name, libKey(e)]));
+  const libNameByBody = new Map();
+  for (const e of lib) { const k = libKey(e); if (!libNameByBody.has(k)) libNameByBody.set(k, e.name); }
+  const taken = new Set(lib.map(e => e.name));
+
+  const incoming = _stripStyleLibraryStructure(incomingRaw);
+  const parsed = _parseStyleEntries(incoming);
+  // Each style's own range starts at its lead-in, so a style left out never takes the next
+  // style's template line or guard with it.
+  const starts = parsed.map(e => _styleLeadStart(incoming, e.blockStart));
+  const renames = new Map();
+  const numbered = [], switched = [], added = [], already = [];
+  let skipped = 0;
+  let out = parsed.length ? incoming.slice(0, starts[0]) : '';
+  // A style left out keeps its #if / #endif lines, so a guard shared with a style that does
+  // come in stays balanced.
+  const keepDirectives = (seg) => {
+    const d = seg.split('\n').filter(l => /^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b/.test(l));
+    if (d.length) out += d.join('\n') + '\n';
+  };
+  parsed.forEach((e, i) => {
+    const end = i + 1 < parsed.length ? starts[i + 1] : incoming.length;
+    const code = _renameStyleIdents(_compactStyleCode(e.usingCode), renames);
+    const b = _styleTemplateLine(incoming, starts[i], e.usingIdx) + body(code);
+    if (libBody.get(e.name) === b) { skipped++; keepDirectives(incoming.slice(starts[i], end)); return; }
+    if (libNameByBody.has(b)) {
+      const to = libNameByBody.get(b);
+      renames.set(e.name, to);
+      (switchToLibrary ? switched : already).push([e.name, to]);
+      skipped++;
+      keepDirectives(incoming.slice(starts[i], end));
+      return;
+    }
+    let name = e.name;
+    if (taken.has(name)) {
+      name = _jmtNumberedName(e.name, taken);
+      renames.set(e.name, name);
+      numbered.push([e.name, name]);
+    }
+    taken.add(name);
+    added.push(name);
+    const seg = incoming.slice(starts[i], e.usingIdx) + _compactStyleCode(e.usingCode)
+      + incoming.slice(e.usingIdx + e.usingCode.length, end);
+    // A credit line keeps the name its creator published. [B-746]
+    out += seg.split('\n').map(l => (_STYLE_CREDIT_LINE_RE.test(l) ? l : _renameStyleIdents(l, renames))).join('\n');
+  });
+  return { text: added.length ? out : '', added, skipped, numbered, switched, already, renames, total: parsed.length };
+}
+
+// One sentence for a toast: what came in, what was already there, and each rename.
+function _mergeStylesSummary(m) {
+  const n = m.added.length;
+  const parts = [];
+  if (n) parts.push(`Added ${n} ${n === 1 ? 'style' : 'styles'} to your Style Library`
+    + (m.skipped ? `, skipped ${m.skipped} already there` : ''));
+  else if (m.total) parts.push(`Nothing added: ${m.total === 1 ? 'the style is' : `all ${m.total} styles are`} already in your Style Library`);
+  for (const [from, to] of m.numbered)
+    parts.push(`${from} came in as ${to}, since your library has a different ${from}`);
+  return parts.join('. ');
+}
+
+// The completion summary for styles that came into the library: what was added, and every name
+// that is not the one in the file, because the config was changed to use it. Nothing else: what was
+// already there needs no saying. `from` names where they came from ("the card", "my_styles.h");
+// `config` says a config is being opened with them. [B-761]
+function _mergeStylesSummaryHtml(m, { from = 'the file', config = false } = {}) {
+  const esc = _sdEsc;
+  const n = m.added.length;
+  const under = [...m.switched, ...(m.already || [])];
+  const list = (pairs, join) => pairs.map(([a, b]) => `<strong>${esc(a)}</strong>${join}<strong>${esc(b)}</strong>`).join('<br>');
+  const blocks = [];
+  if (m.created && n) blocks.push(`JMT Studio created your Style Library with <strong>${n === 1 ? esc(m.added[0]) : `${n} styles`}</strong> from ${esc(from)}.`);
+  else if (n === 1) blocks.push(`<strong>${esc(m.added[0])}</strong> from ${esc(from)} was added to your Style Library.`);
+  else if (n) blocks.push(`<strong>${n} styles</strong> from ${esc(from)} were added to your Style Library.`);
+  else if (!config && m.total) blocks.push(`Nothing new to add: ${m.total === 1 ? 'the style' : `all ${m.total} styles`} from ${esc(from)} `
+    + `${m.total === 1 ? 'is' : 'are'} already in your Style Library.`);
+  if (m.numbered.length) {
+    const k = m.numbered.length, one = k === 1;
+    const who = n === 1 ? 'It has' : `${k} of them ${one ? 'has' : 'have'}`;
+    blocks.push(`${who} the same name as a different style in your Style Library, so ${one ? 'it was' : 'they were'} added under a new name`
+      + `${config ? `, and the config was updated to use ${one ? 'it' : 'them'}` : ''}:<br>` + list(m.numbered, ' &rarr; '));
+  }
+  if (under.length) {
+    blocks.push(config
+      ? 'The config was updated to use the names these styles have in your Style Library:<br>' + list(under, ' &rarr; ')
+      : `${under.length === 1 ? 'One style is' : `${under.length} styles are`} already in your Style Library under a different name:<br>`
+        + list(under, ' is already there as '));
+  }
+  return blocks.join('<br><br>');
+}
+// A config door says something only when the library or the config changed. [B-761]
+function _stylesMergeChangedSomething(m) {
+  return !!(m && (m.added.length || m.renames.size));
+}
+
+// Ends a styles door with its summary, carrying the eject row when the file came off a removable
+// drive. `lead` goes first (the config that opened, say).
+async function _showStylesMergeSummary(m, { title, lead = '', ejectSource = '', ejectAuto, from, config } = {}) {
+  if (!title) title = m.added.length ? 'Styles added' : 'Nothing new to add';
+  const body = [lead, _mergeStylesSummaryHtml(m, { from, config })].filter(Boolean).join('<br><br>');
+  // The folder the file sits in, which is what the eject check resolves.
+  const dir = String(ejectSource || '').replace(/[\\/][^\\/]*$/, '');
+  const ctx = dir && window._sfEjectContext ? await window._sfEjectContext(dir) : null;
+  const row = ctx && ctx.ejectTarget && window._sfEjectRowHtml ? window._sfEjectRowHtml(ctx.ejectTarget, ctx.ejectVocab) : '';
+  const done = promptConfirm({ title, messageHtml: body + row, confirmText: 'Done', confirmKind: 'primary', hideCancel: true });
+  if (row) {
+    window._sfPlaceEjectRowInButtons();
+    window._sfWireEjectRow({ target: ctx.ejectTarget, vocab: ctx.ejectVocab, auto: ejectAuto ?? ctx.ejectAuto });
+  }
+  await done;
+}
+
+// Puts merged styles into the library. Through the Styles editor when it is up, so Undo there
+// takes it back; straight to the file when it is not.
+async function _addMergedStyles(text, undoLabel, { save = false } = {}) {
+  if (!text) return;
+  if (_stylesEditorInstance) {
+    const existing = _stylesEditorInstance.getValue();
+    const wasDirty = _isStylesDirtyFlag;
+    _stylesUndoPush(undoLabel);
+    _stylesEditorInstance.setValue(existing.trimEnd() + (existing.trim() ? '\n' : '') + '\n' + text.trimStart());
+    _stylesChanged();
+    if (_stylesViewMode === 'visual') _buildStylesVisual();
+    else { _updateConflictBanner(); if (save && !wasDirty) await window.saveStylesFile(); }
+  } else {
+    const existing = (await window.electronAPI.readStylesFile()) || '';
+    const merged = existing.trimEnd() + (existing.trim() ? '\n' : '') + '\n' + text.trimStart();
+    // Written as a save writes it: the sections and their #ifdef guards rebuilt, so the charging
+    // styles sit inside FUNCTIONS_CHARGE_FULL_PROP_H from the start. [B-761]
+    await window.electronAPI.writeStylesFile(_applyStyleLibraryStructure(merged,
+      _extractStyleLibraryCreatedDate(merged) || _jmtLocalDateString()));
+  }
+  window._presetSidecar?.clearLibraryCache?.();
+}
+
 document.getElementById('btn-styles-append').addEventListener('click', async () => {
   const result = await window.electronAPI.replaceStylesFile();
   if (!result.ok) return;
   if (!_stylesEditorInstance) return;
 
-  const existing = _stylesEditorInstance.getValue();
-  // A file Studio wrote carries the library's own header and section titles. They are the
-  // library's structure, not styles, so they never come in: appending one left a second
-  // "Style Library · JMT Studio" banner at the end of the library (2026-11-14). [B-675]
-  const incoming = _stripStyleLibraryStructure(result.content);
-
-  // Collapse incoming before merging
-  const incomingEntries = _parseStyleEntries(incoming);
-  let collapsedIncoming = incoming;
-  for (const e of [...incomingEntries].reverse()) {
-    const compacted = _compactStyleCode(e.usingCode);
-    if (compacted !== e.usingCode)
-      collapsedIncoming = collapsedIncoming.slice(0, e.usingIdx) + compacted + collapsedIncoming.slice(e.usingIdx + e.usingCode.length);
-  }
-
-  // APPEND ADDS ONLY WHAT IS NEW. [B-675] A style already in the library under the same name with
-  // the same code (whitespace aside) is left out, with its header and notes; appending the whole file
-  // brought every one of them in a second time as a conflict to clean up by hand. Same name with
-  // DIFFERENT code still comes in and is flagged as a conflict: that is a real difference to see.
-  const _norm = (code) => _compactStyleCode(String(code || '')).replace(/\s+/g, '');
-  const existingCode = new Map(_parseStyleEntries(existing).map(e => [e.name, _norm(e.usingCode)]));
-  const parsed = _parseStyleEntries(collapsedIncoming);
-  const dupes = parsed.filter(e => existingCode.has(e.name) && existingCode.get(e.name) === _norm(e.usingCode));
-  for (let i = parsed.length - 1; i >= 0; i--) {
-    if (!dupes.includes(parsed[i])) continue;
-    const end = i + 1 < parsed.length ? parsed[i + 1].blockStart : collapsedIncoming.length;
-    collapsedIncoming = collapsedIncoming.slice(0, parsed[i].blockStart) + collapsedIncoming.slice(end);
-  }
-  const added = parsed.length - dupes.length;
-  const tally = `${added} ${added === 1 ? 'style' : 'styles'}`
-    + (dupes.length ? `, skipped ${dupes.length} already in your library` : '');
-
-  // Find conflicts: what is left with a name the library already has differs from it.
-  const existingNames = new Set([...existing.matchAll(/^using\s+(\w+)\s*=/mg)].map(m => m[1]));
-  [...collapsedIncoming.matchAll(/^using\s+(\w+)\s*=/mg)].map(m => m[1])
-    .filter(n => existingNames.has(n)).forEach(n => _conflictStyleNames.add(n));
-
-  // Nothing new: leave the library exactly as it was (no stray header text from the file).
-  const nothingNew = parsed.length > 0 && added === 0;
-  const lead = nothingNew
-    ? `Nothing added: all ${dupes.length} ${dupes.length === 1 ? 'style is' : 'styles are'} already in your library`
-    : `Added ${tally}`;
-  if (!nothingNew) {
-    const separator = existing.trimEnd().length > 0 ? '\n' : '';
-    _stylesUndoPush('append a file');
-    _stylesEditorInstance.setValue(existing.trimEnd() + separator + '\n' + collapsedIncoming.trimStart());
-    _stylesChanged();
-    if (_stylesViewMode === 'visual') _buildStylesVisual();
-    else _updateConflictBanner();
-  }
-  // [B-424] Eject offer, after the buffer and banner have settled. Same reason as the Import
-  // File door above - this one had no eject surface either, and a toast is what it can carry.
-  if (result.sourcePath && window._sfOfferEjectInToast) {
-    await window._sfOfferEjectInToast(result.sourcePath, lead, 'from');
-  } else {
-    showToast(`${lead}.`);
-  }
+  // Studio's own header and section titles never come in (2026-11-14) [B-675], and a style that
+  // is already there is left out. A different style under a taken name comes in numbered rather
+  // than as a second copy of the name, which blocked Save until it was fixed by hand. [B-761]
+  const m = _mergeIncomingStyles(_stylesEditorInstance.getValue(), result.content);
+  await _addMergedStyles(m.text, 'append a file');
+  // A styles file is one unit, so this door ends with a summary, the eject row riding it. [B-761]
+  await _showStylesMergeSummary(m, { ejectSource: result.sourcePath || '', from: String(result.sourcePath || '').split(/[\\/]/).pop() || 'the file' });
 });
 document.getElementById('btn-styles-export').addEventListener('click', () => _exportStylesLibrary());
 // True once the copy is written.
@@ -28985,6 +29298,8 @@ function _libraryStyleWithCode(expr) {
   const text = _stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || '');
   if (!text) return '';
   for (const e of _parseStyleEntries(text)) {
+    // A template style needs its parameters filled in, so plain code never matches one.
+    if (_styleTemplateLine(text, _styleLeadStart(text, e.blockStart), e.usingIdx)) continue;
     const body = String(e.usingCode || '').replace(/^using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
     if (_styleCodeKey(body) === key) return e.name;
   }
@@ -52554,7 +52869,9 @@ require(['vs/editor/editor.main'], function () {
       // It decides what Show does: reveal a file so it lands selected in its folder, or open the
       // folder itself when a tree was written and there is no one file to point at.
       const _sfOfferEjectInToast = async (destDir, lead = 'Exported', prep = 'to', autoOverride,
-                                          revealPath = null) => {
+                                          revealPath = null, tail = '') => {
+        // `tail` is a further sentence that belongs after the destination. [B-761]
+        const _tail = tail ? ` ${tail}` : '';
         try {
           const ctx = await _sfEjectContext(destDir);
           if (!ctx.ejectTarget) {
@@ -52567,7 +52884,7 @@ require(['vs/editor/editor.main'], function () {
             // The affordance exists already: the toast carries one action button, which is how
             // Eject rides on it. A removable destination offers Eject, anything else offers Show.
             // One slot, whichever is the useful thing at that destination.
-            showToast(`${lead} ${prep} ${destDir}.`, {
+            showToast(`${lead} ${prep} ${destDir}.${_tail}`, {
               action: {
                 label: 'Show',
                 // What was WRITTEN decides this, not what the destination is. One file: reveal it,
@@ -52592,7 +52909,7 @@ require(['vs/editor/editor.main'], function () {
           // notification when a volume is released, so the app does not repeat it.
           // Re-rendering by id is how showToast replaces a live toast in place.
           const TOAST_ID = 'sf-eject-ending';
-          const base = `${lead} ${prep} ${t.label}.`;
+          const base = `${lead} ${prep} ${t.label}.${_tail}`;
           const setStatus = (status) => showToast(`${base} ${status}`, { id: TOAST_ID });
           const boardP = _sfBoardOfMount(t.mountPath);
           const run = async () => {

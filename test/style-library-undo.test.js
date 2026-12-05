@@ -71,14 +71,20 @@ console.log('4. a new library starts clean');
   u.act('add Absorbed', 'AB');
   u.reset();
   check('reset empties both stacks', u.stacks().join() === '0,0' && u.els['btn-styles-undo'].disabled);
-  check('import and remove reset it', (html.match(/_stylesUndoReset\(\);/g) || []).length === 2);
+  // 2 -> 3 on 2026-12-04 [B-761]: a library made because a config's styles came in starts clean too.
+  check('import, remove and a library made for incoming styles reset it', (html.match(/_stylesUndoReset\(\);/g) || []).length === 3
+    && /async function _libraryTextForMerge\(\)[\s\S]{0,700}?_stylesUndoReset\(\);/.test(html));
 }
 console.log('5. every Visual action pushes');
 {
   const labels = ['`use ${segName} in', '`delete ${entry.name}`', '`move ${fullStyles', '`add ${segName} to ${styleName}`', '`add ${newName}`',
     '`rename ${_helperEditorOrigName} to ${targetName}`', '`save ${copyName}`', '`edit ${targetName}`', '`edit ${newName}`', '`add ${name}`', "'append a file'"];
-  check('eleven actions, each named', labels.every(l => html.includes(`_stylesUndoPush(${l}`) || (l === '`edit ${targetName}`' && html.includes(': `edit ${targetName}`);'))),
-    labels.filter(l => !html.includes(`_stylesUndoPush(${l}`)).join(' | '));
+  // Append's push is in the shared merge write, which takes the label from its caller. [B-761]
+  const named = (l) => html.includes(`_stylesUndoPush(${l}`)
+    || (l === '`edit ${targetName}`' && html.includes(': `edit ${targetName}`);'))
+    || (l === "'append a file'" && html.includes("_addMergedStyles(m.text, 'append a file')") && html.includes('_stylesUndoPush(undoLabel);'));
+  check('eleven actions, each named', labels.every(named),
+    labels.filter(l => !named(l)).join(' | '));
   check('no old bare pushes left', !/_styleReorderUndoStack\.push\(_stylesEditorInstance\.getValue\(\)\)|_styleReorderUndoStack\.push\(content\)|_styleReorderUndoStack\.push\(text\)/.test(html));
 }
 
