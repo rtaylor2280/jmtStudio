@@ -72,8 +72,11 @@ console.log('4. a new library starts clean');
   u.reset();
   check('reset empties both stacks', u.stacks().join() === '0,0' && u.els['btn-styles-undo'].disabled);
   // 2 -> 3 on 2026-12-04 [B-761]: a library made because a config's styles came in starts clean too.
-  check('import, remove and a library made for incoming styles reset it', (html.match(/_stylesUndoReset\(\);/g) || []).length === 3
-    && /async function _libraryTextForMerge\(\)[\s\S]{0,700}?_stylesUndoReset\(\);/.test(html));
+  // 2026-12-05: that library is now made by the same _activateStylesLibrary as Create, so it
+  // shares Create's reset and the count is back to the import and remove sites.
+  check('import, remove and a library made for incoming styles reset it', (html.match(/_stylesUndoReset\(\);/g) || []).length === 2
+    && /async function _activateStylesLibrary\([\s\S]{0,700}?_stylesUndoReset\(\);/.test(html)
+    && /async function _libraryTextForMerge\(\)[\s\S]{0,700}?_activateStylesLibrary\(/.test(html));
 }
 console.log('5. every Visual action pushes');
 {
