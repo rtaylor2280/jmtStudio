@@ -115,7 +115,8 @@ ok('eject rows: 6 surfaces plus 2 window exports', rowSites.length === 6,
 // that still toasts is the REFUSAL dialog, which composes and awaits its own promptConfirm and
 // so has no handle to wire a row against. That branch is the new call site. A door gaining a
 // branch, not a new surface class.
-ok('eject toasts: 14 surfaces', toastSites.length === 14,
+// 14 -> 13 on 2026-12-04 [B-761]: Style Library Append ends with the styles summary, eject inline.
+ok('eject toasts: 13 surfaces', toastSites.length === 13,
    `found ${toastSites.length} at lines ${toastSites.map((m) => lineOf(m.index)).join(', ')}`);
 
 // ── The eject reports inline, never as a second surface ──────────────────────

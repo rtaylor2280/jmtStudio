@@ -28,5 +28,27 @@ ok('a match cannot run across two fields', !_searchHit(_searchBlob(['Fire', 'Kyb
 ok('punctuation only matches as typed', _searchHit(_searchBlob(['Style-1']), '-') && !_searchHit(_searchBlob(['Style 1']), '-'));
 ok('missing fields are skipped', _searchHit(_searchBlob(['Fire', undefined, '', 'Greyscale']), q('grey')));
 
+// Quotes are an exact match. [B-763]
+const lib = ['ChargingButtonStyle_2', 'Windu', 'Blue2Red'].map(n => _searchBlob([n, 'Layers<Blue,Int<2000>>']));
+ok('control: unquoted _2 folds to 2 and matches all three', lib.every(b => _searchHit(b, q('_2'))));
+ok('quoted "_2" matches only the name holding _2', lib.map(b => _searchHit(b, q('"_2"'))).join() === 'true,false,false');
+ok('curly quotes work too', _searchHit(lib[0], q('“_2”')) && !_searchHit(lib[1], q('“_2”')));
+ok('quoted match ignores case', _searchHit(lib[0], q('"BUTTONSTYLE_2"')));
+ok('quoted text is not folded', !_searchHit(_searchBlob(['Binary_Light']), q('"binary light"')));
+const usage = _searchBlob(['QuantumStyle3', 'StylePtr<QuantumStyle3>("0,51400,51400")']);
+ok('a lone opening quote filters nothing (12-04: it matched every style holding a quote)', _searchHit(lib[1], q('"')) && _searchHit(usage, q('"')));
+ok('two quotes and nothing between filter nothing', _searchHit(lib[1], q('""')));
+ok('an unclosed quote is ignored: the rest searches as usual', _searchHit(lib[1], q('"_2')) === _searchHit(lib[1], q('_2'))
+  && _searchHit(lib[0], q('"_2')));
+const reyFlex = _searchBlob(['Rey-Flex', 'Kyberphonic']), greyscale = _searchBlob(['Ghost', 'Greyscale Fonts']), benRey = _searchBlob(['Ben and Rey']);
+ok('control: "rey" alone finds Greyscale too', _searchHit(greyscale, q('"rey"')));
+ok('" rey" finds a name that starts with Rey', _searchHit(reyFlex, q('" rey"')));
+ok('" rey" finds Rey after a space', _searchHit(benRey, q('" rey"')));
+ok('" rey" does not find Greyscale', !_searchHit(greyscale, q('" rey"')));
+ok('"flex " finds a name that ends there', _searchHit(reyFlex, q('"flex "')));
+ok('a padded match still cannot run across two fields', !_searchHit(_searchBlob(['Fire', 'Kyber']), q('"fire kyber"')));
+ok('closing it makes it exact', _searchHit(lib[0], q('"_2"')) && !_searchHit(lib[1], q('"_2"')));
+ok('control: unquoted _2 still folds and matches Windu', _searchHit(lib[1], q('_2')));
+
 console.log(failed ? `\n${failed} failure(s)` : '\nall search tests passed');
 process.exit(failed ? 1 : 0);

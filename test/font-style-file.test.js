@@ -28,7 +28,7 @@ const fn = (name) => {
 };
 const names = ['_parseClipboardStyle', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
   '_styleNameFromDisplay', '_findFileStyles', '_fileCopyrightLines', '_fontStyleForm', '_styleCodeKey', '_libraryStyleWithCode',
-  '_parseStyleEntries', '_parseStyleMeta'];
+  '_parseStyleEntries', '_parseStyleMeta', '_styleTemplateLine', '_styleLeadStart'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
 const env = new Function('LIB', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null;
