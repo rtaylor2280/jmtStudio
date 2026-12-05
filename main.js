@@ -1154,6 +1154,7 @@ ipcMain.handle('toolchain:compile', async (_, { configContent, fqbn, buildOption
     win.webContents.send('build:status', {
       type: 'compile',
       ok: result.ok,
+      aborted: !!result.aborted,
       message: result.ok ? 'Compile successful' : result.error
     });
     win.webContents.send('build:done', { type: 'compile', ...result });
