@@ -5628,7 +5628,7 @@
           <!-- [NOTE-021] The row wraps by group, never one button at a time. -->
           <span class="filter-group fg-search">
           <div class="sf-search-input-wrap">
-            <input type="text" id="sf-search" class="sf-search-input" placeholder="Search sound fonts…" autocomplete="off" spellcheck="false">
+            <input type="text" id="sf-search" class="sf-search-input" placeholder="Search sound fonts…" title="Put text in quotes for an exact match" autocomplete="off" spellcheck="false">
             <span id="sf-search-clear" class="vp-search-clear" style="display:none" title="Clear">&#x2715;</span>
           </div>
           <span class="sf-search-count" id="sf-search-count"></span>
@@ -5838,7 +5838,7 @@
         <!-- [NOTE-021] The row wraps by group, never one button at a time. -->
         <span class="filter-group fg-search">
         <span style="position:relative;flex:1;max-width:320px;display:flex;align-items:center;">
-          <input type="text" id="styles-search" class="styles-search-input" placeholder="Search styles…" autocomplete="off" spellcheck="false" style="max-width:unset;width:100%;padding-right:22px;">
+          <input type="text" id="styles-search" class="styles-search-input" placeholder="Search styles…" title="Put text in quotes for an exact match" autocomplete="off" spellcheck="false" style="max-width:unset;width:100%;padding-right:22px;">
           <span id="styles-search-clear" class="vp-search-clear" style="display:none" title="Clear">&#x2715;</span>
         </span>
         <span id="styles-search-count" class="styles-search-count"></span>
@@ -23731,6 +23731,14 @@ function _searchBlob(fields) {
 // A query that is only punctuation has nothing to fold, so it matches as typed.
 function _searchHit(blob, q) {
   if (!q) return true;
+  // Text in double quotes matches exactly as typed, with no folding. Until the closing quote is
+  // typed the opening one is ignored and the rest searches as usual. [B-763]
+  const exact = /^\s*["“”]([^"“”]+)["“”]\s*$/.exec(q);
+  // The start and end of each field count as a space, so '" rey"' finds a name that begins
+  // with Rey and not Greyscale.
+  if (exact) return (' ' + blob.split('\n').join(' \n ') + ' ').includes(exact[1]);
+  q = q.replace(/^\s*["“”]+/, '').replace(/["“”]+\s*$/, '');
+  if (!q.trim()) return true;
   if (blob.includes(q)) return true;
   const folded = _searchFold(q);
   return !!folded && blob.includes(folded);
