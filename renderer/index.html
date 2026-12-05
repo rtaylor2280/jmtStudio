@@ -1464,7 +1464,6 @@
      earlier-in-DOM active overlay, plus the confirm modal (z-index-elevated,
      earlier in DOM) when it rides over the source-detail modal. */
   .modal-overlay.active ~ .modal-overlay.active { background: var(--c-overlay-stacked); }
-  body:has(#modal-sf-source-detail.active) #modal-confirm.active { background: var(--c-overlay-stacked); }
   /* NO entrance animation on modal cards. A fade-in was tried 2026-07-23 to
      soften the entry⇄source swap and made it WORSE: the card spends its first
      frames invisible (backdrop-only — the app chrome shows through the dim),
