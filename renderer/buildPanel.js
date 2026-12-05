@@ -2215,7 +2215,7 @@ function onBuildLog({ line, isError }) {
   appendModalLog(shown, isError);
 }
 
-function onBuildStatus({ type, ok, needsProffieOS, message, coreVersion, running, detail }) {
+function onBuildStatus({ type, ok, needsProffieOS, message, coreVersion, running, detail, aborted }) {
   // A background repair is fetching a plugin nothing is pinned to. The panel has
   // to know, so it does not offer to install the same one again - but Compile
   // stays available, because this plugin is not what the current build needs and
@@ -2344,6 +2344,9 @@ function onBuildStatus({ type, ok, needsProffieOS, message, coreVersion, running
   } else if (type === 'compile') {
     if (ok === null) {
       setStatus('compile', 'pending', message);
+    } else if (!ok && aborted) {
+      // A compile the user stopped did not fail: the neutral dot, not the failure red. [B-689]
+      setStatus('compile', '', 'Compile stopped');
     } else {
       setStatus('compile', ok ? 'ok' : 'error', ok ? 'Compile successful' : 'Compile error');
       // Same dead hover as the flash chip had: the label repeated over itself. extractCompileError
