@@ -1438,6 +1438,94 @@
     },
   });
 
+  // ── Template values still to set ─────────────────────────────────────────
+  //
+  // [B-747]. A Style Library template whose value has no default is written with SET_<value name>
+  // in that value's place when the style is picked, and it does not compile until the value is
+  // filled in. One finding per style with a box per value. Setting a value fills it in every preset
+  // where that style still has it unset.
+
+  // Each SET_ in a preset's text: the value it stands for, and the template it belongs to (the name
+  // right before the bracket that holds it).
+  function _setUses(raw) {
+    const uses = [];
+    const re = /\bSET_([A-Za-z_]\w*)/g;
+    let m;
+    while ((m = re.exec(raw))) {
+      let depth = 0, i = m.index - 1, owner = null;
+      for (; i >= 0; i--) {
+        const ch = raw[i];
+        if (ch === '>') depth++;
+        else if (ch === '<') {
+          if (depth === 0) { owner = (raw.slice(0, i).match(/([A-Za-z_]\w*)\s*$/) || [])[1] || null; break; }
+          depth--;
+        }
+      }
+      if (owner) uses.push({ style: owner, knob: m[1], offset: m.index, length: m[0].length });
+    }
+    return uses;
+  }
+
+  preflight.register({
+    id: 'template-values-to-set',
+    severity: 'block',
+    title: 'Style values to set',
+    run(ctx) {
+      if (!ctx.parsed) return null;
+      const byStyle = new Map();           // style -> { knobs: [], presets: [] }
+      for (const arr of (ctx.parsed.arrays || [])) {
+        for (const p of (arr.presets || [])) {
+          if (p.parseError || !p.raw) continue;
+          const label = (p.displayName || '').trim() || `Preset ${p.index}`;
+          for (const u of _setUses(p.raw)) {
+            if (!byStyle.has(u.style)) byStyle.set(u.style, { knobs: [], presets: [] });
+            const s = byStyle.get(u.style);
+            if (!s.knobs.includes(u.knob)) s.knobs.push(u.knob);
+            if (!s.presets.includes(label)) s.presets.push(label);
+          }
+        }
+      }
+      if (!byStyle.size) return null;
+
+      const findings = [];
+      for (const [style, { knobs, presets }] of byStyle) {
+        const list = knobs.length < 3 ? knobs.join(' and ')
+          : `${knobs.slice(0, -1).join(', ')}, and ${knobs[knobs.length - 1]}`;
+        findings.push({
+          title: `${style} needs ${knobs.length === 1 ? 'a value' : 'values'} for ${list}.`,
+          detail: `${style} has no default for ${knobs.length === 1 ? 'this value' : 'these values'}, `
+                + `so each is written SET_ and its name until it is filled in. The build stops until it is.`,
+          items: presets,
+          ..._presetList(ctx, presets),
+          fixes: knobs.map(knob => ({
+            label: `Set ${knob}`,
+            input: { placeholder: knob },
+            // Every SET_<knob> that belongs to this style, in every preset, as one atomic edit.
+            plan(c, value) {
+              const v = String(value || '').trim();
+              if (!v) return [];
+              const edits = [];
+              for (const arr of (c.parsed?.arrays || [])) {
+                for (const p of (arr.presets || [])) {
+                  if (p.parseError || !p.raw || !p.startLine) continue;
+                  for (const u of _setUses(p.raw)) {
+                    if (u.style !== style || u.knob !== knob) continue;
+                    const abs = _lineColOf(c.text, p, u.offset);
+                    if (!abs) continue;
+                    edits.push({ startLine: abs.line, startCol: abs.col,
+                                 endLine: abs.line, endCol: abs.col + u.length, text: v });
+                  }
+                }
+              }
+              return edits;
+            },
+          })),
+        });
+      }
+      return { findings };
+    },
+  });
+
   // ── A style the Style Library renamed ────────────────────────────────────
   //
   // [B-656]. A preset still naming a style by a name the Style Library has since renamed: the

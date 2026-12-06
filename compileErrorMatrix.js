@@ -96,6 +96,14 @@ function _wrongKind(ctx, g) {
   return true;
 }
 
+// The compiler said "'NAME' {aka …} is not a template". It spells the whole style out in the aka,
+// so the line can be longer than the part each signature reads; this reads the full line. [B-747]
+function _notATemplate(ctx, g) {
+  if (!g.name) return false;
+  return String(ctx.log || '').split(/\r?\n/).some(l =>
+    l.includes(`'${g.name}'`) && /error: /.test(l) && /\bis not a template\s*$/.test(l));
+}
+
 // Names the empty define from the source line the compiler echoes. Sets g.name and g.where.
 function _emptyDefine(ctx, g) {
   const m = String(ctx.log || '').match(/#\s*if\s+(\w+)\s*==/);
@@ -186,6 +194,7 @@ const PRECONDITIONS = {
   emptyDefine: _emptyDefine,
   quotedNumber: _quotedNumber,
   wrongKind: _wrongKind,
+  notATemplate: _notATemplate,
 };
 
 function _isAtLeast(have, want) {
