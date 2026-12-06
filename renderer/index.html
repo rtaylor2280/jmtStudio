@@ -5434,7 +5434,7 @@
              carries the border and the button inside it is borderless. The word
              "include" is dropped - a checkbox already means include. [B-287] -->
         <span id="sf-export-group" data-widest="sel+count" class="sf-export-group btn-neutral" style="display:none">
-          <button id="btn-sf-bulk-save" class="sf-export-btn" title="Export the selected fonts to an SD card as Proffie-shaped folders, with the config's common folders and shared tracks">&#8599; SD Export</button>
+          <button id="btn-sf-bulk-save" class="sf-export-btn" title="Export the In use fonts to an SD card, with the config's common folders and shared tracks">&#8599; SD Export</button>
         </span>
         <button id="btn-sf-bulk-delete" data-widest="sel+count" class="btn-red" style="display:none" title="Delete the selected fonts">Delete</button>
         </span>
@@ -31524,11 +31524,22 @@ require(['vs/editor/editor.main'], function () {
                 const s = piece.trim();
                 if (s) fonts.add(s);
               }
+              // A font a preset's track lives in (Survivor2-Blue/tracks/x.wav) is in use too: the
+              // card needs that folder for the track to play. [B-765]
+              const track = String(preset.track || '');
+              const first = track.split('/')[0].trim();
+              if (first && track.includes('/')) fonts.add(first);
             }
           }
           return fonts;
         } catch { return new Set(); }
       };
+      // The library fonts an SD card needs for the open config: the fonts In use, each brought whole. [B-765]
+      const _sfConfigFontNames = () => {
+        const want = _sfComputeInUseFonts();
+        return (_sfAllEntries || []).map(e => e && e.name).filter(n => n && want.has(n));
+      };
+      window._sfConfigFontNames = _sfConfigFontNames;
       // Cached from the last grid render so the action-bar sync can decide
       // visibility of Select-all / Select-in-use without re-parsing the
       // config or re-running the filter chain.
@@ -35523,6 +35534,20 @@ require(['vs/editor/editor.main'], function () {
         if (_sfCommonFilesAnchor && !failedSet.has(_sfCommonFilesAnchor)) _sfCommonFilesAnchor = null;
         await _sfRefreshCommons();
       };
+      // SD Export is the card for the open config, so with a config open it always shows, with no count:
+      // what it exports is decided at the click. With no config open it exports the selection, so it
+      // shows only with one, counted. THE LABEL IS SET HERE, NOT IN THE HTML: this overwrites the
+      // markup on every selection change. [B-420] [B-765]
+      const _sfSyncSdExportShown = (saveBtn, n) => {
+        if (!saveBtn) return;
+        const cfgOpen = typeof fileIsOpen !== 'undefined' && !!fileIsOpen;
+        const grp = document.getElementById('sf-export-group');
+        const show = cfgOpen || n > 0;
+        if (grp) grp.style.display = show ? '' : 'none';   // the button is nested [B-287]
+        if (!show) return;
+        saveBtn.textContent = cfgOpen ? '↗ SD Export' : `↗ SD Export (${n})`;
+        window._sfSyncSdExportBtn?.();     // [B-664] disabled until a card is there
+      };
       // Sync the toolbar bulk-action buttons with the current selection.
       // Hidden when empty, labeled with the count when non-empty. Mirrors the
       // import-toolbar visibility convention.
@@ -35549,7 +35574,7 @@ require(['vs/editor/editor.main'], function () {
           if (tagBtn) tagBtn.style.display = 'none';
           if (dupBtn) dupBtn.style.display = 'none';
           { const sb = document.getElementById('btn-sf-bulk-mark-seen'); if (sb) sb.style.display = 'none'; }
-          if (saveBtn) { const g = document.getElementById('sf-export-group'); if (g) g.style.display = 'none'; }
+          _sfSyncSdExportShown(saveBtn, n);
         } else {
           if (delBtn) {
             delBtn.style.display = '';
@@ -35578,16 +35603,7 @@ require(['vs/editor/editor.main'], function () {
             dupBtn.style.display = '';
             dupBtn.textContent = `⧉ Duplicate (${n})`;
           }
-          if (saveBtn) {
-            // THE LABEL IS SET HERE, NOT IN THE HTML. [B-420, 2026-09-24] Renaming the button
-            // in its markup looked right and did nothing - this line overwrites it on every
-            // selection change, so the toolbar still read "Export (4)" after the rename. The
-            // count is why it is dynamic; the noun still has to match the markup.
-            saveBtn.textContent = `↗ SD Export (${n})`;
-            const grp = document.getElementById('sf-export-group');
-            if (grp) grp.style.display = '';   // the button is nested now [B-287]
-            window._sfSyncSdExportBtn?.();     // [B-664] disabled until a card is there
-          }
+          _sfSyncSdExportShown(saveBtn, n);
           // Per-run tracks toggle: seeded from the standing preference, reset on
           // every fresh selection, and FORCED when the open config references the
           // shared tracks folder - unticking it there would boot to missing
@@ -53953,8 +53969,40 @@ require(['vs/editor/editor.main'], function () {
       // for name collisions and prompts per-entry Skip / Replace so each
       // font stays atomic — no risk of half-old / half-new file mixing.
       const _sfBulkSave = async () => {
-        const names = Array.from(_sfSelectedNames);
-        if (names.length === 0) return false;
+        let names = Array.from(_sfSelectedNames);
+        // SD EXPORT IS THE CARD FOR THE OPEN CONFIG. [B-765] With nothing selected it takes the
+        // config's fonts. A selection that adds fonts the config does not use asks: the config's
+        // fonts, or the config's plus the selection. Exporting only a selection is Export font folder.
+        if (typeof fileIsOpen !== 'undefined' && fileIsOpen) {
+          const cfgFonts = _sfConfigFontNames();
+          const extra = names.filter(n => !cfgFonts.includes(n));
+          if (extra.length) {
+            hideBusy();
+            const fontsN = (n) => `${n} ${n === 1 ? 'font' : 'fonts'}`;
+            const choice = await promptConfirm({
+              title: 'SD Export',
+              messageHtml: `SD Export puts the open config's fonts on the card. You also have `
+                + `<strong>${fontsN(extra.length)}</strong> selected that the config doesn't use.`
+                + `<div style="margin-top:10px;color:var(--c-text-muted);font-size:0.85em">To export only the selected fonts, right-click them and choose Export font folder.</div>`,
+              middleText: `The config's fonts (${cfgFonts.length})`,
+              confirmText: `Config + selected (${cfgFonts.length + extra.length})`,
+              confirmKind: 'primary',
+              cancelText: 'Cancel',
+            });
+            if (choice !== 'confirm' && choice !== 'middle') return false;
+            names = choice === 'confirm' ? [...cfgFonts, ...extra] : cfgFonts;
+            showBusy('Preparing SD Export…');
+          } else {
+            names = cfgFonts;
+          }
+        }
+        if (names.length === 0) {
+          hideBusy();
+          if (typeof fileIsOpen !== 'undefined' && fileIsOpen) {
+            await promptConfirm({ title: 'SD Export', message: 'The open config uses no fonts from your library, so there is nothing to put on the card.', confirmText: 'OK', confirmKind: 'primary', hideCancel: true });
+          }
+          return false;
+        }
 
         // ── WHAT THIS EXPORT WILL WRITE, DECIDED IN ONE DIALOG ────────────── [B-664]
         //
@@ -58764,6 +58812,7 @@ require(['vs/editor/editor.main'], function () {
         modal.classList.add('active');
       };
       document.getElementById('btn-sf-common-import')?.addEventListener('click', _sfOpenImportChooser);
+      window._sfOpenImportChooser = _sfOpenImportChooser;   // SD Export's Import [B-765]
       document.getElementById('sf-common-divider')?.addEventListener('click', () => {
         const panel = document.getElementById('sf-common-sidecar');
         if (!panel) return;
@@ -61464,10 +61513,14 @@ require(['vs/editor/editor.main'], function () {
         // again while opening."]
         if (_sfSdExportRunning) { b.disabled = true; b.title = 'SD Export is running'; return; }
         b.disabled = cards.length === 0;
-        if (cards.length === 1) {
-          b.title = `Export the selected fonts to ${window._sfCardName(cards[0])}, with the config's common folders and shared tracks`;
-        } else if (cards.length > 1) {
-          b.title = "Export the selected fonts to an SD card, with the config's common folders and shared tracks. You choose which card.";
+        // With a config open it exports that config's fonts; with none, the selection. [B-765]
+        const cfgOpen = typeof fileIsOpen !== 'undefined' && !!fileIsOpen;
+        const to = cards.length === 1 ? window._sfCardName(cards[0]) : 'an SD card';
+        const which = cards.length > 1 ? ' You choose which card.' : '';
+        if (cards.length && cfgOpen) {
+          b.title = `Export the In use fonts to ${to}, with the config's common folders and shared tracks.${which}`;
+        } else if (cards.length) {
+          b.title = `Export the selected fonts to ${to}. Open a config to include the In use fonts.${which}`;
         } else if (_sfCardState.boardConnected) {
           // A board whose card is not shared is not a drive. Saying "No SD card found" beside a
           // plugged-in board reads as wrong, so the tooltip says what is actually missing.
@@ -61541,6 +61594,7 @@ require(['vs/editor/editor.main'], function () {
         const st = {
           cfg: !!o.cfg.checked, commonOn: !!o.common.optionalOn, commonUuid: o.common.optionalUuid || null,
           unresolvedUseDefault: true, tracks: !!o.tracks.checked, card: cards.length === 1 ? cards[0].mountPath : '',
+          fontsOnly: false, importCommon: false,
         };
         // THE LAYOUT: "a paragraph of what is happening then the options with shorter
         // wording." The paragraph is rebuilt on every change, so it always says what Export will do,
@@ -61580,8 +61634,16 @@ require(['vs/editor/editor.main'], function () {
           html += opt('sf-sdx-common-auto', true, true, `Common folder ${dim(fmt(cm.auto.reduce((a, s) => a + (s.bytes || 0), 0)))}`,
             cm.reason === 'prop' ? TIP.commonProp : TIP.commonConfig);
         }
+        // Import closes SD Export and opens the common folder import, as the Common Folder panel's
+        // Import does. [B-765]
+        // Blue: importing the folder is the path we want taken, over sending fonts without it.
+        const importBtn = `<button class="btn-blue sf-common-import-btn" id="sf-sdx-import" title="Cancel SD Export and import a common folder" style="margin-left:6px;">+ Import</button>`;
         if (cm.unresolved.length) {
-          html += `<div title="${esc(TIP.commonMissing)}" style="margin-top:6px;">Missing common folder: <select id="sf-sdx-unresolved"><option value="default">use the default instead</option><option value="none">fonts only</option></select></div>`;
+          html += `<div title="${esc(TIP.commonMissing)}" style="margin-top:6px;">Missing common folder: <select id="sf-sdx-unresolved"><option value="default">use the default instead</option><option value="none">fonts only</option></select>${importBtn}</div>`;
+        }
+        // The library has no common folder: Export waits until Fonts only is chosen, or Import brings one in.
+        if (cm.missing) {
+          html += `<div style="margin-top:6px;">Common folder: <select id="sf-sdx-missing"><option value="">No common folder</option><option value="none">Fonts only</option></select>${importBtn}</div>`;
         }
         if (tr.forced || tr.available) {
           html += opt('sf-sdx-tracks', tr.forced || st.tracks, tr.forced, `Tracks ${dim(`${tr.files}, ${fmt(tr.bytes)}`)}`,
@@ -61645,13 +61707,16 @@ require(['vs/editor/editor.main'], function () {
           const cs = $('sf-sdx-common-size'); if (cs && cm.optional) cs.textContent = fmt(commonBytes());
         };
         const sync = () => {
-          okBtn.disabled = !(st.card && verdict.has(st.card) && verdict.get(st.card) === null);
+          okBtn.disabled = !(st.card && verdict.has(st.card) && verdict.get(st.card) === null)
+            || (!!cm.missing && !st.fontsOnly);
           total();
         };
         $('sf-sdx-cfg')?.addEventListener('change', (e) => { st.cfg = e.target.checked; });
         $('sf-sdx-common')?.addEventListener('change', (e) => { st.commonOn = e.target.checked; sync(); });
         $('sf-sdx-common-pick')?.addEventListener('change', (e) => { st.commonUuid = e.target.value; sync(); });
         $('sf-sdx-unresolved')?.addEventListener('change', (e) => { st.unresolvedUseDefault = e.target.value === 'default'; sync(); });
+        $('sf-sdx-missing')?.addEventListener('change', (e) => { st.fontsOnly = e.target.value === 'none'; sync(); });
+        $('sf-sdx-import')?.addEventListener('click', () => { st.importCommon = true; $('modal-confirm-cancel')?.click(); });
         $('sf-sdx-tracks')?.addEventListener('change', (e) => { if (!tr.forced) st.tracks = e.target.checked; sync(); });
         okBtn.disabled = true;
         // THE CARD LIST IS CHECKED AGAIN AS THE DIALOG OPENS, and the card part redrawn if it changed.
@@ -61734,6 +61799,7 @@ require(['vs/editor/editor.main'], function () {
         }).catch(() => {});
         const ok = await p;
         okBtn.disabled = false;   // the dialog is shared: never hand the next caller a dead button
+        if (st.importCommon) { setTimeout(() => window._sfOpenImportChooser?.(), 0); return null; }
         if (ok !== true) window._sfRecheckCards();   // closed without exporting: refresh the button
         if (ok !== true || !st.card) return null;
         return st;
