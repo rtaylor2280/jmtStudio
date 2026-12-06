@@ -362,6 +362,14 @@ function buildVerdict(card) {
   // Same sentence as the export refusal (`_sfRefuseUnhealthyDestination`), deliberately:
   // one condition, one wording, whichever surface the user meets first.
   if (card.health && card.health !== 'Healthy') return { level: 'bad', headline: 'This card reports a health warning.', detail: 'This card is flagged as needing repair, which usually means it is corrupted. Its contents may be incomplete, including files that appear normal.' };
+  // [B-762] The Proffieboard mounts FAT only, so a card in any other format shows the saber nothing.
+  // Same words as SD Export's refusal. Its files can still be read here.
+  const cp = require('./cardPresence');
+  if (!card.isFolder && cp.unreadableByBoard(card.fileSystem)) {
+    const headline = `The board can't read an ${String(card.fileSystem).trim()} card.`;
+    const advice = cp.formatAdvice(card.fileSystem, process.platform, card.sizeBytes).replace(headline + ' ', '');
+    return { level: 'bad', headline, detail: `${advice} Its files can still be read here.` };
+  }
   if (kind === 'empty') return { level: 'good', headline: `This ${noun} is empty.`, detail: 'There is nothing on it to import yet.' };
   if (kind === 'snv4') {
     const n = (cls.signals && cls.signals.proffieFonts) || 0;

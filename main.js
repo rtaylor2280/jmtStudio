@@ -7532,7 +7532,8 @@ let _cardPresence = { cards: [], boardConnected: false, known: false };
 let _cardPresenceTimer = null, _cardPresenceFollowUp = null;
 let _cardPresenceBusy = false, _cardPresenceAgain = false;
 function _cardPresenceKey(s) {
-  return JSON.stringify([(s.cards || []).map(c => c.mountPath + '|' + c.label), !!s.boardConnected]);
+  // The file system is part of the key: reformatting a card changes what SD Export may do with it. [B-762]
+  return JSON.stringify([(s.cards || []).map(c => c.mountPath + '|' + c.label + '|' + (c.fileSystem || '')), !!s.boardConnected]);
 }
 async function _refreshCardPresence() {
   if (_cardPresenceBusy) { _cardPresenceAgain = true; return; }
