@@ -1030,7 +1030,17 @@
    *     warnings:   string[]
    *   }
    */
+  // The last text parsed and its result. The same text is parsed once; each caller gets its own copy
+  // of the result, so a caller that changes what it gets back changes nothing for the next one.
+  let _lastParse = null;
   function parsePresets(text) {
+    if (_lastParse && _lastParse.text === text) return structuredClone(_lastParse.result);
+    const result = _parsePresetsOnce(text);
+    _lastParse = { text, result: structuredClone(result) };
+    return result;
+  }
+
+  function _parsePresetsOnce(text) {
     const warnings    = [];
     const bladeCount  = extractBladeCount(text);
     const declarations = findPresetArrayDeclarations(text);

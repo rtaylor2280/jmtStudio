@@ -25,7 +25,7 @@ const fn = (name) => {
   }
   return '';
 };
-const names = ['_splitTemplateArgs', '_independentStyle', '_testStyleInEditor', '_getHelperTemplateParams', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex',
+const names = ['_splitTemplateArgs', '_independentStyle', '_testStyleInEditor', '_getHelperTemplateParams', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_styleIndex', '_styleIndexed',
   '_parseStyleMeta', '_styleCodeStart', '_extractStylePtrInner', '_findUsingExprEnd', '_foldConstArgs', '_applyStyleArgs'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
@@ -47,7 +47,7 @@ using NeedsSpeed = Layers<Stripes<SPEED,100,Red,Blue>>;
 using UsesGlow = Layers<Glow,InOutTrL<TrWipe<300>,TrWipeIn<500>>>;
 `;
 const out = { opened: null, errors: [] };
-const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null;
+const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null; let _styleIdx = null;
   ${consts.join('\n')}
   ${names.map((n) => (n === '_testStyleInEditor' ? 'async ' : '') + fn(n)).join('\n')}
   return { forEditor: _independentStyle, test: _testStyleInEditor };`)(LIB,
