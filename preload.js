@@ -666,6 +666,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   selectSoundFontSource: (params) => ipcRenderer.invoke('dialog:selectSoundFontSource', params),
 
   readClipboard:   () => ipcRenderer.invoke('clipboard:read'),
+  writeClipboard:  (text) => ipcRenderer.invoke('clipboard:write', text),
   clipboardImageToTemp: (params) => ipcRenderer.invoke('clipboard:imageToTemp', params),
   clipboardCleanupTemp: (params) => ipcRenderer.invoke('clipboard:cleanupTemp', params),
   clipboardClearForCopy: () => ipcRenderer.invoke('clipboard:clearForCopy'),

@@ -23621,13 +23621,54 @@ function _testStyleMenuItem(style, close) {
 // needs it too - the module-private copy was why Copy Style emitted a style
 // body with a free template parameter instead of the instantiation.
 function _getHelperTemplateParams(helperName) {
-  const text = _stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || '');
-  if (!text || !helperName) return [];
+  if (!helperName) return [];
+  const params = _styleIndexed('params', helperName, (text, usingIdx) =>
+    usingIdx < 0 ? [] : _templateParamsBefore(text, usingIdx));
+  return params.map(p => ({ ...p }));
+}
 
-  const usingRe = new RegExp(`\\busing\\s+${helperName}\\s*=`);
-  const usingIdx = text.search(usingRe);
-  if (usingIdx < 0) return [];
-  return _templateParamsBefore(text, usingIdx);
+// ── The Style Library index ──────────────────────────────────────────────────
+// Where each style's `using` sits in the styles text, found in one pass, and every per-style answer
+// (template parameters, definition, arguments) worked out once. All of it belongs to one version of
+// the text: an edit to the styles makes a new index, and each answer is worked out again the first
+// time it is asked for.
+let _styleIdx = null;
+function _styleIndex() {
+  // A styles editor is read by its model's version; plain text, by the text itself.
+  const model = _stylesEditorInstance?.getModel?.() || null;
+  const key = model ? `${model.id}:${model.getVersionId()}` : null;
+  if (_styleIdx && model && _styleIdx.key === key) return _styleIdx;
+  const text = model ? model.getValue()
+    : (_stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || ''));
+  if (_styleIdx && !model && _styleIdx.key === null && _styleIdx.text === text) return _styleIdx;
+  const at = new Map();
+  const re = /\busing\s+(\w+)\s*=/g;
+  let m;
+  while ((m = re.exec(text))) if (!at.has(m[1])) at.set(m[1], m.index);
+  _styleIdx = { key, text, at, memo: new Map() };
+  return _styleIdx;
+}
+/** `compute(text, usingIdx)` for style `name`, once per version of the styles text. usingIdx is -1 when absent. */
+function _styleIndexed(kind, name, compute) {
+  const idx = _styleIndex();
+  const k = kind + ':' + name;
+  if (!idx.memo.has(k)) idx.memo.set(k, idx.text ? compute(idx.text, idx.at.has(name) ? idx.at.get(name) : -1) : compute('', -1));
+  return idx.memo.get(k);
+}
+/** The definition of the style whose `using` is at usingIdx: the text after `=` up to its closing `;`. */
+function _styleDefinitionAt(text, usingIdx) {
+  if (usingIdx < 0) return '';
+  let i = text.indexOf('=', usingIdx) + 1;
+  let depth = 0;
+  const start = i;
+  while (i < text.length) {
+    const ch = text[i];
+    if      (ch === '<') depth++;
+    else if (ch === '>') depth--;
+    else if (ch === ';' && depth === 0) break;
+    i++;
+  }
+  return text.slice(start, i);
 }
 
 // A WRAPPER is a template whose class parameter has no default; that parameter takes the inner
@@ -66751,61 +66792,26 @@ function _getFreshFieldRange(fieldName) {
     }
 
     function _getHelperDefinitionText(helperName) {
-      const text = _stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || '');
-      if (!text || !helperName) return '';
-      const usingRe = new RegExp(`\\busing\\s+${helperName}\\s*=`);
-      const usingIdx = text.search(usingRe);
-      if (usingIdx < 0) return '';
-      let i = usingIdx;
-      while (i < text.length && text[i] !== '=') i++;
-      i++;
-      let depth = 0, defText = '';
-      while (i < text.length) {
-        const ch = text[i];
-        if      (ch === '<') depth++;
-        else if (ch === '>') depth--;
-        else if (ch === ';' && depth === 0) break;
-        defText += ch;
-        i++;
-      }
-      return defText;
+      if (!helperName) return '';
+      return _styleIndexed('def', helperName, _styleDefinitionAt);
     }
 
     function _getHelperRegistryArgs(helperName) {
-      const text = _stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || '');
-      if (!text || !helperName) return [];
-
-      const usingRe = new RegExp(`\\busing\\s+${helperName}\\s*=`);
-      const usingIdx = text.search(usingRe);
-      if (usingIdx < 0) return [];
-
-      // Advance past `=`
-      let i = usingIdx;
-      while (i < text.length && text[i] !== '=') i++;
-      i++;
-
-      // Extract definition body up to the first `;` at angle-bracket depth 0
-      let depth = 0, defText = '';
-      while (i < text.length) {
-        const ch = text[i];
-        if      (ch === '<') depth++;
-        else if (ch === '>') depth--;
-        else if (ch === ';' && depth === 0) break;
-        defText += ch;
-        i++;
-      }
-
-      // Collect unique RgbArg/IntArg in first-appearance order, mapped to registry entries
-      const seen = new Set();
-      const result = [];
-      for (const a of styleArgResolver.findArgs(defText)) {
-        if (!seen.has(a.name)) {
-          seen.add(a.name);
-          const reg = window.proffieArgs && window.proffieArgs.registry.find(r => r.name === a.name);
-          if (reg) result.push(Object.assign({}, reg, { defaultExpr: a.defaultExpr }));
+      if (!helperName || !window.proffieArgs) return [];
+      // Unique RgbArg/IntArg in first-appearance order, mapped to registry entries.
+      const args = _styleIndexed('args', helperName, (text, usingIdx) => {
+        const seen = new Set();
+        const result = [];
+        for (const a of styleArgResolver.findArgs(_getHelperDefinitionText(helperName))) {
+          if (!seen.has(a.name)) {
+            seen.add(a.name);
+            const reg = window.proffieArgs.registry.find(r => r.name === a.name);
+            if (reg) result.push(Object.assign({}, reg, { defaultExpr: a.defaultExpr }));
+          }
         }
-      }
-      return result;
+        return result;
+      });
+      return args.map(a => ({ ...a }));
     }
 
     function _parseCurrentTemplateArgs(expr, helperName) {
@@ -70291,6 +70297,26 @@ function _getFreshFieldRange(fieldName) {
       }
     }
 
+    /** The color last copied from a blade tile: its exact value and the clipboard text it was copied as. */
+    let _copiedSlotColor = null;
+
+    /** Set blade `slotIdx` of preset `presetIdx` to `rgb16` as its base color. One undo. */
+    function _pasteSlotColor(presetIdx, slotIdx, rgb16) {
+      if (!editor || !window.proffieArgs) return;
+      const arr = (presetParser.parsePresets(editor.getValue()).arrays || [])[_activeArrayIndex];
+      const preset = arr?.presets?.[presetIdx];
+      const slot = preset?.styles?.[slotIdx];
+      if (!slot || !slot.startLine) return;
+      const range = _slotRange(slot);
+      const text = editor.getModel().getValueInRange(range);
+      const one = (presetParser.extractStyleSlots(text) || [])[0];
+      if (!one || _sameRgb(_matchColorOf(one), rgb16)) return;
+      const next = _withColorArg(text, one, window.proffieArgs.writeRegistryArg('BASE_COLOR_ARG', rgb16, one.colorArg || ''));
+      if (next === text) return;
+      const here = { arr, preset, bladeNum: slotIdx + 1 };
+      _atomicEdit(editor, 'paste-color', [{ range, text: next }, ..._propagationAt(here, next)]);
+    }
+
     // The second submenu level (bank, then its presets). Its own element, so the first level stays
     // open while it shows; _hidePresetContextMenu closes both.
     function _presetSubmenu2() {
@@ -70442,8 +70468,39 @@ function _getFreshFieldRange(fieldName) {
         item.addEventListener('mousedown', ev => { ev.stopPropagation(); open(); });
       }
 
-      // Test Style [B-575], after the copies; a ref has no style of its own to show.
+      // Copy color / Paste color. Copy puts the blade's color on the clipboard as its label. Paste
+      // shows only while the clipboard still holds that exact text, and sets the blade's base color.
       const slot = preset.styles[slotIdx];
+      const slotRgb = slot.type !== 'ref' ? _resolveSlotColor(slot) : null;
+      let copyColorItem = null;
+      if (slotRgb) {
+        copyColorItem = mkItem('Copy color', '', () => {
+          const text = window.proffieArgs
+            ? window.proffieArgs.colorLabel(slotRgb[0], slotRgb[1], slotRgb[2])
+            : `Rgb<${slotRgb.map(v => Math.round((v || 0) / 257)).join(',')}>`;
+          _copiedSlotColor = { rgb16: slotRgb.slice(), text };
+          Promise.resolve(window.electronAPI?.writeClipboard
+            ? window.electronAPI.writeClipboard(text)
+            : navigator.clipboard.writeText(text)).catch(() => {});
+        });
+      }
+      const copied = _copiedSlotColor;
+      if (copied && slot.type !== 'ref' && _takesBaseColor(slot.expr) && !_sameRgb(slotRgb, copied.rgb16)) {
+        const token = menu._colorToken = {};
+        (async () => {
+          let clip = '';
+          try { clip = await window.electronAPI.readClipboard(); }
+          catch { try { clip = await navigator.clipboard.readText(); } catch {} }
+          if (clip !== copied.text || menu._colorToken !== token || menu.style.display === 'none') return;
+          const pasteItem = mkItem('Paste color', '', () => _pasteSlotColor(presetIdx, slotIdx, copied.rgb16));
+          const sep = menu.querySelector('.preset-ctx-separator');
+          if (copyColorItem) copyColorItem.after(pasteItem);
+          else if (sep) sep.before(pasteItem);
+          _jmtPlaceMenu(menu, e.clientX, e.clientY);
+        })();
+      }
+
+      // Test Style [B-575], after the copies; a ref has no style of its own to show.
       if (slot.type !== 'ref') {
         if (menu.children.length) {
           const sep = document.createElement('div');
