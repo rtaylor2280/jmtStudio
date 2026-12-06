@@ -43,7 +43,7 @@ function lift(name) {
   return null;
 }
 
-const NEEDED = ['_parseStyleEntries', '_classifyStyleEntries', '_sfBuildUsedStylesFile',
+const NEEDED = ['_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_classifyStyleEntries', '_sfBuildUsedStylesFile',
                 '_findUsingExprEnd', '_parseStyleMeta'];
 const sources = {};
 for (const n of NEEDED) {
@@ -185,7 +185,7 @@ for (const [where, lib] of [['above the first style', TEMPLATE_LIB_HEAD],
 // lose the mid-file helper. Without this, the two assertions above could pass for the wrong
 // reason and nobody would know the fixture had stopped exercising the bug.
 {
-  const entries = new Function(`${syms}\n${sources._parseStyleEntries}\n${sources._findUsingExprEnd}\n${sources._parseStyleMeta}\nreturn _parseStyleEntries;`)()(TEMPLATE_LIB_MID);
+  const entries = new Function(`${syms}\n${sources._parseStyleEntries}\n${sources._templateParamsBefore}\n${sources._findUsingExprEnd}\n${sources._parseStyleMeta}\nreturn _parseStyleEntries;`)()(TEMPLATE_LIB_MID);
   const first = entries.reduce((a, e) => Math.min(a, e.blockStart), TEMPLATE_LIB_MID.length);
   const collected = TEMPLATE_LIB_MID.slice(0, first)
     + entries.filter(e => e.name !== 'RedBlade').map(e => TEMPLATE_LIB_MID.slice(e.blockStart, e.blockEnd)).join('\n\n');
@@ -205,7 +205,7 @@ ok('an empty config yields nothing', build(LIB, '') === null);
 // The closure assertions are the ones that matter, so prove they can fail. A single-pass
 // filter — the obvious implementation, and the wrong one — must not satisfy them.
 {
-  const entries = new Function(`${syms}\n${sources._parseStyleEntries}\n${sources._findUsingExprEnd}\n${sources._parseStyleMeta}\nreturn _parseStyleEntries;`)()(LIB);
+  const entries = new Function(`${syms}\n${sources._parseStyleEntries}\n${sources._templateParamsBefore}\n${sources._findUsingExprEnd}\n${sources._parseStyleMeta}\nreturn _parseStyleEntries;`)()(LIB);
   const namedInConfig = entries.filter(e => new RegExp(`\\b${e.name}\\b`).test(CONFIG)).map(e => e.name);
   ok('CONTROL a config-names-only filter really does drop the helpers',
      !namedInConfig.includes('Glow') && !namedInConfig.includes('Deep'),

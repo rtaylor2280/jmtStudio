@@ -25,7 +25,7 @@ const fn = (name) => {
   }
   return '';
 };
-const names = ['_splitTemplateArgs', '_independentStyle', '_testStyleInEditor', '_getHelperTemplateParams', '_parseStyleEntries',
+const names = ['_splitTemplateArgs', '_independentStyle', '_testStyleInEditor', '_getHelperTemplateParams', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex',
   '_parseStyleMeta', '_styleCodeStart', '_extractStylePtrInner', '_findUsingExprEnd', '_foldConstArgs', '_applyStyleArgs'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
