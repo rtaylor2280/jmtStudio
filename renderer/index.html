@@ -6422,10 +6422,10 @@
 <div class="modal-overlay" id="modal-to-library">
   <div class="modal" style="width:680px;max-width:96vw;max-height:min(92vh,680px);display:flex;flex-direction:column;padding-bottom:16px">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-shrink:0;padding-right:40px">
-      <h2 style="margin:0;flex:1">Add Styles to Library</h2>
+      <h2 style="margin:0;flex:1" id="to-library-title">Add Styles to Library</h2>
       <button class="modal-btn-close" id="btn-to-library-close">&#10005;</button>
     </div>
-    <div style="font-size:0.8rem;color:var(--c-text-muted);flex-shrink:0">Each style becomes one library entry, and the presets using it switch to it.</div>
+    <div style="font-size:0.8rem;color:var(--c-text-muted);flex-shrink:0" id="to-library-lede">Each unique style becomes one library entry, and the presets using it switch to it.</div>
     <div class="to-library-rows" id="to-library-rows"></div>
     <div class="modal-btns" style="margin-top:12px">
       <button class="modal-btn-cancel" id="btn-to-library-cancel">Cancel</button>
@@ -62837,10 +62837,10 @@ require(['vs/editor/editor.main'], function () {
       _toLibraryRead = { key, entries, library, libraryStyles };
       return _toLibraryRead;
     }
-    // New styles add. With none, the presets only move onto what the library already has.
+    // New styles add. With none, the presets only switch to what the library already has. [B-758]
     const _toLibraryLabel = (added, suffix) => (added
       ? `Add ${added} ${added === 1 ? 'Style' : 'Styles'}${suffix ? ' to Library' : ''}`
-      : `Update Presets${suffix ? ' from Library' : ''}`);
+      : (suffix ? 'Use Library Styles' : 'Switch Presets'));
     function _toLibraryPlan(forModal) {
       const text = editor.getValue();
       const { entries, library, libraryStyles } = _toLibraryLibrary();
@@ -62952,6 +62952,11 @@ require(['vs/editor/editor.main'], function () {
         list.appendChild(el);
         return { el, box, input, msg, key: plan.key, existing: plan.existing };
       });
+      const anyNew = _toLibraryRows.some(r => !r.existing);
+      document.getElementById('to-library-title').textContent = anyNew ? 'Add Styles to Library' : 'Use Library Styles';
+      document.getElementById('to-library-lede').textContent = anyNew
+        ? 'Each unique style becomes one library entry, and the presets using it switch to it.'
+        : "The presets switch to the library's copies of their styles.";
       _toLibraryRefresh();
       document.getElementById('modal-to-library').classList.add('active');
     }
