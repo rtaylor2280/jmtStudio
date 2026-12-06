@@ -151,25 +151,34 @@ function showSplash(parentWin) {
     }
   };
 
-  setTimeout(() => {
+  // The splash ends when the app says it is ready (the last config open, or the empty screen shown),
+  // shown for at least SPLASH_MIN_MS and never longer than SPLASH_MAX_MS. The fade is drawn in the
+  // splash's own page; the window is destroyed once it has finished.
+  const shownAt = Date.now();
+  let ending = false;
+  const end = () => {
+    if (ending) return;
+    ending = true;
+    clearTimeout(cap);
     if (splash.isDestroyed()) { markDismissed(); return; }
-    // Fade out using native window opacity — 400ms over ~24 steps
-    const duration = 400;
-    const interval = 16;
-    const steps = duration / interval;
-    let step = 0;
-    const timer = setInterval(() => {
-      step++;
-      if (splash.isDestroyed()) { clearInterval(timer); markDismissed(); return; }
-      splash.setOpacity(1 - step / steps);
-      if (step >= steps) {
-        clearInterval(timer);
-        if (!splash.isDestroyed()) splash.destroy();
-        markDismissed();
-      }
-    }, interval);
-  }, 1500);
+    // The splash and the app's cover fade together, so the app comes up as the splash goes.
+    splash.webContents.executeJavaScript("document.body.classList.add('out')").catch(() => {});
+    markDismissed();
+    setTimeout(() => { if (!splash.isDestroyed()) splash.destroy(); }, 450);
+  };
+  const cap = setTimeout(end, SPLASH_MAX_MS);
+  _splashReady = () => setTimeout(end, Math.max(0, SPLASH_MIN_MS - (Date.now() - shownAt)));
+  if (_appReadyEarly) _splashReady();
 }
+
+const SPLASH_MIN_MS = 1500;
+const SPLASH_MAX_MS = 10000;
+let _splashReady = null;      // set by showSplash: ends the splash once the app is ready
+let _appReadyEarly = false;   // the app reported ready before the splash was shown
+ipcMain.on('app:ready', () => {
+  if (_splashReady) _splashReady();
+  else _appReadyEarly = true;
+});
 
 function createWindow() {
   const bounds = Store.get('windowBounds')    || {};

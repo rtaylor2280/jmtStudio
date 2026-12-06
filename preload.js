@@ -284,6 +284,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // the log section until after the splash window has fully destroyed,
   // so the first-paint layout race that briefly let the panel grab the
   // full window during toolchain setup is avoided.
+  appReady: () => ipcRenderer.send('app:ready'),
   onSplashDismissed: (cb) => {
     const handler = () => cb();
     ipcRenderer.on('app:splash-dismissed', handler);

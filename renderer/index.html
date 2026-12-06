@@ -30887,7 +30887,13 @@ async function refreshEmptyStateFavs() {
   let done = false;
   const hide = () => { if (done) return; done = true; dim.classList.add('hidden'); setTimeout(() => dim.remove(), 550); };
   window.electronAPI?.onSplashDismissed?.(() => { hide(); _scheduleStylesPreload(); });
-  setTimeout(() => { hide(); _scheduleStylesPreload(); }, 6000);
+  // The backup for a missed signal uncovers only once the splash is gone, so the app is never shown
+  // around a splash still on screen. Outside Electron there is no splash.
+  setTimeout(async () => {
+    const api = window.electronAPI;
+    if (api?.isSplashDismissed && !(await api.isSplashDismissed().catch(() => true))) return;
+    hide(); _scheduleStylesPreload();
+  }, 6000);
 })();
 
 // [B-681] Files the install shipped with that have since gone (antivirus is the usual cause).
@@ -62261,6 +62267,8 @@ require(['vs/editor/editor.main'], function () {
         else     { setFileOpen(false); }
       } else { setFileOpen(false); }
     } else { setFileOpen(false); }
+    // The window is ready to be seen: the splash can end.
+    window.electronAPI?.appReady?.();
   })();
 
   // Run every unsaved-state guard before a teardown (close or update install).
