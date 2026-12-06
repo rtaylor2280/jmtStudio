@@ -11717,9 +11717,13 @@ window.runPreflight = async function () {
     // leftover to delete, or something to disable while they decide, and the text cannot say
     // which. Findings with a single remedy render exactly as before.
     const fixes  = f.fixes && f.fixes.length ? f.fixes : (f.fix ? [f.fix] : []);
+    // Several remedies that each take a value stack, one box and its button to a line, so a box is
+    // never parted from its own button. [B-747]
+    const stacked = fixes.filter(fx => fx.input).length > 1;
     const fixBtn = fixes.length
-      ? `<div style="margin:8px 0 2px;display:flex;gap:6px;align-items:center;flex-wrap:nowrap">`
-        + fixes.map((fx, j) =>
+      ? `<div style="margin:8px 0 2px;display:flex;gap:6px;flex-wrap:nowrap;`
+        + (stacked ? 'flex-direction:column;align-items:flex-start' : 'align-items:center') + `">`
+        + fixes.map((fx, j) => (stacked ? '<span style="display:flex;gap:6px;align-items:center">' : '') +
             // A remedy that needs a VALUE carries its field in the row rather than behind a
             // dialog. Seeded with the suggestion when there is one, so taking it is pressing the
             // button and overriding it is typing first - one control for both. Checks never see
@@ -11746,7 +11750,7 @@ window.runPreflight = async function () {
               : '')
             + `<button type="button" class="modal-btn-save preflight-fix" data-fix="${i}" `
             + `data-fix-n="${j}" style="padding:3px 10px;font-size:12px"${fx.choose ? ' disabled' : ''}>`
-            + `${_preflightEsc(fx.label)}</button>`).join('')
+            + `${_preflightEsc(fx.label)}</button>` + (stacked ? '</span>' : '')).join('')
         + `</div>`
       : '';
     // ONE MESSAGE, A LIST UNDERNEATH. Rows reuse the export-conflict row classes so a list of
@@ -11950,11 +11954,16 @@ window.runPreflight = async function () {
           ? finding.fixes : (finding.fix ? [finding.fix] : []));
     const chosen  = fixes[Number(btn.dataset.fixN || 0)] || fixes[0];
     if (!chosen) { busy = false; btn.disabled = false; return; }
-    // The value beside the button, when the remedy declares one (a dropdown's choice). [B-656]
-    const field = chosen.choose
-      ? modal.querySelector(`.preflight-fix-choose[data-fix="${btn.dataset.fix}"][data-fix-n="${btn.dataset.fixN || 0}"]`)
+    // The value beside the button, when the remedy declares one: a dropdown's choice [B-656], or a
+    // typed value [B-747]. A typed value left empty applies nothing.
+    const at = `[data-fix="${btn.dataset.fix}"][data-fix-n="${btn.dataset.fixN || 0}"]`;
+    const field = chosen.choose ? modal.querySelector(`.preflight-fix-choose${at}`)
+      : chosen.input ? modal.querySelector(`input.preflight-fix-input${at}`)
       : null;
     if (chosen.choose && !(field && field.value)) { busy = false; btn.disabled = true; btn.textContent = chosen.label; return; }
+    if (chosen.input && !(field && field.value.trim())) {
+      busy = false; btn.disabled = false; btn.textContent = chosen.label; field?.focus(); return;
+    }
     await applyPlan(chosen.plan, field ? field.value : null);
   };
 
@@ -22548,7 +22557,20 @@ function _jmtStyleSlotExpr(expr) {
   if (!s) return s;
   if (s.startsWith('&')) return s;
   if (/^\w*Style\w*Ptr\w*\s*</.test(s)) return s;
-  return `StylePtr<${s}>()`;
+  return `StylePtr<${/^\w+$/.test(s) ? _libraryStyleUse(s) : s}>()`;
+}
+
+// How a Style Library style is written where it is used. A plain style is its name. A template is
+// written with its brackets, `Name<>` when every value has a default; a value with no default is
+// written SET_<its name>, up to the last such value, for the pre-flight to ask for. A wrapper keeps
+// its bare name: the slot editor fills its inner style from blade 1. [B-747]
+function _libraryStyleUse(name) {
+  const params = _getHelperTemplateParams(name);
+  if (!params.length || _wrapperInnerIndex(params) >= 0) return name;
+  let last = -1;
+  params.forEach((p, i) => { if (p.required) last = i; });
+  const args = params.slice(0, last + 1).map(p => (p.required ? `SET_${p.name}` : String(p.defaultExpr || '').trim()));
+  return `${name}<${args.join(', ')}>`;
 }
 if (typeof window !== 'undefined') window._jmtStyleSlotExpr = _jmtStyleSlotExpr;
 let _helperEditorOrigCode    = '';
@@ -23028,16 +23050,21 @@ function _sortHelpersFirst(content) {
   // Step 0: a template that needs arguments was saved with Studio's "Add to preset as StylePtr<Name>()",
   // which does not compile and read as a standalone style. A wrapper's line names its inner style;
   // anything else that needs arguments is a helper, and helpers carry no such line. [B-768]
+  // A template whose values all have defaults is used as Name<>, so its line says that. [B-747]
   {
     const fixed = [];
     // Last entry first, so each edit leaves the positions of the ones above it as they were.
     for (const e of _classifyStyleEntries(_parseStyleEntries(current)).reverse()) {
-      if (!(e.tmplParams || []).some(p => p.required)) continue;
+      const params = e.tmplParams || [];
+      const allDefaults = params.length > 0 && !params.some(p => p.required);
+      if (!allDefaults && !params.some(p => p.required)) continue;
       const re = new RegExp(`^/\\*\\r?\\nAdd to preset as StylePtr<${e.name}>\\(\\)\\r?\\n-+\\*/$`);
       if (!re.test(e.implComment || '')) continue;
       const at = current.indexOf(e.implComment, e.blockEnd);
       if (at < 0) continue;
-      const block = e.isWrapper
+      const block = allDefaults
+        ? e.implComment.replace(`StylePtr<${e.name}>()`, `StylePtr<${e.name}<>>()`)
+        : e.isWrapper
         ? e.implComment.replace(`StylePtr<${e.name}>()`, `StylePtr<${e.name}<YourStyle>>()`)
         : '';
       const start = !block && current[at - 1] === '\n' ? at - 1 : at;
@@ -67846,7 +67873,7 @@ function _getFreshFieldRange(fieldName) {
               catch { _silentStylesText = ''; }
             }
             _openLibComboDropdown(comboWrap, filter, name => {
-              _commitSlotEdit(slot, `${originalWrapper}<${name}>()`);
+              _commitSlotEdit(slot, `${originalWrapper}<${_libraryStyleUse(name)}>()`);
               _reopenAfterRebuild = { presetIdx: _selectedPresetIndex, slotIdx };
               _pendingSlotCommit = null;   // written above
               _closeSlotArgEdit();
