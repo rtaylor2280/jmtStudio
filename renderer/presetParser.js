@@ -100,15 +100,20 @@
   /**
    * Read a C string literal starting at pos (which must be `"`).
    * Returns { value, end } where end is the position after the closing `"`.
+   * The value is the text between the quotes as written, escapes included, so "Ezra\nBridger"
+   * reads back with its \n and is written back unchanged.
+   * A C string ends on its own line: an unclosed quote returns null at the newline, so it
+   * cannot pair with quotes in later presets. [B-713]
    */
   function readString(text, pos) {
     if (text[pos] !== '"') return null;
-    let i = pos + 1, s = '';
+    let i = pos + 1;
     while (i < text.length) {
       const ch = text[i];
-      if (ch === '\\') { s += text[i + 1] || ''; i += 2; continue; }
-      if (ch === '"')  { return { value: s, end: i + 1 }; }
-      s += ch; i++;
+      if (ch === '\\' && text[i + 1] !== '\n') { i += 2; continue; }
+      if (ch === '"')  { return { value: text.slice(pos + 1, i), end: i + 1 }; }
+      if (ch === '\n') return null;
+      i++;
     }
     return null;
   }

@@ -10,7 +10,7 @@ const ok = (name, got, want) => {
   if (a !== b) failed++;
 };
 
-const nameOf = s => String(s || '').replace(/\n/g, ' ').replace(/[\s\-]+(.?)/g, (_, c) => c.toUpperCase()).replace(/[^a-zA-Z0-9_]/g, '');
+const nameOf = s => String(s || '').replace(/\\n/g, ' ').replace(/[\s\-]+(.?)/g, (_, c) => c.toUpperCase()).replace(/[^a-zA-Z0-9_]/g, '');
 const config = (presets, labels = '') => `#ifdef CONFIG_PRESETS
 Preset presets[] = {
 ${presets}
@@ -24,7 +24,7 @@ BladeConfig blades[] = {
 const plan = (presets, opts = {}, labels) => planLibraryStyles(parsePresets(config(presets, labels)).arrays, { nameOf, ...opts });
 const A = 'Layers<Blue,AudioFlickerL<White>>', B = 'Layers<Red,AudioFlickerL<White>>';
 
-let rows = plan(`{ "Nomad;common", "", StylePtr<${A}>("0,0,65535"), StylePtr<${B}>(), "Ezra\nBridger" },
+let rows = plan(`{ "Nomad;common", "", StylePtr<${A}>("0,0,65535"), StylePtr<${B}>(), "Ezra\\nBridger" },
 { "Skoll;common", "", StylePtr<${A}>("9,9,9"), StylePtr<${A}>(), "Skoll" },`);
 ok('one row per distinct style', rows.length, 2);
 ok('named after the preset', rows[0].name, 'EzraBridger');
