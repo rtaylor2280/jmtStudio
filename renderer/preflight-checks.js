@@ -374,6 +374,8 @@
         // a freshly added preset seeded as ";common" — it has the folder, it just
         // has no font yet.
         if (!preflight.fontDir(font)) continue;
+        // A comma where ; belongs is font-list-comma's finding; adding ;common would bury it. [B-712]
+        if (font.includes(',')) continue;
         const shared = preflight.sharedDirs(font);
         shared.forEach(n => sharedNames.add(n));
         if (!shared.length) {
@@ -447,6 +449,58 @@
                 startLine: p.range.startLine, startCol: p.range.startCol,
                 endLine:   p.range.endLine,   endCol:   p.range.endCol,
                 text: `"${p.font};${repairName}"`,
+              }));
+            },
+          },
+        }],
+      };
+    },
+  });
+
+  // ── A comma between font folders ─────────────────────────────────────────
+  //
+  // ProffieOS separates the font and shared folders with ;. "Blind_Cowboy,common" compiles
+  // and reads as one folder of that name, so on the saber the preset has no font. [B-712]
+  preflight.register({
+    id: 'font-list-comma',
+    severity: 'warn',
+    title: 'A font list uses a comma',
+    run(ctx) {
+      if (!ctx.parsed) return null;
+      const hits = [];
+      for (const arr of (ctx.parsed.arrays || [])) {
+        for (const p of (arr.presets || [])) {
+          if (p.parseError) continue;
+          const font = String(p.font ?? '');
+          if (!font.includes(',')) continue;
+          hits.push({
+            index: p.index,
+            name: (p.displayName || '').trim() || `Preset ${p.index}`,
+            font,
+            fixed: font.split(/\s*,\s*/).join(';'),
+            range: p.fontRange,
+          });
+        }
+      }
+      if (!hits.length) return null;
+      const one = hits.length === 1;
+      return {
+        findings: [{
+          title: one ? `${_presetName(hits[0].name)} separates its folders with a comma.`
+                     : `${hits.length} presets separate their folders with a comma.`,
+          detail: 'ProffieOS separates the font and shared folders with ;, so '
+                + `"${hits[0].font}" is read as one folder with that name, and on the saber `
+                + `${one ? 'this preset has' : 'these presets have'} no font.`,
+          items: hits.map(h => `${h.font} → ${h.fixed}`),
+          labels: hits.map(h => _presetEntry(h)),
+          labelLead: one ? 'Preset to update' : 'Presets to update',
+          fix: {
+            label: one ? 'Fix the separator' : 'Fix the separators',
+            plan() {
+              return hits.filter(h => h.range).map(h => ({
+                startLine: h.range.startLine, startCol: h.range.startCol,
+                endLine:   h.range.endLine,   endCol:   h.range.endCol,
+                text: `"${h.fixed}"`,
               }));
             },
           },
