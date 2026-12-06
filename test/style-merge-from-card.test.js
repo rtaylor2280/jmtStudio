@@ -50,7 +50,7 @@ const src = [
   extractConst('_SL_CHARGING_SYMBOL_RE'),
   extractConst('_SL_PIXEL_RELAY_SYMBOLS'),
   extractConst('_SL_PIXEL_RELAY_SYMBOL_RE'),
-  ...['_stripStyleLibraryStructure', '_parseStyleEntries', '_parseStyleMeta', '_findUsingExprEnd',
+  ...['_stripStyleLibraryStructure', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_findUsingExprEnd',
       '_compactStyleCode', '_splitTemplatePrefix', '_styleLeadStart', '_styleTemplateLine', '_jmtNumberedName', '_renameStyleIdents', '_styleCodeKey', '_segInfo', '_segmentParams', '_withSegmentBodies', '_expandSegmentRefs', '_mapSegmentRefs', '_segmentBodyWith', '_splitArgsRaw', '_mergeIncomingStyles',
       '_mergeStylesSummary', '_buildStyleBlock', '_sdEsc', '_mergeStylesSummaryHtml', '_stylesMergeChangedSomething', '_classifyStyleEntries'].map(extractFn),
 ].join('\n');

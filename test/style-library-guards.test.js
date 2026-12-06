@@ -25,7 +25,7 @@ const constLine = (name) => (html.match(new RegExp(`^const ${name} *= .*$`, 'm')
 const consts = ['_SL_HELPER_HEADER', '_SL_CHARGING_HEADER', '_SL_PIXEL_RELAY_HEADER', '_SL_STYLE_HEADER', '_SL_JMT_HEADER_RE',
   '_SL_CHARGING_GUARD', '_SL_JMT_DEPENDENT_SYMBOLS', '_SL_CHARGING_SYMBOL_RE', '_SL_PIXEL_RELAY_GUARD', '_SL_PIXEL_RELAY_SYMBOLS',
   '_SL_PIXEL_RELAY_SYMBOL_RE', '_stripComments'];
-const names = ['_styleExprHead', '_classifyStyleEntries', '_parseStyleEntries', '_parseStyleMeta',
+const names = ['_styleExprHead', '_classifyStyleEntries', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta',
   '_findUsingExprEnd', '_buildStyleLibraryJmtHeader', '_stripStyleLibraryStructure', '_applyStyleLibraryStructure', '_buildSegments'];
 const missing = [...consts.filter((c) => !constLine(c)), ...names.filter((n) => !fn(n))];
 check('located', !missing.length, missing.join(', '));

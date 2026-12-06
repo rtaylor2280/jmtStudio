@@ -28,7 +28,7 @@ const fn = (name) => {
   }
   return '';
 };
-const helpers = ['_findUsingExprEnd', '_parseStyleEntries', '_parseStyleMeta', '_compactStyleCode',
+const helpers = ['_findUsingExprEnd', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_compactStyleCode',
   '_splitTemplatePrefix', '_stripStyleLibraryStructure', '_styleLeadStart', '_styleTemplateLine', '_jmtNumberedName', '_renameStyleIdents', '_styleCodeKey', '_segInfo', '_segmentParams', '_withSegmentBodies', '_expandSegmentRefs', '_mapSegmentRefs', '_segmentBodyWith', '_splitArgsRaw',
   '_mergeIncomingStyles', '_mergeStylesSummary'];
 const missing = helpers.filter((n) => !fn(n));

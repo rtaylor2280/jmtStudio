@@ -32,7 +32,7 @@ const constLine = (name) => (html.match(new RegExp(`^const ${name} = .*$`, 'm'))
 const names = ['_styleExprHead', '_segmentRank', '_splitArgsRaw', '_addSegmentToExpr', '_swapNestedExact', '_withSegmentBodies', '_layerTint', '_colorDifference',
   '_segmentParams', '_segmentBodyWith', '_segmentRef', '_matchSegmentLayer', '_styleColorsFor', '_mapSegmentRefs', '_expandSegmentRefs',
   '_restateSegmentRefs', '_segmentColorArgs', '_parameteriseSegment',
-  '_wrapSegmentLayers', '_buildHelperBlock', '_classifyStyleEntries', '_parseStyleEntries', '_parseStyleMeta', '_findUsingExprEnd'];
+  '_wrapSegmentLayers', '_buildHelperBlock', '_classifyStyleEntries', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_findUsingExprEnd'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
 const sandbox = { window: {}, console };
@@ -301,11 +301,11 @@ check('a style using a segment reads its effects through it', /EFFECT_POWERSAVE/
 check('cards and the detail panel scan through segments',
   /_scanEffects\(_withSegmentBodies\(entry\.usingCode, segmentEntries\)\)/.test(html) && /_scanEffects\(_withSegmentBodies\(usingCode, _librarySegments\(\)\)\)/.test(html));
 check('the pane lists segments in their own group, helpers without them',
-  /const helpers    = allEntries\.filter\(e =>  e\.isHelper && !e\.isSegment\);/.test(html)
+  /const helpers    = allEntries\.filter\(e =>  e\.isHelper && !e\.isSegment && !e\.isWrapper\);/.test(html)
   && /_addLibGroup\('helpers', 'Helpers', _HELPER_TIP, helpers\);\s*_addLibGroup\('segments', 'Segments', _SEGMENT_TIP, segmentEntries\);/.test(html)
   && /_openHelperAdd\(key === 'segments' \? 'segment' : 'helper'\)/.test(html));
 check('B-578: no panel until one exists; Create makes the first; width only by a drag; one group open',
-  /helpersPanel\.style\.display = \(helpers\.length \|\| segmentEntries\.length \|\| _helperEditorMode === 'add'\) \? '' : 'none';/.test(html)
+  /helpersPanel\.style\.display = \(helpers\.length \|\| segmentEntries\.length \|\| wrapperEntries\.length \|\| _helperEditorMode === 'add'\) \? '' : 'none';/.test(html)
   && /id="btn-styles-create-helper"/.test(html) && /id="btn-styles-create-segment"/.test(html)
   && /pick\('segment'\)/.test(html) && /if \(!entries\.length\) return;/.test(html)
   && /\.forEach\(g => g\.classList\.toggle\('collapsed', g\.dataset\.group !== key\)\);/.test(html)
@@ -342,7 +342,9 @@ console.log('5. a name ProffieOS or an add-on already owns');
   check('the generated list has ProffieOS names', win.PROFFIE_NAMES && ['VolumeLevel', 'BatteryLevel', 'Red', 'Layers', 'InOutTrL', 'EffectSequence'].every((n) => win.PROFFIE_NAMES.has(n)));
   const LIBTEXT = 'using Mine = Layers<Red,ChargeFullPropF<Int<1>>,InOutTrL<TrWipe<300>,TrWipeIn<500>>>;\nusing Other = Layers<Blue,Mine>;\n';
   const clash = new Function('window', 'LIB', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null;
-    ${fn('_parseStyleEntries')}\n${fn('_parseStyleMeta')}\n${fn('_findUsingExprEnd')}\n${fn('_styleNameOutsideClash')}
+    ${fn('_parseStyleEntries')}
+${fn('_templateParamsBefore')}
+${fn('_wrapperInnerIndex')}\n${fn('_parseStyleMeta')}\n${fn('_findUsingExprEnd')}\n${fn('_styleNameOutsideClash')}
     return _styleNameOutsideClash;`)(win, LIBTEXT);
   check('VolumeLevel is refused, and says why', /VolumeLevel is a ProffieOS name/.test(clash('VolumeLevel')), clash('VolumeLevel'));
   check('a name the library uses but does not define (an add-on) is refused', /ChargeFullPropF is already used in 1 of your styles/.test(clash('ChargeFullPropF')), clash('ChargeFullPropF'));

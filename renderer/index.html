@@ -5824,9 +5824,10 @@
       </div>
       </div>
       <div class="sf-common-divider styles-helpers-strip" id="styles-helpers-divider">
-        <button class="sf-common-toggle" id="btn-styles-helpers-toggle" title="Show or hide helpers and segments">&#10094;</button>
+        <button class="sf-common-toggle" id="btn-styles-helpers-toggle" title="Show or hide helpers, segments, and wrappers">&#10094;</button>
         <span class="sf-common-strip-label" data-go="helpers">HELPERS</span>
         <span class="sf-common-strip-label" data-go="segments">SEGMENTS</span>
+        <span class="sf-common-strip-label" data-go="wrappers">WRAPPERS</span>
       </div>
       <div id="styles-helpers-resizer" class="sf-common-sidecar-resizer"></div>
     </div>
@@ -23020,6 +23021,31 @@ function _sortHelpersFirst(content) {
   let current = content;
   const fixes = [];
 
+  // Step 0: a template that needs arguments was saved with Studio's "Add to preset as StylePtr<Name>()",
+  // which does not compile and read as a standalone style. A wrapper's line names its inner style;
+  // anything else that needs arguments is a helper, and helpers carry no such line. [B-768]
+  {
+    const fixed = [];
+    // Last entry first, so each edit leaves the positions of the ones above it as they were.
+    for (const e of _classifyStyleEntries(_parseStyleEntries(current)).reverse()) {
+      if (!(e.tmplParams || []).some(p => p.required)) continue;
+      const re = new RegExp(`^/\\*\\r?\\nAdd to preset as StylePtr<${e.name}>\\(\\)\\r?\\n-+\\*/$`);
+      if (!re.test(e.implComment || '')) continue;
+      const at = current.indexOf(e.implComment, e.blockEnd);
+      if (at < 0) continue;
+      const block = e.isWrapper
+        ? e.implComment.replace(`StylePtr<${e.name}>()`, `StylePtr<${e.name}<YourStyle>>()`)
+        : '';
+      const start = !block && current[at - 1] === '\n' ? at - 1 : at;
+      current = current.slice(0, start) + block + current.slice(at + e.implComment.length);
+      fixed.unshift(e.name);
+    }
+    if (fixed.length) {
+      const names = fixed.length < 3 ? fixed.join(' and ') : `${fixed.slice(0, -1).join(', ')}, and ${fixed[fixed.length - 1]}`;
+      fixes.push(`corrected the "Add to preset" note for ${names}`);
+    }
+  }
+
   // Step 1: dedup identical templates, surface conflicts
   let entries = _classifyStyleEntries(_parseStyleEntries(current));
   if (!entries.length) return { content: current, conflicts: new Set(), fixes };
@@ -23038,7 +23064,7 @@ function _sortHelpersFirst(content) {
   if (!helperSegs.length || !styleSegs.length) return { content: current, conflicts, fixes };
   const lastHelperIdx = Math.max(...helperSegs.map(s => segments.indexOf(s)));
   const firstStyleIdx = Math.min(...styleSegs.map(s => segments.indexOf(s)));
-  if (lastHelperIdx < firstStyleIdx && deduped === content) return { content: current, conflicts, fixes };
+  if (lastHelperIdx < firstStyleIdx) return { content: current, conflicts, fixes };
   fixes.push('reordered helpers before styles');
   return { content: preamble + [...helperSegs, ...styleSegs].map(s => s.text).join(''), conflicts, fixes };
 }
@@ -23597,7 +23623,17 @@ function _getHelperTemplateParams(helperName) {
   const usingRe = new RegExp(`\\busing\\s+${helperName}\\s*=`);
   const usingIdx = text.search(usingRe);
   if (usingIdx < 0) return [];
+  return _templateParamsBefore(text, usingIdx);
+}
 
+// A WRAPPER is a template whose class parameter has no default; that parameter takes the inner
+// style. The one definition for the Style Library and the Config Manager alike. -1: not a wrapper. [B-768]
+function _wrapperInnerIndex(params) {
+  return (params || []).findIndex(p => p.type === 'class' && p.required);
+}
+
+// The template<...> parameters written just before the `using` at usingIdx, in any text. [B-768]
+function _templateParamsBefore(text, usingIdx) {
   // Look back up to 500 chars for `template<`
   const lookbackStart = Math.max(0, usingIdx - 500);
   const lookback = text.slice(lookbackStart, usingIdx);
@@ -23760,7 +23796,8 @@ function _parseStyleEntries(content) {
     const blockEnd   = usingEnd;
 
     const meta = _parseStyleMeta(headerComment, gapText);
-    entries.push({ name, usingCode, usingIdx, headerComment, gapText, implComment, implStart, blockStart, blockEnd, meta });
+    const tmplParams = _templateParamsBefore(content, usingIdx);
+    entries.push({ name, usingCode, usingIdx, headerComment, gapText, implComment, implStart, blockStart, blockEnd, meta, tmplParams });
   }
   return entries;
 }
@@ -24570,7 +24607,13 @@ function _classifyStyleEntries(entries) {
   for (const entry of entries) {
     entry.isCharging   = _SL_CHARGING_SYMBOL_RE.test(entry.usingCode || '');
     entry.isPixelRelay = _SL_PIXEL_RELAY_SYMBOL_RE.test(entry.usingCode || '');
-    if (entry.implComment) {
+    // A template with a parameter that has no default cannot stand alone, whatever its comments
+    // say. One that takes a style is a wrapper: picked for a preset around an inner style. [B-768]
+    const required = (entry.tmplParams || []).filter(p => p.required);
+    entry.isWrapper = _wrapperInnerIndex(entry.tmplParams) >= 0;
+    if (required.length) {
+      entry.isHelper = true;
+    } else if (entry.implComment) {
       entry.isHelper = false;
     } else {
       const hasHelperTag = /\/\/\s*@jmt:helper/.test(entry.gapText || '');
@@ -24587,7 +24630,7 @@ function _classifyStyleEntries(entries) {
   for (const entry of entries) {
     if (!entry.isHelper) continue;
     const re = new RegExp(`\\b${entry.name}\\b`);
-    entry.usedBy = entries.filter(other => !other.isHelper && re.test(other.usingCode)).map(e => e.name);
+    entry.usedBy = entries.filter(other => (!other.isHelper || other.isWrapper) && re.test(other.usingCode)).map(e => e.name);
   }
   return entries;
 }
@@ -24799,6 +24842,7 @@ function _segmentRank(code) {
 // What a helper and a segment are, for the pane's headings.
 const _HELPER_TIP = 'Named style code used by name in your styles. A change applies to every style that uses it.';
 const _SEGMENT_TIP = 'A layer added to styles by name, such as power save, battery level or volume. A change applies to every style that uses it.';
+const _WRAPPER_TIP = 'A style that goes around another style, chosen for a preset with the style it wraps.';
 
 // The top-level arguments of `inner` (the text between a template's < and >), split at commas outside
 // any <>, /* */ or //, each kept exactly as written.
@@ -26664,8 +26708,10 @@ function _buildStylesVisual() {
   }
 
   // Segments are helpers in the file, listed apart in the pane. [B-177]
-  const helpers    = allEntries.filter(e =>  e.isHelper && !e.isSegment);
+  const helpers    = allEntries.filter(e =>  e.isHelper && !e.isSegment && !e.isWrapper);
   const segmentEntries = allEntries.filter(e => e.isSegment);
+  // Wrappers keep a style's creator, source and tags, so they open in the style window. [B-768]
+  const wrapperEntries = allEntries.filter(e => e.isWrapper);
   const fullStyles = allEntries.filter(e => !e.isHelper);
 
   // Creators suggested in both Creator boxes: the Sound Fonts list (known vendors and every
@@ -26702,7 +26748,7 @@ function _buildStylesVisual() {
   if (_helperEditorMode !== 'add') document.getElementById('styles-helper-editor-area').classList.remove('active');
   // No panel until a helper or a segment exists (or one is being added): most libraries have
   // neither, and Create is how the first one is made. Closed by default; open or closed as last left. [B-578]
-  helpersPanel.style.display = (helpers.length || segmentEntries.length || _helperEditorMode === 'add') ? '' : 'none';
+  helpersPanel.style.display = (helpers.length || segmentEntries.length || wrapperEntries.length || _helperEditorMode === 'add') ? '' : 'none';
   if (helpersPanel.classList.contains('collapsed') !== _userCollapsedHelpers) _setHelpersPaneCollapsed(_userCollapsedHelpers);
   {
     // One row builder for a helper and a segment; a segment's row also says where it goes. [B-177]
@@ -26710,13 +26756,19 @@ function _buildStylesVisual() {
       const row = document.createElement('div');
       const isTmplErr = _conflictTemplateNames.has(entry.name);
       row.className = 'styles-helper-row' + (isTmplErr ? ' helper-conflict' : '') + (entry.isSegment ? ' styles-segment-row' : '');
-      const rowNotes = _getHelperNotes(entry);
+      // A wrapper shows its source, as its card did, whichever header format it was saved in.
+      const rowNotes = entry.isWrapper ? (entry.meta?.userSource || entry.meta?.source || '') : _getHelperNotes(entry);
       // Chevron first, X at the right end, as on a preset row. [B-578]
-      row.innerHTML = `<div class="helper-row-main"><span class="styles-helper-chevron">&#8250;</span><span class="helper-row-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">${entry.name}</span><button class="helper-delete-btn" title="Delete ${entry.isSegment ? 'segment' : 'helper'}">&times;</button></div>${rowNotes ? `<div class="helper-row-notes-preview">${rowNotes.split('\n')[0]}</div>` : ''}`;
+      row.innerHTML = `<div class="helper-row-main"><span class="styles-helper-chevron">&#8250;</span><span class="helper-row-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">${entry.name}</span><button class="helper-delete-btn" title="Delete ${entry.isWrapper ? 'wrapper' : entry.isSegment ? 'segment' : 'helper'}">&times;</button></div>${rowNotes ? `<div class="helper-row-notes-preview">${rowNotes.split('\n')[0]}</div>` : ''}`;
       row.querySelector('.helper-delete-btn').addEventListener('click', e => {
         e.stopPropagation();
-        _deleteStyleEntry(entry, true);
+        _deleteStyleEntry(entry, !entry.isWrapper);
       });
+      if (entry.isWrapper) {
+        row.addEventListener('click', () => _openStyleDetail(entry));
+        parent.appendChild(row);
+        return;
+      }
       row.addEventListener('contextmenu', e => _styleBlockContextMenu(e, entry));
 
       const uses = document.createElement('div');
@@ -26781,12 +26833,13 @@ function _buildStylesVisual() {
       g.dataset.group = key;
       g.innerHTML = `<div class="sf-common-group-header" title="${tip}"><span class="sf-common-group-chevron">&#9662;</span>`
         + `<span class="sf-common-group-name">${label}</span><span class="sf-common-group-count">${entries.length}</span>`
-        + `<button class="btn-blue preset-add-btn styles-lib-group-add" title="Create a ${key === 'segments' ? 'style segment' : 'helper'}">&#43;</button></div>`
-        + `<div class="sf-common-group-body"></div>`;
+        // A wrapper is made as a style is, so its group has no + of its own.
+        + (key === 'wrappers' ? '' : `<button class="btn-blue preset-add-btn styles-lib-group-add" title="Create a ${key === 'segments' ? 'style segment' : 'helper'}">&#43;</button>`)
+        + `</div><div class="sf-common-group-body"></div>`;
       g.querySelector('.sf-common-group-header').addEventListener('click', () => {
         _setLibOpenGroup(g.classList.contains('collapsed') ? key : '');
       });
-      g.querySelector('.styles-lib-group-add').addEventListener('click', async (e) => {
+      g.querySelector('.styles-lib-group-add')?.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!await _guardHelperAdd('Discard this new helper?')) return;
         _openHelperAdd(key === 'segments' ? 'segment' : 'helper');
@@ -26797,10 +26850,11 @@ function _buildStylesVisual() {
     };
     // The open group: the one remembered, unless it has nothing in it; folded both stays folded.
     let openGroup = _libOpenGroup();
-    const present = { helpers: helpers.length > 0, segments: segmentEntries.length > 0 };
-    if (openGroup && !present[openGroup]) openGroup = present.helpers ? 'helpers' : 'segments';
+    const present = { helpers: helpers.length > 0, segments: segmentEntries.length > 0, wrappers: wrapperEntries.length > 0 };
+    if (openGroup && !present[openGroup]) openGroup = ['helpers', 'segments', 'wrappers'].find(k => present[k]) || '';
     _addLibGroup('helpers', 'Helpers', _HELPER_TIP, helpers);
     _addLibGroup('segments', 'Segments', _SEGMENT_TIP, segmentEntries);
+    _addLibGroup('wrappers', 'Wrappers', _WRAPPER_TIP, wrapperEntries);
     // The strip names only the groups there are.
     document.querySelectorAll('#styles-helpers-divider [data-go]')
       .forEach(l => { l.style.display = present[l.dataset.go] ? '' : 'none'; });
@@ -28439,6 +28493,7 @@ function _updateHelperBodyValidation() {
   const set = (el, s) => { if (el) el.title = s; };
   set(document.querySelector('.styles-helpers-strip [data-go="helpers"]'), _HELPER_TIP);
   set(document.querySelector('.styles-helpers-strip [data-go="segments"]'), _SEGMENT_TIP);
+  set(document.querySelector('.styles-helpers-strip [data-go="wrappers"]'), _WRAPPER_TIP);
   set(document.getElementById('btn-styles-create-helper'), _HELPER_TIP);
   set(document.getElementById('btn-styles-create-segment'), _SEGMENT_TIP);
 }
@@ -66146,7 +66201,7 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
       if (!baseName) return null;
       const tParams = (typeof _getHelperTemplateParams === 'function'
         ? _getHelperTemplateParams(baseName) : []) || [];
-      const innerIdx = tParams.findIndex(p => p.type === 'class' && p.name === 'INNER');
+      const innerIdx = _wrapperInnerIndex(tParams);
       if (innerIdx < 0) return null;
       const tArgs = (typeof _parseCurrentTemplateArgs === 'function'
         ? _parseCurrentTemplateArgs(slot.expr, baseName) : []) || [];
@@ -66209,7 +66264,7 @@ Rename the folder to "${newFolder}/" and update every preset's track field that 
         if (!baseName) return null;
         const tp = (typeof _getHelperTemplateParams === 'function')
           ? (_getHelperTemplateParams(baseName) || []) : [];
-        const innerIdx = tp.findIndex(p => p.type === 'class' && p.name === 'INNER');
+        const innerIdx = _wrapperInnerIndex(tp);
         if (innerIdx < 0) return baseName;
         const args = (typeof _parseCurrentTemplateArgs === 'function')
           ? (_parseCurrentTemplateArgs(cur, baseName) || []) : [];
@@ -66610,7 +66665,7 @@ function _getFreshFieldRange(fieldName) {
     }
 
     function _helperHasClassInner(helperName) {
-      return _getHelperTemplateParams(helperName).some(p => p.type === 'class');
+      return _wrapperInnerIndex(_getHelperTemplateParams(helperName)) >= 0;
     }
 
     function _getHelperDefinitionText(helperName) {
@@ -67398,8 +67453,9 @@ function _getFreshFieldRange(fieldName) {
         const b1 = preset.styles[0];
         const b1Base = (b1.expr || '').match(/^(\w+)/)?.[1];
         if (b1Base && helperNames.has(b1Base)) {
+          const innerAt = _wrapperInnerIndex(templateParams);
           templateParams.forEach((param, idx) => {
-            if (param.type === 'class' && param.name === 'INNER' && !editTemplateArgs[idx]) {
+            if (idx === innerAt && !editTemplateArgs[idx]) {
               editTemplateArgs[idx] = b1.expr;
               _prepopulatedFromB1 = true;
             }
@@ -67430,12 +67486,16 @@ function _getFreshFieldRange(fieldName) {
         if (!helperBaseName) return '';
         if (templateParams.length === 0) return helperBaseName;
         // Find last position with a value that differs from its default
+        // A wrapper's inner has no default, so it is always written, as the Black placeholder until
+        // a style fills it. [B-768]
+        const innerAt = _wrapperInnerIndex(templateParams);
         let lastNonDefault = -1;
         for (let i = templateParams.length - 1; i >= 0; i--) {
           const val = (editTemplateArgs[i] || '').trim();
           const def = (templateParams[i].defaultExpr || '').trim();
-          if (val && val !== def) { lastNonDefault = i; break; }
+          if ((val && val !== def) || i === innerAt) { lastNonDefault = i; break; }
         }
+        const valueAt = (i) => (editTemplateArgs[i] || templateParams[i].defaultExpr || (i === innerAt ? 'Black' : '')).trim();
         // Every argument sits at its default. Omit the VALUES, never the angle
         // brackets: this is a templated helper (the length===0 case returned
         // above), and an alias template's bare name is not a type. Returning it
@@ -67446,9 +67506,7 @@ function _getFreshFieldRange(fieldName) {
         // 'Foo'"; `Foo<>` and `Foo<0>` both compile. (2026-08-16)
         if (lastNonDefault < 0) return `${helperBaseName}<>`;
         const argStrs = [];
-        for (let i = 0; i <= lastNonDefault; i++) {
-          argStrs.push((editTemplateArgs[i] || templateParams[i].defaultExpr || '').trim());
-        }
+        for (let i = 0; i <= lastNonDefault; i++) argStrs.push(valueAt(i));
         return `${helperBaseName}<${argStrs.join(', ')}>`;
       }
 
@@ -67749,9 +67807,10 @@ function _getFreshFieldRange(fieldName) {
         // For class params: only offer leaf helpers (no nested class params)
         const leafHelpers = helpers.filter(h => !_helperHasClassInner(h));
 
+        const _innerParamIdx = _wrapperInnerIndex(templateParams);
         templateParams.forEach((param, idx) => {
-          // Label: class INNER → "Inner Style", others → param.name
-          const displayLabel = (param.type === 'class' && param.name === 'INNER') ? 'Inner Style' : param.name;
+          // The wrapper's inner reads "Inner Style"; any other parameter shows its own name.
+          const displayLabel = idx === _innerParamIdx ? 'Inner Style' : param.name;
 
           // Outer row: label left, control right; flex-wrap so control falls below when narrow
           const row = document.createElement('div');
@@ -70705,9 +70764,9 @@ function _getFreshFieldRange(fieldName) {
     function _getLibraryHelpers() {
       return _libraryEntries().map(e => e.name);
     }
-    // Only top-level styles (non-helpers) — for main slot combo
+    // Styles a blade can be given: the standalone styles and the wrappers. [B-768]
     function _getLibraryStyles() {
-      return _libraryEntries().filter(e => !e.isHelper).map(e => e.name);
+      return _libraryEntries().filter(e => !e.isHelper || e.isWrapper).map(e => e.name);
     }
     // Exposed so the Sound Fonts entry detail can render its "Last used
     // style" picker against the same source-of-truth list. Parses the
