@@ -70291,6 +70291,26 @@ function _getFreshFieldRange(fieldName) {
       }
     }
 
+    /** The color last copied from a blade tile: its exact value and the clipboard text it was copied as. */
+    let _copiedSlotColor = null;
+
+    /** Set blade `slotIdx` of preset `presetIdx` to `rgb16` as its base color. One undo. */
+    function _pasteSlotColor(presetIdx, slotIdx, rgb16) {
+      if (!editor || !window.proffieArgs) return;
+      const arr = (presetParser.parsePresets(editor.getValue()).arrays || [])[_activeArrayIndex];
+      const preset = arr?.presets?.[presetIdx];
+      const slot = preset?.styles?.[slotIdx];
+      if (!slot || !slot.startLine) return;
+      const range = _slotRange(slot);
+      const text = editor.getModel().getValueInRange(range);
+      const one = (presetParser.extractStyleSlots(text) || [])[0];
+      if (!one || _sameRgb(_matchColorOf(one), rgb16)) return;
+      const next = _withColorArg(text, one, window.proffieArgs.writeRegistryArg('BASE_COLOR_ARG', rgb16, one.colorArg || ''));
+      if (next === text) return;
+      const here = { arr, preset, bladeNum: slotIdx + 1 };
+      _atomicEdit(editor, 'paste-color', [{ range, text: next }, ..._propagationAt(here, next)]);
+    }
+
     // The second submenu level (bank, then its presets). Its own element, so the first level stays
     // open while it shows; _hidePresetContextMenu closes both.
     function _presetSubmenu2() {
@@ -70442,8 +70462,39 @@ function _getFreshFieldRange(fieldName) {
         item.addEventListener('mousedown', ev => { ev.stopPropagation(); open(); });
       }
 
-      // Test Style [B-575], after the copies; a ref has no style of its own to show.
+      // Copy color / Paste color. Copy puts the blade's color on the clipboard as its label. Paste
+      // shows only while the clipboard still holds that exact text, and sets the blade's base color.
       const slot = preset.styles[slotIdx];
+      const slotRgb = slot.type !== 'ref' ? _resolveSlotColor(slot) : null;
+      let copyColorItem = null;
+      if (slotRgb) {
+        copyColorItem = mkItem('Copy color', '', () => {
+          const text = window.proffieArgs
+            ? window.proffieArgs.colorLabel(slotRgb[0], slotRgb[1], slotRgb[2])
+            : `Rgb<${slotRgb.map(v => Math.round((v || 0) / 257)).join(',')}>`;
+          _copiedSlotColor = { rgb16: slotRgb.slice(), text };
+          Promise.resolve(window.electronAPI?.writeClipboard
+            ? window.electronAPI.writeClipboard(text)
+            : navigator.clipboard.writeText(text)).catch(() => {});
+        });
+      }
+      const copied = _copiedSlotColor;
+      if (copied && slot.type !== 'ref' && _takesBaseColor(slot.expr) && !_sameRgb(slotRgb, copied.rgb16)) {
+        const token = menu._colorToken = {};
+        (async () => {
+          let clip = '';
+          try { clip = await window.electronAPI.readClipboard(); }
+          catch { try { clip = await navigator.clipboard.readText(); } catch {} }
+          if (clip !== copied.text || menu._colorToken !== token || menu.style.display === 'none') return;
+          const pasteItem = mkItem('Paste color', '', () => _pasteSlotColor(presetIdx, slotIdx, copied.rgb16));
+          const sep = menu.querySelector('.preset-ctx-separator');
+          if (copyColorItem) copyColorItem.after(pasteItem);
+          else if (sep) sep.before(pasteItem);
+          _jmtPlaceMenu(menu, e.clientX, e.clientY);
+        })();
+      }
+
+      // Test Style [B-575], after the copies; a ref has no style of its own to show.
       if (slot.type !== 'ref') {
         if (menu.children.length) {
           const sep = document.createElement('div');

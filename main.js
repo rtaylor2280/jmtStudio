@@ -7304,6 +7304,7 @@ ipcMain.handle('app:getArduinoDataPath', () => {
   return systemPath;
 });
 ipcMain.handle('clipboard:read',      () => require('electron').clipboard.readText());
+ipcMain.handle('clipboard:write',     (_, text) => { require('electron').clipboard.writeText(String(text ?? '')); return { ok: true }; });
 // An image on the system clipboard, pasted into a font or common folder: written to a temp
 // `pasted-image.png` so it goes through the ordinary add path (screening, dedupe, dirty marking).
 ipcMain.handle('clipboard:imageToTemp', () => {
