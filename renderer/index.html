@@ -58901,7 +58901,10 @@ require(['vs/editor/editor.main'], function () {
           await _sfRenderCommonList();
           return;
         }
-        if (e.shiftKey && _sfMultiSelectAnchor) {
+        if (e.shiftKey) {
+          // Shift always selects and never opens. With no anchor yet, the range starts at the open
+          // common folder, or at the clicked one when none is open. [B-720]
+          if (!_sfMultiSelectAnchor) _sfMultiSelectAnchor = _sfSelectedCommonUuid || uuid;
           // Enumerate visible card rows in document order; add every uuid
           // between anchor and target inclusive to the multi-select set.
           const allRows = [...document.querySelectorAll('#sf-common-list [data-common-uuid]')];
