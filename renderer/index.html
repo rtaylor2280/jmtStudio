@@ -4642,8 +4642,6 @@
   /* The font list's own commit [B-496]: under the list, right-aligned, only while it holds edits. */
   .sf-source-rows-apply { display: flex; justify-content: flex-end; gap: 8px; margin: 6px 0 10px; }
   .sf-source-entries-list [data-common-confirm] { display: none; }
-  /* Style Library: Save is its one commit, so its fields carry no check mark [B-496]. */
-  #btn-detail-name-confirm, #btn-detail-source-confirm, #btn-detail-url-confirm { display: none !important; }
   /* Paste icon — same shape as .detail-pencil but uses a clipboard glyph
      and sits to the left of the X (clear) inside URL edit rows. Brief
      red-glow animation on the input flags an invalid paste so the
@@ -30007,11 +30005,9 @@ document.getElementById('btn-detail-url-toggle').addEventListener('click', () =>
   }
 });
 document.getElementById('btn-detail-url-confirm').addEventListener('click', _commitDetailUrl);
-// [B-496] NO CHECK MARKS IN THE STYLE LIBRARY. It keeps Save, because it edits content (the style
-// itself), and a per-field check mark beside a Save button is two commit signals that contradict
-// each other: the mark says this field is done, Save says nothing is real yet. So a field closes on
-// Enter or when focus leaves it, and everything still waits for Save. The URL closes on leaving only
-// when it is a valid address; an invalid one stays open and marked rather than pulling focus back.
+// A field closes on its check mark, on Enter, or when focus leaves it; it shows the value Save will
+// write, and nothing is written until Save. The URL closes on leaving only when it is a valid
+// address; an invalid one stays open and marked rather than pulling focus back. [B-598]
 document.getElementById('style-detail-name-input').addEventListener('blur', () => {
   if (document.getElementById('style-detail-name-input').style.display !== 'none') _commitDetailName();
 });
