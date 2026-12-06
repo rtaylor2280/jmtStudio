@@ -13067,7 +13067,8 @@ function extractMetadata(content) {
 }
 
 // ── Load content ───────────────────────────────────────
-function loadContent(rawContent, filePath) {
+// opts.holdFormerNames: the caller shows its own dialog first and runs the former-names review after it. [B-767]
+function loadContent(rawContent, filePath, opts = {}) {
   const { desc, board, version, created, updated, compiled, compileDuration, core, compiledOs, compiledBoard, compiledUsb, compiledAddons, flashed, boardSn, usb, port, configId, common, slotPacks, clean } = extractMetadata(rawContent);
   // Slot assignments live in window state during the session (file-state is
   // generated at save time via injectMetadata). Seeded from the loaded file's
@@ -13253,7 +13254,7 @@ function loadContent(rawContent, filePath) {
   window.resetBuildStatusForFileLoad?.();
   // A font folder this config names that is a library font's former name. [B-561]
   // The same review covers a style the Style Library renamed: one review, never two. [B-656]
-  setTimeout(() => { window._sfCheckConfigFormerNames?.(); }, 0);
+  if (!opts.holdFormerNames) setTimeout(() => { window._sfCheckConfigFormerNames?.(); }, 0);
   // Styles beside a config come in only through the Proffie SD card read. Opening a config any other
   // way just opens it: a styles file beside a working config is often older than the library. [B-766]
 }
@@ -15156,7 +15157,9 @@ async function _sdOpenConfigCopy(name, filePath) {
     } catch { /* the config still opens; its styles can be appended by hand */ }
   }
 
-  loadContent(_configText, null);
+  // With a styles summary to show, the former-names review waits for its Done: one dialog at a time. [B-767]
+  const _summarize = _stylesMergeChangedSomething(_stylesMerge);
+  loadContent(_configText, null, { holdFormerNames: _summarize });
   // Suggest the card's config name for the eventual Save As.
   const base = String(name || 'config').replace(/\.[^.]+$/, '').trim();
   if (base) { const fn = document.getElementById('input-filename'); if (fn) fn.value = base; }
@@ -15169,8 +15172,9 @@ async function _sdOpenConfigCopy(name, filePath) {
   // that scrolls away.
   // A card carrying Studio's styles file brought in a config AND its styles, so it ends with the
   // styles summary, the eject riding it (pressed already when they chose Eject and open). [B-761]
-  if (_stylesMergeChangedSomething(_stylesMerge)) {
+  if (_summarize) {
     await _showStylesMergeSummary(_stylesMerge, { title: `Opened ${name}`, ejectSource: filePath, ejectAuto: _wantEject, from: 'the card', config: true });
+    window._sfCheckConfigFormerNames?.();
   } else if (_wantEject && window._sfOfferEjectInToast) {
     await window._sfOfferEjectInToast(filePath, `Opened ${name}`, 'from', true, null, '');
   }
