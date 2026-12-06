@@ -61579,8 +61579,29 @@ require(['vs/editor/editor.main'], function () {
       window._sfSdExportDialog = async (o) => {
         const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
         const fmt = (n) => (typeof _sfFmtBytes === 'function' ? _sfFmtBytes(n || 0) : `${Math.round((n || 0) / 1e6)} MB`);
-        hideBusy();   // the click's "Preparing SD Export…" hands over to this dialog
         const cards = (_sfCardState.cards || []).slice();
+        // EVERY CARD IS CHECKED BEFORE ANYTHING OPENS, while "Preparing SD Export…" shows. [B-762] A card
+        // in a format the board cannot read is refused from the card list alone; the rest by the export's own checks. With no
+        // card that can be used, a box says so and the dialog never opens; with some, the refused
+        // ones are greyed in the list with their reason on hover.
+        const _refusalOf = (c) => {
+          // Main marks a card the board cannot read (cardPresence.unreadableByBoard) with its advice.
+          if (c.formatAdvice) return Promise.resolve({ short: `is ${c.fileSystem}`, detail: c.formatAdvice });
+          return _sfCardRefusal(c.mountPath);
+        };
+        const pre = new Map(await Promise.all(cards.map(async (c) => [c.mountPath, await _refusalOf(c)])));
+        hideBusy();   // the click's "Preparing SD Export…" hands over to this dialog
+        if (cards.length && !cards.some((c) => !pre.get(c.mountPath))) {
+          const one = cards.length === 1;
+          await promptConfirm({
+            title: 'No suitable card',
+            messageHtml: (one ? 'This card can’t be used for SD Export:' : 'None of these cards can be used for SD Export:')
+              + cards.map((c) => `<div style="margin-top:8px;"><strong>${esc(_sfCardName(c))}</strong>: ${esc(pre.get(c.mountPath).detail)}</div>`).join(''),
+            confirmText: 'OK', confirmKind: 'primary', hideCancel: true,
+          });
+          window._sfRecheckCards();
+          return null;
+        }
         if (cards.length === 0) {
           await promptConfirm({
             title: 'No SD card found',
@@ -61746,7 +61767,8 @@ require(['vs/editor/editor.main'], function () {
           list.forEach(c => checkCard(c, seq));
         };
         const checkCard = (c, seq) => {
-          _sfCardRefusal(c.mountPath).then(async (reason) => {
+          // The first render uses the checks made before the dialog opened; a card arriving later is checked here.
+          (seq === 1 && pre.has(c.mountPath) ? Promise.resolve(pre.get(c.mountPath)) : _refusalOf(c)).then(async (reason) => {
             verdict.set(c.mountPath, reason);
             if (!open || seq !== renderSeq) return;
             const status = $('sf-sdx-status');
@@ -61759,18 +61781,8 @@ require(['vs/editor/editor.main'], function () {
                 opt.disabled = !!reason;
                 if (reason && sel.value === c.mountPath) { sel.value = ''; st.card = ''; }
               }
-              // A tooltip on a dropdown entry is not reliable everywhere, so the refusal's own words
-              // are also written under the dropdown, one paragraph per card that cannot be used.
-              if (status && reason) {
-                const para = document.createElement('div');
-                para.style.marginTop = '6px';
-                const b = document.createElement('strong');
-                b.textContent = _sfCardName(c) + ': ';
-                para.appendChild(b);
-                para.appendChild(document.createTextNode(reason.detail));
-                status.appendChild(para);
-                status.style.display = '';
-              }
+              // A card that cannot be used is greyed with its reason on hover; the card in use is
+              // what the dialog is about, so the others get no paragraph. [B-762]
             } else if (status) {
               status.textContent = reason ? reason.detail : '';
               status.style.display = reason ? '' : 'none';
