@@ -29,7 +29,7 @@ check('no library, tab hidden: not built', run({ tabDisplay: 'none' }).inits ===
 r = run({ noMonaco: true });
 check('editor not loaded yet: waits for it', r.inits === 0 && r.timers === 1, JSON.stringify(r));
 check('runs when the splash ends, and on the safety timeout', /onSplashDismissed\?\.\(\(\) => \{ hide\(\); _scheduleStylesPreload\(\); \}\);/.test(html)
-  && /setTimeout\(\(\) => \{ hide\(\); _scheduleStylesPreload\(\); \}, 6000\);/.test(html));
+  && /setTimeout\(async \(\) => \{[\s\S]{0,200}?hide\(\); _scheduleStylesPreload\(\);\s*\}, 6000\);/.test(html));
 check('the first real visit rebuilds, once, for the in-use marks', /if \(stylesView\.dataset\.preloaded\) \{\s*delete stylesView\.dataset\.preloaded;\s*if \(_stylesViewMode === 'visual'\) _buildStylesVisual\(\);/.test(html));
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
