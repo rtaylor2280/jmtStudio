@@ -105,7 +105,9 @@ function addRecentFile(filePath) {
 // back to the stock Electron atom without it.
 const WINDOW_ICON =
     process.platform === 'win32' ? { icon: path.join(__dirname, 'assets', 'icon.ico') }
-  : process.platform === 'linux' ? { icon: path.join(__dirname, 'assets', 'logo.png') }
+  // Linux sends the icon to the X server as raw pixels: the 4267 px logo was a 72 MB request,
+  // refused for every window. 512 px is 1 MB. [B-719]
+  : process.platform === 'linux' ? { icon: path.join(__dirname, 'assets', 'logo-512.png') }
   : {};
 
 let win;
@@ -1374,7 +1376,7 @@ ipcMain.handle('template:import', async () => {
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths.length) {
-      return { ok: false, cancelled: true };
+      return { ok: false, canceled: true };
     }
     const sourcePath = res.filePaths[0];
     const raw        = fs.readFileSync(sourcePath, 'utf8');
@@ -2190,7 +2192,7 @@ ipcMain.handle('bulkImport:scan', async (_, { rootDir } = {}) => {
 //   2. The `finally` set the pointer to null. So when the OLD run finally ended it wiped the
 //      pointer belonging to the NEW one, disarming that too.
 //
-// Observed 2026-09-18: the user cancelled a 136-source import and the probe kept naming new sources for
+// Observed 2026-09-18: the user canceled a 136-source import and the probe kept naming new sources for
 // eight more minutes, marching alphabetically past the cancel point, while the modal was gone and
 // the library was being written. It could see nothing at all.
 //
@@ -2216,7 +2218,7 @@ ipcMain.handle('bulkImport:run', async (e, { plan } = {}) => {
         onProgress: (payload) => {
           try { e.sender.send('bulkImport:progress', payload); } catch {}
         },
-        shouldCancel: () => myToken.cancelled,
+        shouldCancel: () => myToken.canceled,
       },
     );
     return result;
@@ -2230,7 +2232,7 @@ ipcMain.handle('bulkImport:run', async (e, { plan } = {}) => {
 // Cancels EVERY live run, not just the most recent. If a previous run is somehow still going,
 // the user's click should reach it too — that is the whole failure this replaces. [B-413]
 ipcMain.handle('bulkImport:cancel', () => {
-  return { ok: true, cancelled: _bulkGate.cancelAll() };
+  return { ok: true, canceled: _bulkGate.cancelAll() };
 });
 
 // ANALYZE phase: stage every planned source (zip + hash + dedup, no meta yet)
@@ -2238,9 +2240,9 @@ ipcMain.handle('bulkImport:cancel', () => {
 // same progress event + cancel token as run.
 ipcMain.handle('bulkImport:analyze', async (e, { plan } = {}) => {
   // [B-398] The freeze the user screenshotted was during ANALYZE. Flush on the way out so the log
-  // exists even if the run is cancelled or fails.
+  // exists even if the run is canceled or fails.
   // [B-413] Same guard as run: analyze stages and hashes into the store, so two at once is two
-  // writers. This is the one it actually hit — a cancelled analyze that never stopped, then a
+  // writers. This is the one it actually hit — a canceled analyze that never stopped, then a
   // second analyze started on top of it.
   const _analyzeToken = _bulkGate.begin();
   if (!_analyzeToken) {
@@ -2257,7 +2259,7 @@ ipcMain.handle('bulkImport:analyze', async (e, { plan } = {}) => {
       { plan, userData: app.getPath('userData') },
       {
         onProgress: (payload) => { try { e.sender.send('bulkImport:progress', payload); } catch {} },
-        shouldCancel: () => myToken.cancelled,
+        shouldCancel: () => myToken.canceled,
       },
     );
     return result;
@@ -2313,7 +2315,7 @@ ipcMain.handle('bulkImport:enrichGuided', async (e, { plan } = {}) => {
         onProgress: (payload) => {
           try { e.sender.send('bulkImport:enrichProgress', payload); } catch {}
         },
-        shouldCancel: () => myToken.cancelled,
+        shouldCancel: () => myToken.canceled,
       },
     );
   } catch (err) {
@@ -2324,7 +2326,7 @@ ipcMain.handle('bulkImport:enrichGuided', async (e, { plan } = {}) => {
 });
 
 ipcMain.handle('bulkImport:enrichCancel', () => {
-  return { ok: true, cancelled: _enrichGate.cancelAll() };
+  return { ok: true, canceled: _enrichGate.cancelAll() };
 });
 
 // Read one file out of an in-place (not-yet-imported) source — folder OR
@@ -2779,7 +2781,7 @@ ipcMain.handle('attachments:pickFile', async () => {
 // throws the partial away - the rule: *"if I decide I don't want it, you just throw away all the
 // partial bytes. We don't need it."*
 const _attachGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('attachments:addCancel', () => ({ ok: true, cancelled: _attachGate.cancelAll() }));
+ipcMain.handle('attachments:addCancel', () => ({ ok: true, canceled: _attachGate.cancelAll() }));
 
 ipcMain.handle('attachments:addToSources', async (e, { filePath, label, uuids } = {}) => {
   const token = _attachGate.begin();
@@ -2788,7 +2790,7 @@ ipcMain.handle('attachments:addToSources', async (e, { filePath, label, uuids } 
       app.getPath('userData'),
       { filePath, label, uuids: uuids || [] },
       {
-        shouldStop: () => token.cancelled,
+        shouldStop: () => token.canceled,
         // A re-attach of an already-stored receipt still costs ONE full read - the id IS the
         // content hash, so there is no way to know it is stored without reading it. That read is
         // now streamed and cancellable, which is the part that matters.
@@ -3066,7 +3068,7 @@ function _sfExportProgressEmitter(event) {
   };
 }
 
-// ── Cancelling an export ────────────────────────────────────── [B-005 item 4, 2026-09-19]
+// ── Canceling an export ────────────────────────────────────── [B-005 item 4, 2026-09-19]
 //
 // THE EXIT IS THE HAZARD, NOT THE WAIT. Hit on a real export: 109 MB to a card over
 // mass storage, sat at 32.3 MB after two minutes, and "the only way out is potentially damaging -
@@ -3083,7 +3085,7 @@ function _sfExportProgressEmitter(event) {
 // is written up at the top of bulkImportGate.js, where it happened twice, which is also why this
 // reuses that tested module instead of keeping its own copy of the state.
 const _exportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('export:cancel', () => ({ ok: true, cancelled: _exportGate.cancelAll() }));
+ipcMain.handle('export:cancel', () => ({ ok: true, canceled: _exportGate.cancelAll() }));
 
 // Every export handler wears the same three lines: take a token, hand `shouldStop` to the work,
 // retire only your own token. Wrapped here so no door has to remember the order - and so `end()`
@@ -3107,7 +3109,7 @@ async function _withExportCancel(run, opts = {}) {
   token.boardCard = !!opts.boardCard;
   token.wrote = { files: 0, bytes: 0 };
   try {
-    return await run(() => !!(token && token.cancelled), token);
+    return await run(() => !!(token && token.canceled), token);
   } finally {
     _exportGate.end(token);
   }
@@ -3145,7 +3147,7 @@ async function _withExportCancel(run, opts = {}) {
 // were edited in place. That is the same split the deferral was designed around, and it is why
 // this is a saving rather than a re-shuffle.
 // `reportProgress` sends each destination file it has to read, as "<font> · <file>", on the byte
-// progress channel, and the plan can be cancelled through the export gate. [B-640]
+// progress channel, and the plan can be canceled through the export gate. [B-640]
 ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, reportProgress } = {}) =>
   _withExportCancel(async (shouldStop) => {
   try {
@@ -3160,7 +3162,7 @@ ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, repo
     const emit = reportProgress ? _sfByteProgressEmitter(event) : null;
     for (const name of names) {
       await breathe();
-      if (shouldStop()) return { ok: false, cancelled: true };
+      if (shouldStop()) return { ok: false, canceled: true };
       let p = null;
       const _k = (known && Array.isArray(known[name]) && known[name].length)
         ? new Map(known[name]) : null;
@@ -3171,7 +3173,7 @@ ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, repo
         p = await soundFontEntries.planFolderWrite(userData, name, destDir,
           { known: _k, listings, shouldStop, onBytes });
       } catch {}
-      if (shouldStop()) return { ok: false, cancelled: true };
+      if (shouldStop()) return { ok: false, canceled: true };
       // A FONT THAT CANNOT BE PLANNED IS NOT AN ERROR HERE. It falls through to planning
       // itself inside the export, exactly as it did before any of this existed, and its bar
       // contribution stays the caller's whole-font estimate. Refusing the whole export because
@@ -3193,7 +3195,7 @@ ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, repo
 // it crosses the IPC boundary; the module rebuilds the Map.
 ipcMain.handle('entries:exportToFolder', async (event, { name, destDir, mode, syncManifest, priorObserved, plan, boardCard } = {}) => {
   // THIS ONE HANDLER IS TWO OF THE DOORS. The right-click "Export font folder…" calls it once;
-  // the REGULAR card export loops it, once per font. So cancelling here covers both, and the
+  // the REGULAR card export loops it, once per font. So canceling here covers both, and the
   // bulk run stops at a font boundary as well as a file boundary. [B-005 item 4]
   //
   // `boardCard` COMES FROM THE RENDERER'S PREFLIGHT AND IS NOT RE-MEASURED. [B-005 item 4]
@@ -3274,16 +3276,16 @@ ipcMain.handle('common:nameInUse', (_, { name, excludeUuid } = {}) => {
 });
 
 // ── The Common Folders import cancel ────────── [B-424]
-// It was never that this door COULD NOT be cancelled - `importSource` has taken a `shouldStop`
+// It was never that this door COULD NOT be canceled - `importSource` has taken a `shouldStop`
 // since [B-462] and nobody connected one. Non-exclusive gate, like the export and link ones.
 const _commonImportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('common:importCancel', () => ({ ok: true, cancelled: _commonImportGate.cancelAll() }));
+ipcMain.handle('common:importCancel', () => ({ ok: true, canceled: _commonImportGate.cancelAll() }));
 
 ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf } = {}) => {
   const token = _commonImportGate.begin();
   try {
     return await soundFontCommon.importCommonFromFolder(
-      app.getPath('userData'), folderPath, name, undefined, () => token.cancelled,
+      app.getPath('userData'), folderPath, name, undefined, () => token.canceled,
       { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
   }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
@@ -3317,7 +3319,7 @@ ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource
   try {
     const ud = app.getPath('userData');
     const r = await soundFontCommon.importCommonFromZip(
-      ud, zipPath, name, undefined, () => token.cancelled,
+      ud, zipPath, name, undefined, () => token.canceled,
       { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
     // The page the in-app browser downloaded from becomes the source's Download, when it has none.
     // [B-487] It was the Link until 2026-10-21; Link is the public "learn more or get it" field the
@@ -3462,7 +3464,7 @@ ipcMain.handle('dialog:selectPicture', async () => {
     properties: ['openFile'],
     filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
   });
-  if (!r.filePaths || !r.filePaths.length) return { ok: false, cancelled: true };
+  if (!r.filePaths || !r.filePaths.length) return { ok: false, canceled: true };
   return { ok: true, filePath: r.filePaths[0] };
 });
 // AN IMAGE IS STORED AS PNG, so it is ready to convert for a color display. [B-530]
@@ -3561,7 +3563,7 @@ ipcMain.handle('sources:setPicture', async (_, { uuid, filePath } = {}) => {
         properties: ['openFile'],
         filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
       });
-      if (!r.filePaths || !r.filePaths.length) return { ok: false, cancelled: true };
+      if (!r.filePaths || !r.filePaths.length) return { ok: false, canceled: true };
       p = r.filePaths[0];
     }
     return await soundFontAttachments.setSourcePicture(app.getPath('userData'), uuid, p);
@@ -3701,7 +3703,7 @@ ipcMain.handle('common:exportAsZip', async (event, { uuid, destPath } = {}) => {
 
 ipcMain.handle('common:exportToFolder', async (event, { uuid, destDir, mode, targetName, priorObserved, boardCard } = {}) => {
   // `boardCard` and the running tally ride through exactly as they do for the font export,
-  // so a cancelled voice pack gets the same offer instead of a silent per-file delete across
+  // so a canceled voice pack gets the same offer instead of a silent per-file delete across
   // the bridge. Established by the renderer's preflight; never re-measured here. [B-005 item 4]
   return _withExportCancel(async (shouldStop, token) => {                // [B-005 item 4]
     try {
@@ -3877,7 +3879,7 @@ ipcMain.handle('soundFonts:recordFolderAt', async (event, { name, destDir } = {}
 // [B-402] THE ONE WRITER. Every compare and every export now RETURNS what it learned; the
 // renderer accumulates it across the whole operation and commits here, once, at the end.
 // `items` is { itemName: [[relPath,[size,mtime,hash]], ...] } because Maps do not survive IPC.
-// A cancelled operation simply never calls this, which is the whole point: a question leaves
+// A canceled operation simply never calls this, which is the whole point: a question leaves
 // nothing behind, and a completed operation records everything it saw — including items it only
 // LOOKED at, which the per-item write used to drop.
 // Whether the destination carries a usable sync manifest: 'ok', 'absent', 'unreadable' or
@@ -4294,7 +4296,7 @@ ipcMain.handle('voicepack:install', async (_, { id } = {}) => {
 // with its original name, walking collisions through a " (N)" tail so
 // nothing gets silently overwritten. Returns the list of written paths.
 // A THIN REGISTRATION OVER AN IMPL FUNCTION, and the shape is the point: this handler has a
-// dozen early returns (cancelled picker, refused program, tooBig, slowWrite, probe), and a token
+// dozen early returns (canceled picker, refused program, tooBig, slowWrite, probe), and a token
 // taken at the top of it would leak out of every one of them. A leaked token is not harmless -
 // it stays in the gate's set, so the NEXT cancel reports work it is not really stopping. One
 // wrapper, one finally, every exit covered. [B-005 item 4]
@@ -4495,7 +4497,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
           ? (insidePath.endsWith('/') ? insidePath : insidePath + '/')
           : '';
         for (const entry of inside) {
-          if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+          if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
           if (entry.isDir) continue;
           const innerFlat = entry.fileName.slice(innerZipPath.length + 1);
           const innerRel = insidePrefix ? innerFlat.slice(insidePrefix.length) : innerFlat;
@@ -4520,7 +4522,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       const all = await source.listAll();
       const prefix = subPath.endsWith('/') ? subPath : subPath + '/';
       for (const entry of all) {
-        if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+        if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
         if (entry.isDir) continue;
         if (!entry.fileName.startsWith(prefix)) continue;
         const innerRel = entry.fileName.slice(prefix.length);
@@ -4539,7 +4541,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       ? path.join(userData, 'soundFonts', 'library', id)
       : path.join(userData, 'soundFonts', 'common', id, 'files');
     const srcAbs = path.join(root, subPath);
-    // A SYNCHRONOUS WALK CANNOT BE CANCELLED, AND IT FROZE THE APP. [B-005 item 4]
+    // A SYNCHRONOUS WALK CANNOT BE CANCELED, AND IT FROZE THE APP. [B-005 item 4]
     //
     // This used to be `copyFileSync` inside a `readdirSync` loop - not one await anywhere in it.
     // Main's event loop never yielded, so the `export:cancel` IPC could not even be DELIVERED
@@ -4554,7 +4556,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
     // FIXED BY DELETING IT rather than sprinkling awaits. copyTreeWithProgress is the shared
     // async copier that fonts and voice packs already use - it awaits a streamed copy per file,
     // so it yields between files by construction, and it ALREADY carries the shouldStop check at
-    // the top of its loop. That is why cancelling a font export worked while this one hung.
+    // the top of its loop. That is why canceling a font export worked while this one hung.
     const { copyTreeWithProgress } = require('./sfExportCopy');
     const _walkRefused = [];
     await copyTreeWithProgress(srcAbs, outRoot, {
@@ -4688,7 +4690,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       //
       // Seven other catches in this file normalise a stop to `{ ok: true, canceled: true }`;
       // this one returned `ok:false` with the cancellation as the error TEXT, so the funnel's
-      // error path rendered "Export failed / Export cancelled" with a blue primary button -
+      // error path rendered "Export failed / Export canceled" with a blue primary button -
       // an error dialog naming the user's own click as the fault. Cancel the SAME door with
       // more than one file selected and it correctly said "Export stopped / Nothing new was
       // copied." One gesture, two endings, decided by how many files were selected.
@@ -4975,7 +4977,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       if (_emit) _emit.onBytes({ done: _bDone, total: _bTotal, name: baseName });
     } catch (err) {
       // A CANCEL IS NOT A FAILURE, and this catch would have filed it as one. The tree walk
-      // throws to stop, and landing in here would have added "Export cancelled" to the failed
+      // throws to stop, and landing in here would have added "Export canceled" to the failed
       // list - so stopping an export would have ended in a red "some files failed to export"
       // dialog naming the user's own click as the fault. [B-005 item 4]
       if (require('./sfExportCopy').isCancel(err)) { _canceled = true; break; }
@@ -4986,7 +4988,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
   if (_emit) { _emit.onBytes({ done: _bTotal, total: _bTotal, name: '' }); _emit.flush(); }
   Store.set('lastExportDir', destDir);
   // `written` STILL GOES BACK ON A CANCEL. Whole files landed; the user is owed a list of
-  // them, not a bare "cancelled". [B-005 item 4]
+  // them, not a bare "canceled". [B-005 item 4]
   return { ok: true, canceled: _canceled, written, failed, refused };
 }
 
@@ -5215,8 +5217,8 @@ ipcMain.handle('sfBackup:export', async (event, { opId, destPath, skipPaths = []
     // `teardownIncomplete` rides along. [B-420] It means the cancel deadline fired and the
     // archiver is STILL WRITING to the destination — so the renderer must not report a clean
     // finish and must not offer a safe eject on a card we are still holding open.
-    if (err && err.cancelled) {
-      return { ok: false, cancelled: true,
+    if (err && err.canceled) {
+      return { ok: false, canceled: true,
                residualPath: err.residualPath || null,
                teardownIncomplete: !!err.teardownIncomplete };
     }
@@ -5297,7 +5299,7 @@ ipcMain.handle('sfBackup:applyMerge', async (event, { opId, zipPath, plan } = {}
     return { ok: true, manifest: result.manifest, counts: result.counts,
              refused: (result && result.refused) || [] };
   } catch (err) {
-    if (err && err.cancelled) return { ok: false, cancelled: true };
+    if (err && err.canceled) return { ok: false, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   } finally {
     _sfBackupOps.delete(opId);
@@ -5329,7 +5331,7 @@ ipcMain.handle('sfBackup:applyReplace', async (event, { opId, zipPath } = {}) =>
     return { ok: true, manifest: m, counts: result && result.counts,
              refused: (result && result.refused) || [] };
   } catch (err) {
-    if (err && err.cancelled) return { ok: false, cancelled: true };
+    if (err && err.canceled) return { ok: false, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   } finally {
     _sfBackupOps.delete(opId);
@@ -5582,7 +5584,7 @@ ipcMain.handle('sources:exportToDownloads', async (event, { uuid, destDir, forma
     return { ok: true, ...result, curation };
   } catch (err) {
     // A cancel is an outcome, not a failure. Without this the user's own click came back as
-    // a red "Export failed: Export cancelled". [B-005 item 4]
+    // a red "Export failed: Export canceled". [B-005 item 4]
     if (require('./sfExportCopy').isCancel(err)) return { ok: true, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   }
@@ -5779,7 +5781,7 @@ ipcMain.handle('sources:exportManyToDownloads', async (event, { items = [], dest
   const exported = [];
   try {
     for (const it of sized) {
-      if (shouldStop && shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+      if (shouldStop && shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
       currentLabel = it.label || it.uuid;
       currentIndex = sized.indexOf(it) + 1;
       currentSourceBytes = it.bytes;
@@ -5962,18 +5964,18 @@ ipcMain.handle('dialog:pickExportDir', async (_, { title } = {}) => {
 // Non-exclusive, like the export gate: the import modal already prevents two at once, and
 // refusing a second link import would be a new failure mode in place of a cancel.
 const _linkImportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('linkImport:cancel', () => ({ ok: true, cancelled: _linkImportGate.cancelAll() }));
+ipcMain.handle('linkImport:cancel', () => ({ ok: true, canceled: _linkImportGate.cancelAll() }));
 // THE BROWSER CAPTURE NEEDS ITS OWN CANCEL, AND A FLAG GATE CANNOT DO IT. [B-424] The headless
-// tier polls `shouldStop` between chunks, so a cancelled token is enough. This tier owns an Electron
+// tier polls `shouldStop` between chunks, so a canceled token is enough. This tier owns an Electron
 // DownloadItem and a BrowserWindow - stopping it means calling `item.cancel()` on that object, which
 // a flag cannot reach. Hence a direct hook rather than a gate.
 // One capture at a time, which matches the door: the import modal runs one link at a time.
 let _linkBrowserCancel = null;
 ipcMain.handle('linkImport:browserCancel', () => {
   const hook = _linkBrowserCancel;
-  if (!hook) return { ok: true, cancelled: false };
+  if (!hook) return { ok: true, canceled: false };
   try { hook(); } catch {}
-  return { ok: true, cancelled: true };
+  return { ok: true, canceled: true };
 });
 
 ipcMain.handle('linkImport:start', async (event, { url } = {}) => {
@@ -5999,7 +6001,7 @@ ipcMain.handle('linkImport:start', async (event, { url } = {}) => {
     try {
       const r = await soundFontLinkImport.resolve(url, {
         onProgress,
-        shouldStop: () => token.cancelled,
+        shouldStop: () => token.canceled,
       });
       // [B-487] Which of the links followed the source keeps as its Download.
       if (r && r.ok) {
@@ -6645,10 +6647,10 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
     // in-app browser the user actually clicks Download in - was never wired. So the modal's Cancel
     // fell through to the generic close, which cancels the SOURCE-IMPORT gate (not started yet),
     // the download carried on to completion unwatched, and the renderer then handed the finished
-    // file straight to the importer. Found 2026-10-07 after three cancelled link imports each left
+    // file straight to the importer. Found 2026-10-07 after three canceled link imports each left
     // a fully committed source: 25 MB, 129 MB, 224 MB, then 23 MB.
     let dlItem = null;
-    let cancelled = false;
+    let canceled = false;
     let pageUrl = null;
     // [B-521] What the user saved from the right-click menu, handed back with the download.
     const picks = {};
@@ -6700,9 +6702,9 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
         // the cancel taking effect, so `state` is 'completed' and every success path runs as if
         // nothing happened. The bytes arriving does not un-ask the question - a stop was asked for, so
         // the file is dropped rather than handed to the importer.
-        if (cancelled) { await dropDestDir(); finish({ ok: false, cancelled: true }); return; }
+        if (canceled) { await dropDestDir(); finish({ ok: false, canceled: true }); return; }
         if (state !== 'completed') {
-          // The partial goes with it. A cancelled import keeps nothing.
+          // The partial goes with it. A canceled import keeps nothing.
           await dropDestDir();
           finish({ ok: false, message: `The download ${state}.` });
           return;
@@ -6738,17 +6740,17 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
       if (!(result && result.ok) && !dlItem) dropDestDir();
       resolve(result);
     };
-    // LIVE FOR THE WHOLE CAPTURE, including before a download exists. Cancelling at the browser
+    // LIVE FOR THE WHOLE CAPTURE, including before a download exists. Canceling at the browser
     // window (nothing downloading yet) has to close it and return, not wait for an item that may
     // never come.
     const cancelHook = () => {
-      cancelled = true;
-      // The item's own 'done' fires right after this with state 'cancelled'; it finds `settled`
+      canceled = true;
+      // The item's own 'done' fires right after this with state 'canceled'; it finds `settled`
       // already true and no-ops. Dropping the dir there rather than here avoids racing the file
       // handle that is still closing.
       try { if (dlItem) dlItem.cancel(); } catch {}
       if (!dlItem) dropDestDir();
-      finish({ ok: false, cancelled: true });
+      finish({ ok: false, canceled: true });
     };
     _linkBrowserCancel = cancelHook;
     ses.on('will-download', onWillDownload);
@@ -6887,7 +6889,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
 
 // ── Open in app browser, from the import review [B-521] ───────────────────────────────────────
 // The creator's site in the in-app browser, for capturing a Link, a Demo per font, or the page as a
-// PDF while the review is open. Each save goes straight to the review. Downloads here are cancelled:
+// PDF while the review is open. Each save goes straight to the review. Downloads here are canceled:
 // this window gathers details, it does not import.
 let _captureBrowser = null;
 let _captureImages = false;   // the opener takes pictures (the font and source windows; not import review yet)
@@ -7238,7 +7240,7 @@ ipcMain.handle('sources:discardCustomized', (_event, { curationTmp } = {}) => {
 // `exclusive: false`, like `_exportGate`: a cancel flags whatever is live at that instant,
 // and two imports running at once is a state the app already permits.
 const _importGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('sources:importCancel', () => ({ ok: true, cancelled: _importGate.cancelAll() }));
+ipcMain.handle('sources:importCancel', () => ({ ok: true, canceled: _importGate.cancelAll() }));
 
 ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metadata, forceNewSource, knownHash } = {}) => {
   const send = (payload) => {
@@ -7256,7 +7258,7 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
       onProgress: send,
       // The same shape `_withExportCancel` hands its runs: a predicate over this token, so
       // `sources:importCancel` flips it and the next checkpoint throws.
-      shouldStop: () => !!(_token && _token.cancelled),
+      shouldStop: () => !!(_token && _token.canceled),
       // Single-import door: customized fonts ride the review as rows and are
       // restored at Add to Library, checked rows only ([B-311], 2026-09-08).
       // The bulk door calls finalizePreparedSource directly and keeps its
@@ -7266,9 +7268,9 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
     });
   } catch (err) {
     // A cancel arrives here as a throw, AFTER `importSource`'s own catch has already removed the
-    // partial - so this only has to name the outcome. Reported as `cancelled` rather than as an
+    // partial - so this only has to name the outcome. Reported as `canceled` rather than as an
     // error, because a stop the user asked for is an outcome and not a failure.
-    if (err && err.name === 'ExportCancelled') return { ok: false, cancelled: true };
+    if (err && err.name === 'ExportCanceled') return { ok: false, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   } finally {
     _importGate.end(_token);
@@ -8808,7 +8810,7 @@ function _preferJmt(base) {
 // modal already prevents two at once, and refusing a second import would be a
 // new failure mode in place of a cancel.
 const _versionImportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('versions:importCancel', () => ({ ok: true, cancelled: _versionImportGate.cancelAll() }));
+ipcMain.handle('versions:importCancel', () => ({ ok: true, canceled: _versionImportGate.cancelAll() }));
 
 ipcMain.handle('proffieOS:importVersion', async (e, { sourcePath, versionName, proffieVersion }) => {
   // Resolved BEFORE the token is taken. It is a cached index read (measured at
@@ -8819,7 +8821,7 @@ ipcMain.handle('proffieOS:importVersion', async (e, { sourcePath, versionName, p
   const token = _versionImportGate.begin();
   try {
     return await proffie.importVersion(sourcePath, versionName, proffieVersion, core, {
-      shouldStop: () => token.cancelled,
+      shouldStop: () => token.canceled,
       onProgress: ({ copied }) => {
         try { e.sender.send('versions:importProgress', { copied }); } catch {}
       },
@@ -8859,7 +8861,7 @@ ipcMain.handle('versions:duplicate',  async (e, { name, newName }) => {
   const token = _versionImportGate.begin();
   try {
     return await proffie.duplicateVersion(name, newName, {
-      shouldStop: () => token.cancelled,
+      shouldStop: () => token.canceled,
       onProgress: ({ copied }) => {
         try { e.sender.send('versions:importProgress', { copied }); } catch {}
       },
@@ -8919,7 +8921,7 @@ ipcMain.handle('versions:export', async (_, name) => {
     properties: ['openDirectory', 'createDirectory'],
     buttonLabel: 'Export Here',
   });
-  if (canceled || !filePaths.length) return { ok: false, error: 'cancelled' };
+  if (canceled || !filePaths.length) return { ok: false, error: 'canceled' };
   const destFolder = filePaths[0];
   // An export to a folder the user picked never refuses because something is already there, and
   // never overwrites: it lands beside it as name_1, name_2, the way a browser handles downloading

@@ -303,7 +303,12 @@ const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
     /ipcMain\.handle\('entries:addImportAliases'[\s\S]{0,200}soundFontEntries\.addImportAliases\(/.test(mainSrc)
     && /addImportAliases:\s*\(params\)\s*=> ipcRenderer\.invoke\('entries:addImportAliases', params\)/.test(preSrc));
   check('renderer helper records, then re-runs the open config\'s lookup only when something was added',
-    /window\._sfRecordImportAliases = async \(pairs, \{ recheck = false \} = \{\}\) => \{[\s\S]{0,400}addImportAliases\(\{ pairs: list \}\)[\s\S]{0,120}\(recheck \|\| \(r && r\.ok && r\.added > 0\)\) setTimeout\(\(\) => \{ window\._sfCheckConfigFormerNames\?\.\(\); \}, 0\)/.test(html));
+    /window\._sfRecordImportAliases = async \(pairs, \{ recheck = false \} = \{\}\) => \{[\s\S]{0,400}addImportAliases\(\{ pairs: list \}\)[\s\S]{0,120}\(recheck \|\| \(r && r\.ok && r\.added > 0\)\) _sfQueueConfigNameCheck\(\)/.test(html));
+  // [B-705] The queued check runs only on the Config Manager with no dialog open, and switching
+  // to the Config Manager runs one that is waiting.
+  check('the queued check waits for the config tab and for open dialogs to close',
+    /function _sfRunPendingConfigNameCheck\(\) \{\s*if \(!_sfConfigNameCheckPending \|\| _activeTab !== 'config'\) return;[\s\S]{0,200}document\.querySelector\('\.modal-overlay\.active'\)[\s\S]{0,200}window\._sfCheckConfigFormerNames\?\.\(\);/.test(html)
+    && /if \(name === 'config'\) window\._sfRunPendingConfigNameCheck\?\.\(\);/.test(html));
   check('card import: quick and guided mark what goes in; closeModal records the rest, matched or same download',
     /for \(const s of fresh\) s\._willImport = true;/.test(html)
     && /for \(const r of guidedRows\) if \(r\.src\) delete r\.src\._willImport;/.test(html)

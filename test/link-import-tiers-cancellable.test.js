@@ -1,6 +1,6 @@
 // [B-424] EVERY LINK-IMPORT TIER WIRES A CANCEL. ANY CANCEL, AT ANY MOMENT, LEAVES NO ORPHAN.
 //
-// THE RULE, 2026-10-07, after four cancelled link imports each left a fully committed source
+// THE RULE, 2026-10-07, after four canceled link imports each left a fully committed source
 // (25 MB, 129 MB, 224 MB, 23 MB): *"it shouldn't matter when I click cancel. any cancel.. no orphan
 // ever."* Not "cancel during these phases" - any cancel.
 //
@@ -75,15 +75,15 @@ for (const t of TIERS) {
   if (runAt > -1) {
     const before = body.slice(0, runAt);
     // THE GUARD ITSELF, not merely the word. The first version of this check tested for
-    // `_biCancelling` anywhere above the import - which its own declaration satisfies - so deleting
+    // `_biCanceling` anywhere above the import - which its own declaration satisfies - so deleting
     // the guard still passed. The control below is what caught that, on the first run.
-    ok('a cancelled browser capture never reaches the importer',
-       /if\s*\(\s*_biCancelling\s*&&/.test(before),
-       'nothing between the capture returning and _sfRunImport tests whether the user cancelled, so '
+    ok('a canceled browser capture never reaches the importer',
+       /if\s*\(\s*_biCanceling\s*&&/.test(before),
+       'nothing between the capture returning and _sfRunImport tests whether the user canceled, so '
        + 'a download that COMPLETED in the gap is imported anyway - that is the orphan');
     ok('and the temp file goes back rather than being left behind',
        /linkImportCleanup/.test(before),
-       'the cancelled branch must return the captured file the same way the success path does');
+       'the canceled branch must return the captured file the same way the success path does');
   }
 }
 
@@ -95,19 +95,19 @@ for (const t of TIERS) {
   ok('the capture exposes a cancel hook', /_linkBrowserCancel\s*=/.test(body),
      'nothing registers a way to stop this capture');
   ok('the hook aborts the DownloadItem', /\.cancel\(\)/.test(body),
-     'a flag cannot stop an Electron download - the item itself must be cancelled');
+     'a flag cannot stop an Electron download - the item itself must be canceled');
   const doneAt = body.indexOf("once('done'");
   ok('the done handler is where expected', doneAt > -1);
   if (doneAt > -1) {
     const done = body.slice(doneAt, doneAt + 1800);
     const completedAt = done.indexOf("state !== 'completed'");
     ok('the cancel is checked BEFORE the completed/failed split',
-       /cancelled/.test(done) && done.indexOf('cancelled') < (completedAt > -1 ? completedAt : 1e9),
+       /canceled/.test(done) && done.indexOf('canceled') < (completedAt > -1 ? completedAt : 1e9),
        'a download that completes before the cancel lands takes the success path, and the bytes '
        + 'arriving does not un-ask the question');
   }
   ok('and the temp dir is dropped, not left', /dropDestDir\(\)/.test(body),
-     'a cancelled import keeps nothing - including the partial');
+     'a canceled import keeps nothing - including the partial');
   // VERIFIED REMOVAL, NOT A HOPEFUL ONE. The first cancel after the tier was wired came back
   // with no orphan source and an EMPTY `jmt-linkimport-*` still in temp: a plain rmSync with
   // `force: true` had removed the partial FILE and left the DIRECTORY, returning quietly. That is
@@ -127,28 +127,28 @@ ok('the renderer calls it', H.includes('electronAPI.linkImportBrowserCancel('));
 // A structural scan that reports clean is indistinguishable from one whose matcher stopped
 // matching. Both mutations recreate the shipped defect exactly.
 {
-  const mutated = h.replace('_biCancelling && r && r.ok', 'false && r && r.ok');
+  const mutated = h.replace('_biCanceling && r && r.ok', 'false && r && r.ok');
   ok('the guard mutation applied', mutated !== h,
      'anchor not found - the control below proves nothing');
   if (mutated !== h) {
     const at = mutated.indexOf('_sfBrowserImport = async');
     const body = mutated.slice(at, at + 6000);
     const before = body.slice(0, body.indexOf('_sfRunImport('));
-    ok('removing the cancel guard IS caught', !/if\s*\(\s*_biCancelling\s*&&/.test(before),
+    ok('removing the cancel guard IS caught', !/if\s*\(\s*_biCanceling\s*&&/.test(before),
        'check 2 would have passed the shipped bug');
   }
 }
 {
-  const mutated = m.replace('if (cancelled) { await dropDestDir(); finish({ ok: false, cancelled: true }); return; }', '');
+  const mutated = m.replace('if (canceled) { await dropDestDir(); finish({ ok: false, canceled: true }); return; }', '');
   ok('the main-side mutation applied', mutated !== m, 'anchor not found');
   if (mutated !== m) {
     const at = mutated.indexOf("ipcMain.handle('linkImport:browser'");
     const body = mutated.slice(at, at + 9000);
     const done = body.slice(body.indexOf("once('done'"), body.indexOf("once('done'") + 1800);
     const completedAt = done.indexOf("state !== 'completed'");
-    const stillGuarded = /cancelled/.test(done) && done.indexOf('cancelled') < (completedAt > -1 ? completedAt : 1e9);
+    const stillGuarded = /canceled/.test(done) && done.indexOf('canceled') < (completedAt > -1 ? completedAt : 1e9);
     ok('dropping the completed-download guard IS caught', !stillGuarded,
-       'check 3 would have passed a completed-but-cancelled download straight to the importer');
+       'check 3 would have passed a completed-but-canceled download straight to the importer');
   }
 }
 

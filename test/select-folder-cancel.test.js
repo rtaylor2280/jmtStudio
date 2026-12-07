@@ -8,7 +8,7 @@
 // between yielding and stopping, so this builds a tree and counts how far the walk gets.
 //
 // The measurement, bulk-importing a board card 2026-10-06: *"just finished... almost 6 min.
-// cancelled only a few seconds in."* This pass reads the leading bytes of EVERY file before a byte
+// canceled only a few seconds in."* This pass reads the leading bytes of EVERY file before a byte
 // is copied, and per-file open is the expensive operation over a board's USB mass storage.
 //
 // [B-462]
@@ -74,8 +74,8 @@ try {
        'the walk ran to completion with the predicate returning true - cancel does nothing here, '
        + 'which is the original defect');
     ok('it throws the shared cancel signal, not a bare Error',
-       !!(threw && threw.cancelled === true),
-       'the caller duck-types on `err.cancelled === true` to tell a cancel from a failure; '
+       !!(threw && threw.canceled === true),
+       'the caller duck-types on `err.canceled === true` to tell a cancel from a failure; '
        + 'anything else is reported to the user as a broken import');
     ok('it stops EARLY rather than finishing the walk first',
        calls <= 5 && calls < TOTAL,

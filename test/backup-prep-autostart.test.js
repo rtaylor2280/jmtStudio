@@ -56,7 +56,7 @@ console.log('backup-prep-autostart');
   // branch is not a behaviour change, and an assertion that goes red for one is pinning
   // punctuation rather than intent.
   ok('and the discarded result never reaches a dialog',
-     /if \(prepCancelled\)[^\n]*return;/.test(win),
+     /if \(prepCanceled\)[^\n]*return;/.test(win),
      'a red error over a screen they already dismissed is not an answer to "stop"');
 }
 
@@ -118,7 +118,7 @@ ok('the sentence names no number, so it never disagrees with the count on the bu
 // behaviour changed under it — first "move the mouse" when only clicks were listened for, then
 // "click anywhere" once nothing pauses the countdown at all. Both times the copy was the thing
 // lagging behind the code, which is the whole reason it is pinned here.
-ok('the copy names no cancelling gesture that does not exist',
+ok('the copy names no canceling gesture that does not exist',
    !/Move the mouse/.test(win) && !/stop the countdown/.test(win),
    'nothing pauses this countdown, so the status line must not imply anything does');
 

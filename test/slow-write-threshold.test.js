@@ -124,7 +124,7 @@ ok('garbage reads as not slow',              !D.isSlowWriteJob(null, undefined))
 // SPLIT OUT OF `isSlowWriteJob` ON 2026-10-04. The write warning went bytes-only on
 // measurement; the cleanup OFFER is about how long a DELETE takes, which is per-file round
 // trips across a board's USB bridge. Sharing one function would have turned the offer into an
-// unconditional delete for its founding case: a cancelled export leaving a few hundred small
+// unconditional delete for its founding case: a canceled export leaving a few hundred small
 // files on a card. This preserves dev-tested export behaviour EXACTLY - it is not a new
 // rule, and the delete cost has never actually been measured (see exportDestination.js).
 eq('SLOW_CLEANUP_MIN_FILES is 150', D.SLOW_CLEANUP_MIN_FILES, 150);
@@ -133,7 +133,7 @@ ok('cleanup trips on bytes alone',            D.isSlowCleanupJob(1, 100 * 1024 *
 ok('one under the cleanup count does not',   !D.isSlowCleanupJob(149, 0));
 ok('cleanup garbage reads as not slow',      !D.isSlowCleanupJob(null, undefined));
 // THE PAIR THAT PROVES THEY ARE DIFFERENT QUESTIONS. Same job, opposite answers: a
-// cancelled export of 200 small wavs is not slow to WRITE and is slow to REMOVE.
+// canceled export of 200 small wavs is not slow to WRITE and is slow to REMOVE.
 ok('200 files / 18 MB: write not slow',   !D.isSlowWriteJob(200, 18 * 1024 * 1024));
 ok('200 files / 18 MB: cleanup IS slow',   D.isSlowCleanupJob(200, 18 * 1024 * 1024));
 

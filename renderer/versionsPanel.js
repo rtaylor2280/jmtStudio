@@ -660,14 +660,14 @@ async function _vpRenderCoreSection(v, opts = {}) {
       `<span class="vp-wait-track"><div class="bm-bar-knightrider"></div></span>` +
       `<button class="vp-action-btn" id="vp-core-cancel">Cancel</button>`;
 
-    let cancelled = false;
+    let canceled = false;
     document.getElementById('vp-core-cancel')?.addEventListener('click', async () => {
-      cancelled = true;
+      canceled = true;
       const btn = document.getElementById('vp-core-cancel');
       // Was hand-rolled here; routed through the shared helper so this file has one
       // way of showing a working state. (2026-08-15)
       if (btn) btn.disabled = true;
-      _btnBusy(btn, 'Cancelling');
+      _btnBusy(btn, 'Canceling');
       const phaseEl = document.getElementById('vp-core-phase');
       if (phaseEl) phaseEl.textContent = 'Stopping and cleaning up…';
       const res = await window.electronAPI.cancelCoreInstall?.(pinned).catch(() => null);
@@ -695,7 +695,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
     // visible error before it settled. The pin is a one-line write and the
     // download is minutes, so the control has to be held for the long half.
     //
-    // Held rather than cancelled, deliberately. Aborting mid-install leaves a
+    // Held rather than canceled, deliberately. Aborting mid-install leaves a
     // partially written plugin tree, and there is no cleanup for that today -
     // refusing the change is honest, while a Cancel that strands a half tree
     // would be worse than the race it replaced. (2026-08-15)
@@ -726,20 +726,20 @@ async function _vpRenderCoreSection(v, opts = {}) {
       window.checkJmtPluginOffer?.();
       return;
     }
-    // A cancelled install is not a failure and must not be reported as one. The
+    // A canceled install is not a failure and must not be reported as one. The
     // killed CLI returns not-ok exactly like a real error would, so without this
     // the user's own deliberate stop came back as "Could not get the plugin."
     // Re-render instead: the tree is gone, so it lands on the honest
     // "not installed yet" state with an Install button. (2026-08-15)
-    if (cancelled) {
+    if (canceled) {
       // Put the pin back where it was. Choosing a plugin and downloading it are
       // ONE action from the user's side - the pick is what starts the download -
-      // so cancelling has to undo both halves. Leaving the pin on a plugin that
+      // so canceling has to undo both halves. Leaving the pin on a plugin that
       // is now provably absent is the state that made the toolbar lie.
       //
       // `revertTo` is null when the install came from the Install button rather
       // than from a change: there the pin was already what the user wanted and
-      // only the download was cancelled, so moving it would undo a decision they
+      // only the download was canceled, so moving it would undo a decision they
       // never revisited. (2026-08-15)
       if (revertTo && revertTo !== pinned) {
         try {
@@ -861,7 +861,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
 
     document.getElementById('vp-core-install')
       // No revertTo: this button installs the pin the user is already on, so
-      // cancelling stops a download without undoing a choice they did not just make.
+      // canceling stops a download without undoing a choice they did not just make.
       ?.addEventListener('click', () => doInstall(pinned));
   }
 
@@ -873,7 +873,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
   // showing a pin that predates the tools being present.
   if (opts.autoInstall && !current.installed) doInstall(current.pinned, opts.revertTo || null);
 
-  // Tracks the last committed selection so a cancelled or failed change can put
+  // Tracks the last committed selection so a canceled or failed change can put
   // the control back. Reassigned on success: a value captured once at render
   // would revert to the original choice after the second change, not the last.
   let previousValue = sel.value;
@@ -946,7 +946,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
     // Re-render rather than repaint: the newer-available line depends on what is
     // now pinned, and a stale one would claim an update exists after it is taken.
     // autoInstall, because reaching here means the user chose this core.
-    // The pin before this change, so a cancelled download can put it back. It
+    // The pin before this change, so a canceled download can put it back. It
     // has to travel through opts: the re-render replaces this closure, and
     // `previousValue` does not survive it.
     _vpRenderCoreSection(v, { autoInstall: true, revertTo: priorPin });
@@ -1587,7 +1587,7 @@ function _vpDuplicate(v) {
 
 async function _vpExport(v) {
   const result = await window.electronAPI.exportVersion(v.name);
-  if (!result.ok && result.error !== 'cancelled') {
+  if (!result.ok && result.error !== 'canceled') {
     // No native-alert fallback: this file is lazy-loaded from index.html
     // (index.html:33923), which defines promptError long before the panel exists.
     window.promptError('Export failed', result.error);

@@ -599,7 +599,7 @@ async function exportToFolderAdditive(userData, destDir, opts = {}) {
       onBytes ? ((n) => onBytes(n, name)) : null, shouldStop);
     return true;
   };
-  // ── Cancelling a tracks export ────────────────────────────────── [B-005 item 4]
+  // ── Canceling a tracks export ────────────────────────────────── [B-005 item 4]
   //
   // TRACKS DO NOT GET THEIR PARTIAL REMOVED, AND THAT IS A REAL DIFFERENCE, NOT AN
   // INCONSISTENCY. A font is a UNIT: half of one on a card mounts, lists, and then fails when a
@@ -629,8 +629,8 @@ async function exportToFolderAdditive(userData, destDir, opts = {}) {
     // A CANCEL IS AN OUTCOME, NOT A FAILURE, AND THIS CATCH IS WHERE IT WOULD HAVE
     // BECOME ONE. Interrupting mid-file means `copy` can now THROW where before it only
     // ever returned - and this handler stringifies anything it catches into `error`, so a
-    // user's own Cancel would have come back as a red "Export failed: Export cancelled".
-    // That is the exact failure `ExportCancelled` and `isCancel` exist to prevent, and
+    // user's own Cancel would have come back as a red "Export failed: Export canceled".
+    // That is the exact failure `ExportCanceled` and `isCancel` exist to prevent, and
     // adding a throw to a path with a catch-all is how it gets reintroduced. [B-005 item 4]
     if (require('./sfExportCopy').isCancel(err)) { _canceled = true; }
     else return { ok: false, error: String(err && err.message || err) };
@@ -675,7 +675,7 @@ async function exportToFolderAdditive(userData, destDir, opts = {}) {
     }
     _observed = [...observed];
   } catch {}
-  // THE MANIFEST IS STILL WRITTEN FOR WHAT LANDED. A cancelled export leaves real files at
+  // THE MANIFEST IS STILL WRITTEN FOR WHAT LANDED. A canceled export leaves real files at
   // the destination, and a manifest that does not mention them is how the next run re-hashes
   // work already done - [B-005] item 1's whole argument, which holds however an export ends.
   return { ok: true, canceled: _canceled, destPath: targetDir, added, replaced, kept,

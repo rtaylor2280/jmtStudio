@@ -115,7 +115,7 @@ const LIB = {
       const res = await entries.exportEntryToFolder(userData, 'Ahsoka', dest, 'replace', null,
         { syncManifest: false, shouldStop: () => (++n > after) });
       const now = readTree(font);
-      ok(`cancelled after ${after} checks: the folder is EXACTLY as it was`,
+      ok(`canceled after ${after} checks: the folder is EXACTLY as it was`,
          JSON.stringify(now) === JSON.stringify(before),
          'this is the rule the 708 MB incident produced, and until today nothing executed it.\n'
          + `       before=${JSON.stringify(before)}\n       after =${JSON.stringify(now)}`);

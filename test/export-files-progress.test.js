@@ -62,7 +62,7 @@ ok('the export helper was found', caller.length > 0);
      'the runner owns the bar now; a door raising its own is the drift the ratchet exists to stop');
   ok('the destination is handed to the backend',
      /destDir: pick\.destDir/.test(caller));
-  ok('cancelling at the picker does nothing at all',
+  ok('canceling at the picker does nothing at all',
      /if \(!pick \|\| !pick\.ok \|\| !pick\.destDir\) return;/.test(caller),
      'no modal, no work, no error — the user changed their mind');
   // RE-ANCHORED 2026-09-22, AND THE REASONING BEHIND IT WAS THE THING THAT WAS WRONG.
@@ -181,7 +181,7 @@ ok('the export helper was found', caller.length > 0);
   // a guard that returned early without them would trade one silence for another.
   ok('including once a cancel has been acknowledged',
      (si.match(/elapsedText \|\| ''/g) || []).length >= 2,
-     'the cancelling branch must keep painting the file and the clock, or "Stopping…" freezes');
+     'the canceling branch must keep painting the file and the clock, or "Stopping…" freezes');
 }
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nall export-files progress tests passed');

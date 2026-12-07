@@ -3,7 +3,7 @@
 // WHY THIS IS A GUARD AND NOT A COMMENT: THE SAME MECHANISM HAS NOW COST TWO DEFECTS,
 // and the second one shipped with the fix for the first one sitting eight lines above it.
 //
-//   2026-09-02  CANCEL side.  An export cancelled to a board card left the partial folder
+//   2026-09-02  CANCEL side.  An export canceled to a board card left the partial folder
 //               behind. `ws.destroy()` is asynchronous, the unlink raced the handle, and the
 //               caller's recursive remove lost the same race. Fixed by waiting for 'close'.
 //   2026-09-22  SUCCESS side. A completed export could not be ejected. Same handle, same
@@ -57,7 +57,7 @@ ok('sfExportCopy has no finish-resolve left anywhere',
 ok('the cancel path still waits for the handle before unlinking',
    /ws\.once\('close',\s*r\)/.test(copy),
    'dropPartial waits for close before unlink — this is the 2026-09-02 fix and removing it '
-   + 'brings back the partial folder left on a cancelled board-card export');
+   + 'brings back the partial folder left on a canceled board-card export');
 
 // ── 2. The zip writers ───────────────────────────────────────────────
 // THESE ARE THE CONTROL GROUP, AND THEY ARE WHY THE DIAGNOSIS HELD. All three already waited

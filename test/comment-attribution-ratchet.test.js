@@ -56,7 +56,7 @@ const PATTERNS = [
   /\bRyan\b/i,
   /\bhis [a-z]/i,
   /\bhim\b/i,
-  /\bhe (said|asked|caught|reported|found|hit|saw|wanted|chose|ruled|is|was|had|has|then|never|clicked|pressed|cancelled|selected|deleted|added|tested|noticed|spotted|flagged|refused|pushed|corrected|confirmed|rejected|overruled|accepted|argued|proposed|specified|excluded|meant|named|reached|confirms|chooses)\b/i,
+  /\bhe (said|asked|caught|reported|found|hit|saw|wanted|chose|ruled|is|was|had|has|then|never|clicked|pressed|canceled|selected|deleted|added|tested|noticed|spotted|flagged|refused|pushed|corrected|confirmed|rejected|overruled|accepted|argued|proposed|specified|excluded|meant|named|reached|confirms|chooses)\b/i,
 ];
 
 let files;

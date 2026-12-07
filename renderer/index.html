@@ -910,7 +910,7 @@
   .sf-entry-files-row.sd-corrupt .sf-entry-files-row-name { color: var(--c-danger-text); }
   .sf-entry-files-row .sd-corrupt-mark { color: var(--c-danger-text); font-size: 0.82rem; line-height: 1; flex-shrink: 0; margin-left: 3px; cursor: help; }
   /* [B-348] the folder-badge walk's status line: honest numbers + Cancel while
-     it runs, gone the moment it finishes or is cancelled (badges stay). */
+     it runs, gone the moment it finishes or is canceled (badges stay). */
   /* SD/guided doc viewer — reuses the SFL .sf-doc-viewer-* body styling. */
   .modal.sd-doc-modal { width: 720px; max-width: 96vw; height: min(80vh, 600px); display: flex; flex-direction: column; position: relative; padding-bottom: 16px; }
   #btn-open-empty, #btn-new-empty {
@@ -8575,7 +8575,7 @@ function promptUnsaved(msg, opts) {
 window.promptUnsaved = promptUnsaved;
 
 // Reusable confirm dialog using the in-app modal style (replaces window.confirm).
-// Resolves true if user confirms, false if cancelled or dismissed.
+// Resolves true if user confirms, false if canceled or dismissed.
 //   opts.title       — modal heading (default: 'Confirm')
 //   opts.message     — body text; newlines render as line breaks
 //   opts.confirmText — primary button label (default: 'OK')
@@ -9766,7 +9766,7 @@ window._sfExportCancelOpt = _sfExportCancelOpt;
 // See `_sfExportOutcome` and the eject helpers further down, beside the helpers they call.
 
 // A CANCEL IS AN OUTCOME, NOT A FAILURE - and it has to SAY what landed. Stopping halfway
-// leaves real files at the destination, and a bare "cancelled" makes the user go and look. The
+// leaves real files at the destination, and a bare "canceled" makes the user go and look. The
 // wording never apologises and never scolds: they asked for this.
 // Fonts and voice packs report the partial as REMOVED because the writer takes it back - half
 // a font mounts, lists, and then fails when a sound is called for. Tracks are independent files
@@ -9775,7 +9775,7 @@ window._sfExportCancelOpt = _sfExportCancelOpt;
 //
 // An "Export source first" export is a PRECONDITION of a delete. Stopping it correctly abandons
 // the delete too - and said nothing at all, so ticking a box that means "export, then delete" and
-// cancelling one half left the other half's fate invisible.
+// canceling one half left the other half's fate invisible.
 //
 // THE SILENCE WAS DELIBERATE BUT ONLY FOR THREE OF THE FOUR WAYS IN. `_sfRunSourceExport`
 // returns `{ok:false, canceled:true}` for a space refusal, for backing out of the slow-write
@@ -9793,7 +9793,7 @@ async function _sfExportStoppedNotice({ wrote = 0, removedPartial = false, what 
                                        restored = false, leftovers = [],
                                        blockedDelete = false } = {}) {
   const lines = [];
-  // THE RESTORE GOES FIRST, BECAUSE IT IS THE THING THEY ARE WORRIED ABOUT. Cancelling a
+  // THE RESTORE GOES FIRST, BECAUSE IT IS THE THING THEY ARE WORRIED ABOUT. Canceling a
   // REPLACE means the font that was already on the card was moved aside mid-operation. If the
   // notice opens with "nothing was copied", the honest question in the user's head - "so what
   // happened to the one that was there?" - goes unanswered by a message that had the answer.
@@ -11010,6 +11010,59 @@ const _sfTrackRenameEdits = (text, renameOf) => {
   return edits;
 };
 
+// A preset's TRACK after a rename, one edit per preset: a track inside a renamed font's folder
+// ("DarkBeskar/tracks/x.wav") gets the new folder ("Dark_Beskar/tracks/x.wav"), and a renamed shared
+// track gets its new file name. When the moved path is not a file in the renamed font, the one wav
+// there with the same file name is used (Quantum_Style_2 keeps it in track/, not tracks/); with none
+// or several, the moved path stays and the TRACK field shows it red. [B-729]
+async function _sfTrackEditsForRenames(text, fontTo, trackTo) {
+  let parsed;
+  try { parsed = presetParser.parsePresets(text); } catch { return []; }
+  const wavsOf = new Map();
+  const wavs = async (font) => {
+    if (wavsOf.has(font)) return wavsOf.get(font);
+    const out = [];
+    try {
+      const r = await window.electronAPI.listEntryFiles({ name: font });
+      const walk = (list, dir) => (list || []).forEach(f => {
+        const rel = dir ? `${dir}/${f.name}` : f.name;
+        if (f.isDir) walk(f.children, rel); else if (/\.wav$/i.test(f.name)) out.push(rel);
+      });
+      if (r && r.ok) walk(r.files, '');
+    } catch {}
+    wavsOf.set(font, out);
+    return out;
+  };
+  const edits = [];
+  for (const arr of (parsed?.arrays || [])) {
+    for (const p of (arr.presets || [])) {
+      if (!p || !p.trackRange || !p.track) continue;
+      let next = p.track;
+      const slash = next.indexOf('/');
+      const folder = slash > 0 ? next.slice(0, slash) : '';
+      const toFont = folder ? fontTo.get(folder.toLowerCase()) : null;
+      if (toFont) {
+        const rest = next.slice(slash + 1);
+        const files = await wavs(toFont);
+        const exact = files.find(f => f.toLowerCase() === rest.toLowerCase());
+        const base = _sfTrackBase(rest).toLowerCase();
+        const byName = files.filter(f => _sfTrackBase(f).toLowerCase() === base);
+        next = `${toFont}/${exact || (byName.length === 1 ? byName[0] : rest)}`;
+      }
+      const base = _sfTrackBase(next);
+      const toTrack = base && trackTo.size ? trackTo.get(base.toLowerCase()) : null;
+      if (toTrack) next = next.slice(0, next.length - base.length) + toTrack;
+      if (next === p.track) continue;
+      const r = p.trackRange;
+      edits.push({
+        range: { startLineNumber: r.startLine, startColumn: r.startCol + 1, endLineNumber: r.endLine, endColumn: r.endCol + 1 },
+        text: '"' + next + '"',
+      });
+    }
+  }
+  return edits;
+}
+
 // A preset's COMMON FOLDER, renamed: a shared folder after the font in its list ("Nomad;common") is
 // swapped and the font and the other folders are kept. Matched without case. [B-643]
 const _sfCommonRenameEdits = (text, renameOf) => {
@@ -11178,9 +11231,12 @@ async function _sfCheckConfigFormerNames() {
       _fontEdits = _sfFontListEdits(editor.getValue(), fontTo, commonTo);
     }
     // Style slots never overlap the font string or the track, so all three go in the one edit.
+    // A track inside a renamed font's folder moves with it, in the same track edit. [B-729]
+    const _trackEdits = (trackTo.size || fontTo.size)
+      ? await _sfTrackEditsForRenames(editor.getValue(), fontTo, trackTo) : [];
     const edits = [
       ..._fontEdits,
-      ...(trackTo.size ? _sfTrackRenameEdits(editor.getValue(), (x) => trackTo.get(x.toLowerCase()) || null) : []),
+      ..._trackEdits,
       ...(styleTo.size ? _styleRenameEdits(editor.getValue(), styleTo).edits : []),
     ];
     if (edits.length) _sfApplyFontRenameEdits(edits);
@@ -11204,8 +11260,29 @@ window._sfRecordImportAliases = async (pairs, { recheck = false } = {}) => {
   if (!list.length && !recheck) return;
   let r = null;
   if (list.length) { try { r = await window.electronAPI.addImportAliases({ pairs: list }); } catch {} }
-  if (recheck || (r && r.ok && r.added > 0)) setTimeout(() => { window._sfCheckConfigFormerNames?.(); }, 0);
+  if (recheck || (r && r.ok && r.added > 0)) _sfQueueConfigNameCheck();
 };
+
+// The config-name check after an import runs when the config is in view with nothing over it:
+// on the next visit to the Config Manager, or, when the import ran from there, once its dialogs
+// have closed. Never over an open import summary. [B-705]
+let _sfConfigNameCheckPending = false;
+let _sfConfigNameCheckTimer = null;
+function _sfQueueConfigNameCheck() {
+  _sfConfigNameCheckPending = true;
+  _sfRunPendingConfigNameCheck();
+}
+function _sfRunPendingConfigNameCheck() {
+  if (!_sfConfigNameCheckPending || _activeTab !== 'config') return;
+  clearTimeout(_sfConfigNameCheckTimer);
+  if (document.querySelector('.modal-overlay.active')) {
+    _sfConfigNameCheckTimer = setTimeout(_sfRunPendingConfigNameCheck, 400);
+    return;
+  }
+  _sfConfigNameCheckPending = false;
+  window._sfCheckConfigFormerNames?.();
+}
+window._sfRunPendingConfigNameCheck = _sfRunPendingConfigNameCheck;
 
 // One row per renamed font folder: Update (default), Ignore, or Not this font. A row two or more
 // fonts once had picks the font from a dropdown, and its third choice is None of these. Resolves to
@@ -13953,7 +14030,7 @@ async function guardUnsaved(msg) {
   if (!hasUnsavedWork()) return true;
   const choice = await promptUnsaved(msg, { saveAs: true });
   if (choice === 'cancel')  return false;
-  // Treat a cancelled Save / Save As (user dismissed the file picker, or write
+  // Treat a canceled Save / Save As (user dismissed the file picker, or write
   // failed) the same as Cancel — don't let the surrounding action proceed under
   // the assumption that the file got saved.
   if (choice === 'save')    return await doSave();
@@ -14045,7 +14122,7 @@ function _restoreFilenameReadonly() {
 async function doOpen() {
   if (isElectron) {
     // PICK FIRST, GUARD SECOND, and the order is the whole point. The guard used to
-    // run before the picker, so cancelling the picker left the user having already
+    // run before the picker, so canceling the picker left the user having already
     // saved - or DISCARDED - for a switch that then never happened. Discard is
     // destructive and it was firing for nothing.
     // Every other way of leaving a config (Close, a favourite, the filename
@@ -14055,7 +14132,7 @@ async function doOpen() {
     // same words - it just has to ask about a switch that is actually going to
     // happen. (Found in a dev test, 2026-08-30. [B-240])
     const res = await window.electronAPI.openFile();
-    if (!res) return;                       // picker cancelled - nothing has changed
+    if (!res) return;                       // picker canceled - nothing has changed
     if (!await guardUnsaved('Save current file before opening another?')) return;
     loadContent(res.content, res.filePath);
   } else {
@@ -14141,19 +14218,19 @@ window.hideBusy = hideBusy;
 // in a little over that flashed the card for a moment.) No minimum display:
 // the modal replaces the card at once, and a hold at a handover is the documented flash bug
 // (ui-conventions, "A minimum-display floor ... becomes a bug at this seam").
-// Resolves { cancelled } - true when the card's Cancel was pressed.
+// Resolves { canceled } - true when the card's Cancel was pressed.
 const BUSY_DELAY_MS = 400;
 async function waitWithBusy(promises, text) {
-  let cancelled = false;
+  let canceled = false;
   let shown = false;
   const timer = setTimeout(() => {
     shown = true;
-    showBusy(text, { onCancel: () => { cancelled = true; hideBusy(); } });
+    showBusy(text, { onCancel: () => { canceled = true; hideBusy(); } });
   }, BUSY_DELAY_MS);
   try { await Promise.all(promises); } catch {}
   clearTimeout(timer);
-  if (shown && !cancelled) hideBusy();
-  return { cancelled };
+  if (shown && !canceled) hideBusy();
+  return { canceled };
 }
 window.waitWithBusy = waitWithBusy;
 
@@ -15204,7 +15281,7 @@ async function _sdImportFontsFromCard() {
   // ([B-348]). If the browse badge job already finished this is instant;
   // Step aside so the import modal (static HTML, lower in the DOM) isn't covered by this
   // dynamically-appended overlay, then restore the SD browser when that modal closes (whether
-  // the import completed or was cancelled) so the user isn't dropped to a dead end.
+  // the import completed or was canceled) so the user isn't dropped to a dead end.
   const sdOv = document.getElementById('sd-report-overlay');
   const impModal = document.getElementById('modal-sf-bulk-import');
   sdOv.classList.remove('active');
@@ -16459,7 +16536,7 @@ document.getElementById('import-confirm-btn').addEventListener('click', async ()
   cancelBtn.onclick = async () => {
     if (cancelRequested) return;
     cancelRequested = true;
-    // THE HOUSE CANCELLING STATE, matching `_bulkBeginCancel`: disable the
+    // THE HOUSE CANCELING STATE, matching `_bulkBeginCancel`: disable the
     // button, put it in the busy-dots form, and replace the label with a PROMISE
     // of what is happening rather than leaving the old text up. Written by hand
     // the first time and corrected to the shared helpers after the report "it
@@ -16470,12 +16547,12 @@ document.getElementById('import-confirm-btn').addEventListener('click', async ()
     // indeterminate. The bulk surface has to add `.indeterminate` because its
     // bar is normally determinate; adding it here would be copying a line
     // without its reason.
-    _btnBusy(cancelBtn, 'Cancelling');
+    _btnBusy(cancelBtn, 'Canceling');
     cancelBtn.disabled = true;
     // THE HOUSE STRING, not one of my own. `_bulkBeginCancel`'s callers pass
     // "Stopping… (discarding the font in progress)" — the pattern is "Stopping…"
     // plus a parenthetical naming WHAT IS BEING GIVEN UP, because that is the
-    // question the user is actually holding. My first version said "Cancelling and
+    // question the user is actually holding. My first version said "Canceling and
     // cleaning up", which I invented and which tells them nothing about the
     // half-copied tree.
     setProgLabelPlain(document.getElementById('import-progress-label'),
@@ -16513,7 +16590,7 @@ document.getElementById('import-confirm-btn').addEventListener('click', async ()
     // A cancel is not an error: the user asked for it and the partial tree has
     // already been removed, so the dialog returns to how they left it with
     // nothing red in it.
-    errorEl.textContent = result.cancelled ? '' : result.error;
+    errorEl.textContent = result.canceled ? '' : result.error;
     btn.disabled = false;
     return;
   }
@@ -16846,8 +16923,8 @@ document.getElementById('btn-import-template').addEventListener('click', async (
       if (result.sourcePath && window._sfOfferEjectInToast) {
         await window._sfOfferEjectInToast(result.sourcePath, 'Default template imported', 'from');
       }
-    } else if (result?.cancelled) {
-      // User cancelled the file picker — silent reset, no feedback
+    } else if (result?.canceled) {
+      // User canceled the file picker — silent reset, no feedback
       _btnIdle(btn, 'Import');
       btn.disabled = false;
     } else {
@@ -17059,7 +17136,7 @@ document.getElementById('btn-reset-workspace')?.addEventListener('click', () => 
 
   // Then refresh behind the open panel, so a stale figure cannot survive on screen.
   window.electronAPI.surveyBuildSpace().then(survey => {
-    if (panel.style.display === 'none') return;   // cancelled while we were reading the disk
+    if (panel.style.display === 'none') return;   // canceled while we were reading the disk
     detail.classList.remove('sf-loading-pulse');
     if (!survey || !survey.ok) { detail.textContent = 'Could not check what can be deleted.'; return; }
     _lastSpaceSurvey = survey;
@@ -17266,18 +17343,18 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
   // button's tooltip and the quit guard. null when nothing is in flight.
   // The two phases lose different things, and saying only one would be read
   // as applying to both:
-  //   analyze: nothing is imported yet, so cancelling loses the WHOLE pass
+  //   analyze: nothing is imported yet, so canceling loses the WHOLE pass
   //   import:  everything already imported STAYS; what's lost is the
   //            analysis of the fonts that haven't landed yet
   let _bulkPhase = null;
-  // THE CANCELLING FLAG LIVES ON THE SURFACE, exactly as `_sfDeleteProgress.cancelling` does for
+  // THE CANCELING FLAG LIVES ON THE SURFACE, exactly as `_sfDeleteProgress.canceling` does for
   // the nine export doors. [B-462, 2026-10-05] Its job is to stop THIS modal's own paint loops from
   // undoing the cancel state — the shared runner's note says why: "every door drives this surface
   // from its own render loop... and those loops would happily paint the old determinate state back
   // over this."
   // Cleared when a run starts and when the modal closes, for the reason `clearCancel` exists: a
   // sticky flag would silence the progress stream of the NEXT import.
-  let bulkCancelling = false;
+  let bulkCanceling = false;
   // The analyze pass's own measured duration, carried to the summary so the stamp can report
   // the real cost of the operation. [B-462] Kept SEPARATE from the import run's clock on purpose:
   // combining the two at the end gives an honest total, while timing straight through would fold
@@ -17497,13 +17574,13 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     .replace(/"/g, '&quot;');
 
   const closeModal = () => {
-    // THE CANCELLING STATE DIES WITH THE MODAL. [B-462, 2026-10-05] This is the half of
+    // THE CANCELING STATE DIES WITH THE MODAL. [B-462, 2026-10-05] This is the half of
     // `clearCancel` that matters most: a sticky flag would mute the progress stream of the NEXT
     // import entirely, so a cancel would silently break every run after it — the same
     // session-sticky failure the shared runner records for `.busy-dots`.
     // closeModal is the right home for the same reason the analyze cancel below lives here: it
     // is the abandon-everything path, so it also covers the X, Escape and Done.
-    bulkCancelling = false;
+    bulkCanceling = false;
     bulkAnalyzeElapsedSec = 0;
     bulkSlowWarned = false;
     if (els.cancelBtn) els.cancelBtn.disabled = false;
@@ -17529,7 +17606,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     //
     // AND THE ONE CANCEL THIS FUNCTION DID SEND IS DEAD CODE. bulkImportEnrichCancel targets
     // the guided enrich, which nothing has invoked since ownership moved into analyze ([B-380]).
-    // So closeModal has been faithfully cancelling a thing that never runs, while ignoring the
+    // So closeModal has been faithfully canceling a thing that never runs, while ignoring the
     // one that does.
     //
     // THE TEST FOUND IT, and only because [B-413]'s guard existed to refuse the second import:
@@ -17544,7 +17621,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     try { window.electronAPI.bulkImportEnrichCancel?.(); } catch {}
     // [B-641] THE CARD'S NAMES, RECORDED ON THE FONTS IT ALREADY HAD. Every font this import
     // matched to the library (identical, a fuller copy, or a close match) that did NOT go in -
-    // left unticked, skipped by quick import, or the whole import cancelled - gives its folder
+    // left unticked, skipped by quick import, or the whole import canceled - gives its folder
     // name to the font it matched, so the card's config finds it by the config-open lookup. A
     // row that was imported records nothing: it is its own font now. closeModal is the home for
     // the same reason as the cancel above: it is every exit, Done included.
@@ -19105,10 +19182,10 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     // never reaches this function still gets one. See armEjectOffer.
     const total = plan.sources.length;
     // [B-295] name the cost where the hand hovers: nothing is imported
-    // during analyze, so cancelling loses the whole pass.
+    // during analyze, so canceling loses the whole pass.
     _bulkPhase = total > 0 ? { phase: 'analyze', count: total } : null;
     if (els.cancelBtn) els.cancelBtn.title = total > 0
-      ? 'Stops the analysis. Nothing has been imported yet, so cancelling loses this whole pass.'
+      ? 'Stops the analysis. Nothing has been imported yet, so canceling loses this whole pass.'
       : 'Stops this check.';
     const _fmtDurA = (s) => (window._sfFormatDuration ? window._sfFormatDuration(s) : `${Math.round(s)}s`);
     const _aT0 = Date.now();
@@ -19126,7 +19203,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     // beats an inline width; and `_btnIdle`, because a reset that leaves `.busy-dots` on is not a
     // reset — the runner's own note calls that "session-sticky, so one cancel poisoned every
     // export after it".
-    bulkCancelling = false;
+    bulkCanceling = false;
     if (els.cancelBtn) els.cancelBtn.disabled = false;   // the label + dots are showPhase's job
     if (els.progAuto) els.progAuto.disabled = false;
     if (els.progAutoWrap) els.progAutoWrap.style.opacity = '';
@@ -19175,7 +19252,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     };
     const unsub = window.electronAPI.onBulkImportProgress((data) => {
       if (!data) return;
-      // ONCE CANCELLING, THIS STREAM STOPS PAINTING. [B-462] Same rule the shared progress
+      // ONCE CANCELING, THIS STREAM STOPS PAINTING. [B-462] Same rule the shared progress
       // runner states at `offerCancel`: "A FLAG ON THE MODAL, NOT AT THE DOOR. Every door drives
       // this surface from its own render loop... and those loops would happily paint the old
       // determinate state back over this."
@@ -19183,7 +19260,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       // keep arriving until the run unwinds, and the next one a few milliseconds later writes a
       // percentage straight back over it — which reads as frozen rather than as stopping. What has
       // to stop is this surface believing them.
-      if (bulkCancelling) return;
+      if (bulkCanceling) return;
       if (data.stage === 'source-start' && data.sourceIdx != null) {
         _aIdx = data.sourceIdx; _aPass = 0;
         _aLabel = data.label || '';
@@ -19251,7 +19328,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       closeModal(); return false;
     }
     if (!res || !res.ok) { promptError('Analyze failed', (res && res.error) || 'unknown error'); closeModal(); return false; }
-    if (res.cancelled) { closeModal(); return false; }
+    if (res.canceled) { closeModal(); return false; }
     for (const r of (res.results || [])) {
       const s = plan.sources[r.idx];
       if (!s) continue;
@@ -19401,7 +19478,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     const _hasTracks = !!(plan.tracksFolders && plan.tracksFolders.length);
     if (total > 0 || _hasTracks) {
       const ok = await _runAnalyze(plan);
-      if (!ok) return; // failed/cancelled — closeModal already ran
+      if (!ok) return; // failed/canceled — closeModal already ran
     }
     const st = plan._analyzeStats;
     // [B-296] Hoisted: the headline count, the breakdown row and the Import gate all
@@ -19870,7 +19947,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     // [B-328] The modal opens AFTER the picker resolves, not before. It used to
     // go up in scan dress behind the OS dialog, bar and all, which read as
     // work already happening on a folder nobody had chosen yet. Until a folder
-    // is actually picked there is nothing to show; a cancelled picker leaves
+    // is actually picked there is nothing to show; a canceled picker leaves
     // no modal and no scan behind.
     // AND THE EXPLAIN SCREEN COMES DOWN TOO. [B-328] stopped the SCAN dress appearing behind
     // the picker, but the explain phase — the screen whose own "Choose folder…" button opened it —
@@ -20112,10 +20189,10 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     // tooltip says both halves because saying one reads as both.
     _bulkPhase = runPlan.sources.length > 0 ? { phase: 'import', count: runPlan.sources.length } : null;
     if (els.cancelBtn) els.cancelBtn.title = runPlan.sources.length > 0
-      ? 'Fonts already imported stay. Cancelling finishes the current font, then stops and discards the analysis for the rest.'
+      ? 'Fonts already imported stay. Canceling finishes the current font, then stops and discards the analysis for the rest.'
       : 'Stops this run. Nothing already copied is affected.';
     setProgLabelPlain(els.progLabel, 'Starting…');
-    // Same clear as the analyze start: a cancelled previous run left `.indeterminate` on this
+    // Same clear as the analyze start: a canceled previous run left `.indeterminate` on this
     // bar, and that class wins over an inline width. [B-462]
     els.progBar.classList.remove('indeterminate');
     els.progBar.style.width = '0%';
@@ -20352,7 +20429,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     }
     const sum = runRes.summary;
     let text = '';
-    if (sum.cancelled) text += 'Cancelled. ';
+    if (sum.canceled) text += 'Canceled. ';
     // Sources vs fonts distinction: one source can produce many fonts
     // (bundles, multi-board+variant, multi-version collapse). The old
     // line conflated the two and called every source a font, which
@@ -20611,13 +20688,13 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     //      ::after, so the parenthetical cannot ride the button)
     //   5. only then signal main
     //
-    // "Stopping…" on the label, "Cancelling" on the button — the surface's own wording, taken
+    // "Stopping…" on the label, "Canceling" on the button — the surface's own wording, taken
     // from it rather than re-chosen here.
     const _bulkBeginCancel = (promise) => {
-      bulkCancelling = true;
+      bulkCanceling = true;
       const b = els.cancelBtn;
       if (els.progBar) { els.progBar.classList.add('indeterminate'); els.progBar.style.width = ''; }
-      if (b) { b.disabled = true; _btnBusy(b, 'Cancelling'); }
+      if (b) { b.disabled = true; _btnBusy(b, 'Canceling'); }
       if (els.progLabel) setProgLabelPlain(els.progLabel, promise);
       // THE QUICK-IMPORT OFFER GOES DEAD, and this surface needs it where export does not: that
       // checkbox is a pre-commitment about what happens AFTER the analysis, and once the analysis
@@ -20649,9 +20726,9 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
     // straight to closeModal(), so the window vanished while the analyze was still unwinding —
     // and the next import was refused with "An import is already running", because the gate is
     // not released until the run actually reaches its finally. Reported twice: *"the import doesn't
-    // really cancel... you can't close the window till you are really cancelling."*
+    // really cancel... you can't close the window till you are really canceling."*
     // NOT A NEW PATTERN — the four lines above are it, and the close-on-confirmation half
-    // already existed too: the analyze await ends with `if (res.cancelled) { closeModal(); }`.
+    // already existed too: the analyze await ends with `if (res.canceled) { closeModal(); }`.
     // Both ends were built; this branch used neither. Reported: *"you don't have to reinvent the
     // pattern. we have it."*
     // ANALYZE ONLY, not `scan`. The scan is a different backend operation and
@@ -21506,7 +21583,7 @@ document.getElementById('btn-create-styles-import').addEventListener('click', as
   }
 });
 
-// Delete the library. Export and Delete deletes only once the copy is written: a cancelled save window or
+// Delete the library. Export and Delete deletes only once the copy is written: a canceled save window or
 // a failed export leaves the library as it was. [B-597]
 document.getElementById('btn-styles-delete').addEventListener('click', () => _deleteStylesLibrary());
 async function _deleteStylesLibrary() {
@@ -27958,8 +28035,8 @@ async function _exportStylesLibrary() {
   // is defensible — it is one 841 KB write, and a bar would flash past. **The silence was not.**
   // `styles:export` returns `{ok:false, error}` when the write fails, and this call site discarded
   // it, so a FAILED export looked exactly like a successful one: nothing at all, either way.
-  // A cancelled save dialog also returns `ok:false` and must stay silent — the user already
-  // knows they cancelled. Only a real error earns a dialog, which is why `error` is the test and
+  // A canceled save dialog also returns `ok:false` and must stay silent — the user already
+  // knows they canceled. Only a real error earns a dialog, which is why `error` is the test and
   // not `ok`.
   const _expRes = await window.electronAPI.exportStylesFile();
   if (_expRes && _expRes.error) {
@@ -28293,7 +28370,7 @@ function _discardHelperChanges() {
   _stylesHelperEditor.setValue(_helperEditorOrigDisplay || _helperEditorOrigCode);
   // Restore notes but keep collapsed — notes were closed on open, don't force them open on discard
   _helperSetNotesUI(_helperEditorOrigNotes, false);
-  // Restore name display to original (may have been changed by pencil rename attempt that was cancelled)
+  // Restore name display to original (may have been changed by pencil rename attempt that was canceled)
   const nameInput   = document.getElementById('styles-helper-editor-name');
   const nameDisplay = document.getElementById('helper-name-display');
   const pencilBtn   = document.getElementById('btn-helper-pencil');
@@ -30685,6 +30762,8 @@ async function switchTab(name) {
     window._sfRedrawFromCache?.();
     window.refreshSoundFontsView?.();
   }
+  // A config-name check an import left waiting runs now the config is in view. [B-705]
+  if (name === 'config') window._sfRunPendingConfigNameCheck?.();
 }
 
 document.querySelectorAll('.tab').forEach(t => {
@@ -34182,11 +34261,11 @@ require(['vs/editor/editor.main'], function () {
         await _sfDeleteProgress.hide();
         if (!res || !res.ok) {
           // A CANCEL IS NOT A FAILURE, AND `ok:false` ALONE CANNOT TELL THEM
-          // APART. [B-424] The partial has already been discarded, so a cancelled
+          // APART. [B-424] The partial has already been discarded, so a canceled
           // import returns to the panel with nothing red: the user asked for it.
           // Showing "Import failed" for their own click is the defect three export
           // doors already inherited from testing only the success flag.
-          if (res && res.cancelled) return;
+          if (res && res.canceled) return;
           promptError('Import failed', (res && res.error) || 'unknown error');
           return;
         }
@@ -34954,7 +35033,7 @@ require(['vs/editor/editor.main'], function () {
         try { if (unsub) unsub(); } catch {}
         await P.hide();
         // A download that finished in the gap before the cancel landed is still abandoned.
-        if (stopped || (r && (r.cancelled || r.canceled))) {
+        if (stopped || (r && (r.canceled))) {
           if (r && r.ok && r.filePath) { try { await window.electronAPI.linkImportCleanup({ filePath: r.filePath }); } catch {} }
           return;
         }
@@ -35145,7 +35224,7 @@ require(['vs/editor/editor.main'], function () {
           // Reuses the existing archive export, which writes the WORKING COPY - so it
           // carries the customization, which is the half that exists nowhere else.
           const exported = await _sfExportCommonPrompt(uuid);
-          // A cancelled or failed export must not fall through into the delete: the user
+          // A canceled or failed export must not fall through into the delete: the user
           // asked for the copy first, and deleting anyway destroys the thing they asked to
           // keep. Same precondition rule the font side's export-source-first follows.
           if (!exported) return false;
@@ -35177,7 +35256,7 @@ require(['vs/editor/editor.main'], function () {
       // folder and asked an SD conflict question.)
       //
       // RETURNS WHETHER AN ARCHIVE WAS WRITTEN, because the delete offers this as "Export
-      // first" and a cancelled export must stop the delete rather than falling through it.
+      // first" and a canceled export must stop the delete rather than falling through it.
       const _sfExportCommonPrompt = async (uuid) => {
         const c = _sfCommons.find(x => x.uuid === uuid);
         if (!c) return false;
@@ -35350,11 +35429,8 @@ require(['vs/editor/editor.main'], function () {
         // Checked BEFORE `!res.ok`: a cancel comes back ok, and falling through would report
         // the files that DID land as though nothing had happened.
         // Refreshed before the notice - the folder list sits behind the dialog.
-        // SPELLED `cancelled`, TWO L's, MATCHING WHAT addFilesToCommon RETURNS. The first cut
-        // of this door copied the tracks door's `canceled`, and `cancel-flag-spelling` caught it:
-        // a result carrying one spelling read as the other is `undefined`, so the door would have
-        // reported a clean success after a cancel. The old spelling elsewhere is filed for 1.8.1.
-        if (res && res.cancelled) {
+        // The cancel flag is `canceled`, as addFilesToCommon returns it; see test/cancel-flag-spelling.test.js.
+        if (res && res.canceled) {
           await _sfRefreshCommons();
           await _sfExportStoppedNotice({ wrote: (res.added || []).length, what: 'files' });
           return;
@@ -37161,9 +37237,10 @@ require(['vs/editor/editor.main'], function () {
       // download of the same font, or the same one renamed. Saying only "you
       // have this" invites the reply "no I don't, mine is called something
       // else". So: what arrived, and what it matched.
-      // [BUG-030] A near match from one folder of one font, to a font whose source holds only it, is
-      // offered as a version of that font, as an identical folder is on the duplicate-source dialog.
-      // Null when it does not apply: a zip, several fonts, an owned copy (the dialog below), a bundle.
+      // [BUG-030] A near match from one folder of one font is offered as a version of the font it matched,
+      // as an identical folder is on the duplicate-source dialog. However many other fonts share that
+      // font's source, a bundle included: the match names which font it is. [B-759]
+      // Null when it does not apply: a zip (a full source), several fonts, an owned copy (the dialog below).
       async function _sfVersionOfferFor(matchRes, sourcePath) {
         const cands = (_sfImport && _sfImport.candidates) || [];
         if (cands.length !== 1 || /\.zip$/i.test(String(sourcePath || ''))) return null;
@@ -37173,7 +37250,6 @@ require(['vs/editor/editor.main'], function () {
         const entry = (_sfAllEntries || []).find((e) => e && e.name === x.matchName);
         const srcUuid = entry && entry.meta && entry.meta.sourceUuid;
         if (!srcUuid) return null;
-        if ((_sfAllEntries || []).filter((e) => e && e.meta && e.meta.sourceUuid === srcUuid).length !== 1) return null;
         try {
           const ins = await window.electronAPI.inspectFontFolder({ folderPath: sourcePath });
           if (!ins || !ins.ok || ins.verdict === 'contains' || ins.verdict === 'not-a-font') return null;
@@ -37206,6 +37282,9 @@ require(['vs/editor/editor.main'], function () {
           const onAdd = async () => {
             cleanup();
             window._sfReturnToSdBrowser = false;
+            // It goes in as a version, so its name is the version's own, never another name for the
+            // font it matched: the close records no alias for it. [B-705]
+            if (_sfImport) _sfImport._addedAsVersion = true;
             _sfCloseImport();   // discards the source this import stored
             await window.refreshSoundFontsView();
             await _sfOpenSourceDetail(vo.srcUuid);
@@ -37482,7 +37561,7 @@ require(['vs/editor/editor.main'], function () {
       window._sfWireDemoLink = _sfWireDemoLink;
       let _sfImport = null; // { sourcePath, uuid, vendor, candidates }
       // Font images saved from the browser onto review rows, held as temp files until Import. Whatever
-      // is still here when the review closes (imported, cancelled, unchecked, replaced) is deleted. [B-563]
+      // is still here when the review closes (imported, canceled, unchecked, replaced) is deleted. [B-563]
       const _sfReviewImages = new Set();
       const _sfDropReviewImage = (filePath) => {
         if (!filePath) return;
@@ -37831,7 +37910,7 @@ require(['vs/editor/editor.main'], function () {
             // of the question.
             _sfDeleteProgress.hideNow();
             const chosen = await _sfResolveTrackConflicts(differing);
-            if (chosen === null) return null;     // cancelled: the runner abandons the export
+            if (chosen === null) return null;     // canceled: the runner abandons the export
             replace = chosen;
             return { replace: chosen };
           },
@@ -37854,7 +37933,7 @@ require(['vs/editor/editor.main'], function () {
 
           // THE MANIFEST COMMIT LIVES HERE, AND ONLY HERE, BECAUSE A CANCEL MUST NEVER
           // REACH IT. `_sfExportOutcome` returns before `onCompleted` on a cancel, which is the
-          // guarantee this depends on. The old code tested only `ok`, so a cancelled export
+          // guarantee this depends on. The old code tested only `ok`, so a canceled export
           // committed a manifest describing files that were never written - and the NEXT export
           // trusted that record and skipped them. The comment above it claimed a cancel had
           // already returned; nothing in the function tested `canceled` at all.
@@ -38331,7 +38410,7 @@ require(['vs/editor/editor.main'], function () {
       // A DISCARD THAT IS NOT VERIFIED IS NOT A DISCARD. [B-424] Both cleanup sites used to
       // fire `deleteSource(...).catch(() => {})` and walk away. `deleteSource` reports failure by
       // RETURNING `{ ok:false }`, not by throwing, so that catch could never run and a failed
-      // removal was invisible from here. Found 2026-10-07: a cancelled link import left a fully
+      // removal was invisible from here. Found 2026-10-07: a canceled link import left a fully
       // committed 25 MB source with nothing pointing at it.
       // RETRIED, because the failure being guarded is a timing one - a source tree written
       // milliseconds ago may still be held open, and a single attempt is a coin toss.
@@ -38379,7 +38458,7 @@ require(['vs/editor/editor.main'], function () {
         // font now). This is every exit of the single import, which is why it lives here.
         try {
           const mr = _sfImport && _sfImport._matchRes;
-          if (mr && mr.ok && Array.isArray(mr.results)) {
+          if (mr && mr.ok && Array.isArray(mr.results) && !_sfImport._addedAsVersion) {
             const done = _sfImport._importedPaths || null;
             const pairs = mr.results
               // Nearly identical and better only (verdict have_it): a close match is a guess, and a
@@ -38416,7 +38495,7 @@ require(['vs/editor/editor.main'], function () {
         // so the press has to reach main or the button is back to meaning nothing.
         // FIRED FIRST AND NOT AWAITED FOR ITS RESULT. The in-flight `importSource` throws on
         // its next checkpoint, its own catch removes the partial, and the handler returns
-        // `{cancelled:true}` to whoever was awaiting it - this path just has to flip the flag and
+        // `{canceled:true}` to whoever was awaiting it - this path just has to flip the flag and
         // get out of the way.
         // Harmless when nothing is running: `cancelAll()` over an empty gate cancels nothing.
         if (_sfImportPhase === 'progress') {
@@ -38871,7 +38950,7 @@ require(['vs/editor/editor.main'], function () {
           if (_sfImportProgressUnsub) { try { _sfImportProgressUnsub(); } catch {} _sfImportProgressUnsub = null; }
           clearInterval(importElapsedTicker);
         };
-        // If the user cancelled (or started another run) while the import
+        // If the user canceled (or started another run) while the import
         // was in flight, _sfImport's runId no longer matches ours. Clean up
         // the orphan source if we did successfully write one.
         if (!_sfImport || _sfImport.runId !== myRun) {
@@ -38891,10 +38970,10 @@ require(['vs/editor/editor.main'], function () {
           // A CANCEL IS NOT A FAILURE, AND THIS BRANCH WOULD NOW CALL IT ONE. [B-424]
           // `importSource` used to report a cancel as `ok:false` with "Import failed: ..." and
           // nothing distinguished it, so this line was correct by accident. Now that the backend
-          // returns `cancelled:true`, reaching promptError here would show the user a red
+          // returns `canceled:true`, reaching promptError here would show the user a red
           // "Import failed" dialog for their own click - the exact defect three export doors
           // already paid for. The source is already discarded by the checkpoint that threw.
-          if (importRes && importRes.cancelled) { _sfCloseImport(); return; }
+          if (importRes && importRes.canceled) { _sfCloseImport(); return; }
           promptError('Import failed', (importRes && importRes.error) || 'unknown error');
           _sfCloseImport();
           return;
@@ -38961,7 +39040,7 @@ require(['vs/editor/editor.main'], function () {
         if (_sfImportEls.progDetail) _sfImportEls.progDetail.textContent = '';
         try { await window.electronAPI.ensureSourceManifest({ uuid: importRes.uuid }); } catch {}
         endProgressPhase();
-        if (!_sfImport || _sfImport.runId !== myRun) return; // cancelled during the check
+        if (!_sfImport || _sfImport.runId !== myRun) return; // canceled during the check
         if (_sfImportEls.progLabel) _sfImportEls.progLabel.textContent = 'Finding fonts…';
         _sfSetImportBar(100);
         const [vendorRes, candidates] = await Promise.all([
@@ -39020,7 +39099,7 @@ require(['vs/editor/editor.main'], function () {
           if (!_sfImport || _sfImport.runId !== myRun) return;
           if (_vo) {
             const goOn = await _sfShowVersionOffer(_vo, sourcePath);
-            if (!goOn) return;                         // added as a version, or cancelled
+            if (!goOn) return;                         // added as a version, or canceled
             if (!_sfImport || _sfImport.runId !== myRun) return;
           }
         }
@@ -40575,7 +40654,7 @@ require(['vs/editor/editor.main'], function () {
       const _sfPickAndImport = async (mode) => {
         // Stash the chooser modal while the native picker is up — native
         // dialogs block rendering before the in-app modal can hide, so a
-        // user-cancelled pick would otherwise show the chooser stacked
+        // user-canceled pick would otherwise show the chooser stacked
         // behind the OS file picker.
         const modal = _sfImportEls.modal;
         const wasActive = !!modal?.classList.contains('active');
@@ -40664,12 +40743,12 @@ require(['vs/editor/editor.main'], function () {
         const _liCancelBtn = _sfImportEls.cancelBtn;
         const _liPrevText = _liCancelBtn ? _liCancelBtn.textContent : null;
         const _liPrevClick = _liCancelBtn ? _liCancelBtn.onclick : null;
-        let _liCancelling = false;
+        let _liCanceling = false;
         if (_liCancelBtn) {
           _liCancelBtn.onclick = async () => {
-            if (_liCancelling) return;
-            _liCancelling = true;
-            _btnBusy(_liCancelBtn, 'Cancelling');
+            if (_liCanceling) return;
+            _liCanceling = true;
+            _btnBusy(_liCancelBtn, 'Canceling');
             _liCancelBtn.disabled = true;
             setProgLabelPlain(_sfImportEls.progLabel, 'Stopping… (discarding the partial download)');
             try { await window.electronAPI.cancelLinkImport(); } catch {}
@@ -40691,7 +40770,7 @@ require(['vs/editor/editor.main'], function () {
         if (r && r.ok && r.filePath) {
           await _sfRunImport(r.filePath, { fromLink: true, downloadUrl: r.downloadUrl || null, linkUrl: r.linkUrl || null, startUrl: url });
           try { await window.electronAPI.linkImportCleanup({ filePath: r.filePath }); } catch {}
-        } else if (r && r.cancelled) {
+        } else if (r && r.canceled) {
           // A CANCEL IS AN OUTCOME, NOT A FAILURE. [B-424] The user asked for
           // it and the partial download has already been removed, so the dialog
           // returns to the pick phase exactly as they left it with nothing red in
@@ -40802,12 +40881,12 @@ require(['vs/editor/editor.main'], function () {
         const _biCancelBtn = _sfImportEls.cancelBtn;
         const _biPrevText = _biCancelBtn ? _biCancelBtn.textContent : null;
         const _biPrevClick = _biCancelBtn ? _biCancelBtn.onclick : null;
-        let _biCancelling = false;
+        let _biCanceling = false;
         if (_biCancelBtn) {
           _biCancelBtn.onclick = async () => {
-            if (_biCancelling) return;
-            _biCancelling = true;
-            _btnBusy(_biCancelBtn, 'Cancelling');
+            if (_biCanceling) return;
+            _biCanceling = true;
+            _btnBusy(_biCancelBtn, 'Canceling');
             _biCancelBtn.disabled = true;
             setProgLabelPlain(_sfImportEls.progLabel, 'Stopping… (discarding the partial download)');
             try { await window.electronAPI.linkImportBrowserCancel(); } catch {}
@@ -40825,13 +40904,13 @@ require(['vs/editor/editor.main'], function () {
         }
         clearInterval(ticker);
         try { if (unsub) unsub(); } catch {}
-        // `_biCancelling` IS CHECKED AS WELL AS `r.cancelled`, AND THAT IS THE WHOLE FIX FOR A
+        // `_biCanceling` IS CHECKED AS WELL AS `r.canceled`, AND THAT IS THE WHOLE FIX FOR A
         // SMALL FONT. A 23 MB download can COMPLETE in the gap between the click and the cancel
         // reaching main, so main legitimately resolves `{ok:true, filePath}` - the bytes really did
         // arrive. Acting on that would import a font the user just asked to abandon. The arrival of
         // the bytes does not un-ask the question. The temp file goes back the same way a successful
         // import returns it, so the partial is never left behind either.
-        if (_biCancelling && r && r.ok && r.filePath) {
+        if (_biCanceling && r && r.ok && r.filePath) {
           try { await window.electronAPI.linkImportCleanup({ filePath: r.filePath }); } catch {}
           _sfShowPhase('pick');
           if (_sfImportEls.linkError) _sfImportEls.linkError.style.display = 'none';
@@ -40843,7 +40922,7 @@ require(['vs/editor/editor.main'], function () {
           try { await window.electronAPI.linkImportCleanup({ filePath: r.filePath }); } catch {}
         } else {
           _sfShowPhase('pick');
-          if (!r || !(r.cancelled || r.canceled)) {
+          if (!r || !(r.canceled)) {
             if (_sfImportEls.linkHint) _sfImportEls.linkHint.style.display = 'none';
             if (_sfImportEls.linkError) {
               _sfImportEls.linkError.textContent = (r && r.message) || 'The in-app download did not complete.';
@@ -41297,11 +41376,11 @@ require(['vs/editor/editor.main'], function () {
       };
       // Choose an image and hand back a PNG of it, so every image a user adds is stored as PNG
       // and is ready to convert for a color display. A pasted image is already PNG.
-      // Returns { ok, filePath, converted } or { ok: false, cancelled | error }.
+      // Returns { ok, filePath, converted } or { ok: false, canceled | error }.
       window._sfSelectPictureAsPng = async () => {
         let s = null;
         try { s = await window.electronAPI.selectPicture(); } catch {}
-        if (!s || !s.ok) return { ok: false, cancelled: true };
+        if (!s || !s.ok) return { ok: false, canceled: true };
         let r = null;
         try { r = await window.electronAPI.pictureToPng({ filePath: s.filePath }); } catch {}
         return (r && r.ok && r.filePath) ? r : { ok: false, error: (r && r.error) || 'The image could not be read.' };
@@ -42292,7 +42371,7 @@ require(['vs/editor/editor.main'], function () {
         // and its Cancel past ~250 ms. Then the atomic visibility swap (see _sfOpenSourceDetail).
         const _wait = await waitWithBusy([_picturePromise, _srcDocsPromise, _sfRenderCustomized(entryName), _sfRenderEntryPictureRow()],
           `Opening ${entry.name}…`);
-        if (_wait.cancelled || _sfDetailOriginalName !== entryName) return;
+        if (_wait.canceled || _sfDetailOriginalName !== entryName) return;
         if (opts.swapFromModalId) {
           document.getElementById(opts.swapFromModalId)?.classList.remove('active');
         }
@@ -43109,7 +43188,7 @@ require(['vs/editor/editor.main'], function () {
           let r;
           try { r = await window.electronAPI.setSourcePicture({ uuid, filePath }); }
           catch (err) { r = { ok: false, error: String(err && err.message || err) }; }
-          if (r && r.cancelled) return;
+          if (r && r.canceled) return;
           if (!r || !r.ok) { promptError('Could not set the image', (r && r.error) || 'unknown error'); return; }
           _sfAfterSourcePictureChange();
         } finally {
@@ -43575,7 +43654,7 @@ require(['vs/editor/editor.main'], function () {
         // and documents, and the size IS measured - see the slow-write warning above.
         // The progress bar is still right, for the same underlying reason.)
         //
-        // The shared progress modal, the house cancelling state, and a cancel that
+        // The shared progress modal, the house canceling state, and a cancel that
         // discards the staged bytes: *"you just throw away all the partial bytes."*
         // `fileName`, NOT `name`. [2026-10-08] `_sfPopAddFile` is built as
         // `{ filePath, fileName }` at the Browse handler, so `.name` was always undefined and the
@@ -43695,7 +43774,7 @@ require(['vs/editor/editor.main'], function () {
         // A CANCEL IS NOT A FAILURE. The staged bytes are already gone and
         // nothing entered the attachment store, so the dialog simply stays as the
         // user left it with nothing red in it.
-        if (r && r.cancelled) return;
+        if (r && r.canceled) return;
         if (r && r.ok) {
           // NO `_sfClosePopAdd()` HERE ANY MORE - the picker is closed at the top of this
           // handler, the moment Add is pressed. Calling it again would be harmless but would read
@@ -44515,7 +44594,7 @@ require(['vs/editor/editor.main'], function () {
         // grid never shows between them.
         const _wait = await waitWithBusy([entriesPromise, docsPromise, filesPromise, popPromise, picturePromise, pictureRowPromise],
           `Opening ${_sfSourceEdit && _sfSourceEdit.bundleName ? _sfSourceEdit.bundleName : 'source'}…`);
-        if (_wait.cancelled) _sfSourceDetailOpToken++;
+        if (_wait.canceled) _sfSourceDetailOpToken++;
         if (opToken !== _sfSourceDetailOpToken) return;
         if (opts.swapFromModalId) {
           document.getElementById(opts.swapFromModalId)?.classList.remove('active');
@@ -45774,7 +45853,7 @@ require(['vs/editor/editor.main'], function () {
           // because now it describes what happened. It is the one fact the user could not have
           // predicted: which font this attached to, and under what name.
           const parts = [
-            `<strong>${esc(_nm)}</strong> was added as a second version of <strong>${esc(anchorEntryName)}</strong>, `
+            `<strong>${esc(_nm)}</strong> was added as another version of <strong>${esc(anchorEntryName)}</strong>, `
             + `from the same source. ${_addedN} files · ${fmtB(_addedB)}.`,
           ];
           // What was left behind, named. The user agreed to this at the dialog above, so it is a
@@ -45909,7 +45988,7 @@ require(['vs/editor/editor.main'], function () {
         const list = (Array.isArray(sources) ? sources : []).filter((s) => s && s.uuid);
         // RETURNS WHETHER AN ARCHIVE WAS WRITTEN. A common folder's delete offers this as
         // "Export first" and must not fall through into the delete when the export was
-        // cancelled or failed. The font doors ignore the value. [B-493, 2026-10-19]
+        // canceled or failed. The font doors ignore the value. [B-493, 2026-10-19]
         if (!list.length) return false;
         const many = list.length > 1;
         const uuid = list[0].uuid;
@@ -46438,7 +46517,7 @@ require(['vs/editor/editor.main'], function () {
           return;
         }
         // When export was requested, pick the destination BEFORE any
-        // delete work happens. Cancelling the picker aborts the whole
+        // delete work happens. Canceling the picker aborts the whole
         // delete so the user doesn't lose data they wanted to keep.
         let exportDir = null;
         if (wantExport) {
@@ -46462,7 +46541,7 @@ require(['vs/editor/editor.main'], function () {
           wantExport, destDir: exportDir, label: sourceLabel,
         });
         if (_dr.aborted) {
-          // The export was refused or cancelled, so nothing was deleted and the door reopens.
+          // The export was refused or canceled, so nothing was deleted and the door reopens.
           _sfSourceDetailEls.modal?.classList.add('active');
           return;
         }
@@ -46570,7 +46649,7 @@ require(['vs/editor/editor.main'], function () {
         // the destination folder.
         const incomingNames = _sfFileClipboard.paths.map(p => p.split('/').pop());
         const destNames = await _sfResolvePasteRenames(incomingNames, _sfEntryFilesPath);
-        if (destNames === null) return; // user cancelled
+        if (destNames === null) return; // user canceled
         const n = _sfFileClipboard.paths.length;
         const prog = _sfCopyProgress('Pasting', n);
         let res;
@@ -46941,7 +47020,7 @@ require(['vs/editor/editor.main'], function () {
         // returned.
         const incomingNames = pick.filePaths.map(p => p.replace(/\\/g, '/').split('/').pop());
         const destNames = await _sfResolvePasteRenames(incomingNames, _sfEntryFilesPath);
-        if (destNames === null) return; // cancelled
+        if (destNames === null) return; // canceled
         // [B-400] This door DID show a bar, but an INDETERMINATE one — `show()` with no fraction,
         // which the component deliberately renders as a knight-rider rather than a static half.
         // Honest, moving, and silent about how far along it is: fine for three files, poor for
@@ -46966,9 +47045,8 @@ require(['vs/editor/editor.main'], function () {
         // A stop is an OUTCOME, not a failure, and it is checked BEFORE `!res.ok` for the same
         // reason every export door checks it first: a cancel comes back ok, so falling through
         // would report the files that DID land as though nothing had happened.
-        // SPELLED `cancelled`, TWO L's, MATCHING WHAT addFilesAt RETURNS - see the twin on the
-        // common-folder door. Reading the other spelling yields `undefined` and reports success.
-        if (res && res.cancelled) {
+        // The cancel flag is `canceled`, as addFilesAt returns it; see test/cancel-flag-spelling.test.js.
+        if (res && res.canceled) {
           // THE SHARED ENDING, NOT A SENTENCE OF THIS DOOR'S OWN - writing one here is how
           // eleven doors drifted.
           // REFRESHED BEFORE THE NOTICE: the file list is visible behind the dialog, so
@@ -47890,7 +47968,7 @@ require(['vs/editor/editor.main'], function () {
         const destNames = isEntryMode
           ? await _sfResolvePasteRenames(incomingNames, _sfEntryFilesPath)
           : [];
-        if (destNames === null) return; // cancelled
+        if (destNames === null) return; // canceled
         // Group selections by source (kind, id) but remember each
         // selection's index in the flat order so we can carry the
         // matching destName into the per-group call.
@@ -48003,7 +48081,7 @@ require(['vs/editor/editor.main'], function () {
       // reads always reflect the current `let` value (a one-shot copy
       // would freeze at null and never see playback state changes).
       const _sfQuickAudioStop = () => {
-        // A sound still loading is cancelled too, so it cannot start after the stop.
+        // A sound still loading is canceled too, so it cannot start after the stop.
         _sfQuickAudioToken++;
         if (_sfQuickAudio) {
           try { _sfQuickAudio.pause(); } catch {}
@@ -48947,7 +49025,7 @@ require(['vs/editor/editor.main'], function () {
         }
 
         if (r.canceled) {
-          // A RESTORED ORIGINAL IS THE HEADLINE, NOT A FOOTNOTE. Cancelling a REPLACE puts
+          // A RESTORED ORIGINAL IS THE HEADLINE, NOT A FOOTNOTE. Canceling a REPLACE puts
           // the font that was already on the card back; a notice that only says "export
           // stopped" leaves the obvious question - "so what happened to the one that was
           // there?" - unanswered by a message that had the answer.
@@ -49072,7 +49150,7 @@ require(['vs/editor/editor.main'], function () {
           if (subPaths.length > 1) {
             let pick = null;
             try { pick = await _sfPickExportDir({ title: 'Export to folder' }); } catch {}
-            if (!pick || !pick.ok || !pick.destDir) return;   // cancelled at the picker
+            if (!pick || !pick.ok || !pick.destDir) return;   // canceled at the picker
 
             // ── DOORS 2 · 5 · 7 · 9 ON THE SHARED RUNNER ──────── [B-420, 2026-09-22]
             //
@@ -51057,7 +51135,7 @@ require(['vs/editor/editor.main'], function () {
             return { ...res, blockedDelete };
           },
         });
-        // A REFUSAL READS AS CANCELLED TO THE CALLER, and forgetting this cost a double
+        // A REFUSAL READS AS CANCELED TO THE CALLER, and forgetting this cost a double
         // dialog for about ten minutes. [2026-09-23]
         //
         // Moving the fit refusal into the shared ending left `res` as `{ok:false, tooBig}` - not
@@ -51178,7 +51256,7 @@ require(['vs/editor/editor.main'], function () {
         startTs: 0,
         // Set when the user presses Cancel; cleared whenever the modal opens or closes.
         // Read by setPhase/setProgress so a door's own render loop cannot paint over it.
-        cancelling: false,
+        canceling: false,
         modal:    () => document.getElementById('modal-sf-bulk-progress'),
         titleEl:  () => document.getElementById('sf-bulk-progress-title'),
         labelEl:  () => document.getElementById('sf-bulk-progress-label'),
@@ -51243,7 +51321,7 @@ require(['vs/editor/editor.main'], function () {
           this.cancelReserved = true;
           b.onclick = async () => {
             // THE BAR MUST STOP PRETENDING. [B-005 item 4] Reported: "this may or may not
-            // be hung... really not sure." It was not - it cancelled - but the modal gave the user
+            // be hung... really not sure." It was not - it canceled - but the modal gave the user
             // nothing to go on, because the determinate bar kept advancing toward a total the
             // run was never going to reach. A bar still climbing after you press Cancel reads
             // as "it ignored me", and the only cure for that is for the bar to stop claiming
@@ -51253,7 +51331,7 @@ require(['vs/editor/editor.main'], function () {
             // own render loop on a 250 ms timer, and those loops would happily paint the old
             // determinate state back over this. Putting the state HERE means setPhase and
             // setProgress honour it for surfaces nobody has written yet.
-            this.cancelling = true;
+            this.canceling = true;
             const _b = this.barEl(), _l = this.labelEl();
             if (_b) { _b.classList.add('indeterminate'); _b.style.width = ''; }
             if (_l) { _l.style.display = ''; _l.textContent = 'Stopping…'; }
@@ -51263,25 +51341,30 @@ require(['vs/editor/editor.main'], function () {
             // not a modal that vanishes while the copy is still going. Same promise bulk
             // import already makes, same words.
             b.disabled = true;
-            // THIS WAS A LITERAL "Cancelling…" AND IT IS ONE OF THE ONES MEANT BY "we may
+            // THIS WAS A LITERAL "Canceling…" AND IT IS ONE OF THE ONES MEANT BY "we may
             // have some missing the animation" [2026-09-24]. `.busy-dots` has existed since
             // 2026-08-14 precisely because *"a static 'Resetting…' is indistinguishable from a
             // frozen app"* - and a frozen app is the exact thing a user suspects at the moment
             // they press Cancel on a long export. The one place the animation mattered most was
             // the one place still hand-rolling the dots.
             // The parenthetical stays a SEPARATE line rather than riding the button: `.busy-dots`
-            // appends its dots via `::after`, so "Cancelling (finishing current file)..." would put
+            // appends its dots via `::after`, so "Canceling (finishing current file)..." would put
             // them after the note instead of after the verb. Button carries the verb, the detail
             // line carries the promise - which is also where every other bit of prose on this
             // surface already lives.
-            _btnBusy(b, 'Cancelling');
+            _btnBusy(b, 'Canceling');
+            // Nothing will complete, so nothing will eject: the offer greys with the button. clearEject
+            // resets it on the next open. [B-737]
+            const _eb = this.ejectBoxEl(), _ew = this.ejectWrapEl();
+            if (_eb) _eb.disabled = true;
+            if (_ew) _ew.style.opacity = '0.5';
             if (_l) _l.textContent = stoppingNote;
             try { await onCancel(); } catch (e) { console.warn('[B-005] cancel did not reach main:', e); }
           };
           this._syncActions();
         },
         clearCancel() {
-          this.cancelling = false;
+          this.canceling = false;
           const b = this.cancelEl();
           // THE BUTTON GOES, THE ROW ONLY IF IT IS NOW EMPTY. [2026-09-23] This hid the row
           // outright, which was harmless while the row held nothing else - and would now take a
@@ -51420,7 +51503,7 @@ require(['vs/editor/editor.main'], function () {
           // Only when the modal is ALREADY ACTIVE. An opening show() falls through to
           // clearCancel() below, which is what correctly resets the flag for a new operation.
           const reopening = !(m && m.classList.contains('active'));
-          if (b && !(this.cancelling && !reopening)) {
+          if (b && !(this.canceling && !reopening)) {
             const known = typeof frac === 'number';
             b.classList.toggle('indeterminate', !known);
             if (known) b.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%';
@@ -51447,7 +51530,7 @@ require(['vs/editor/editor.main'], function () {
         setProgress(frac, detail) {
           const b = this.barEl(), d = this.detailEl();
           // Once stopping, the fill is a lie: it would climb toward an end we are not going to.
-          if (this.cancelling) { if (d && detail != null) d.textContent = detail; return; }
+          if (this.canceling) { if (d && detail != null) d.textContent = detail; return; }
           if (b) {
             b.classList.remove('indeterminate');
             b.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%';
@@ -51462,7 +51545,7 @@ require(['vs/editor/editor.main'], function () {
           const l = this.labelEl(), b = this.barEl(), d = this.detailEl(), e = this.elapsedEl();
           // THE CANCEL GUARD WAS MISSING HERE AND THAT IS THE WHOLE DEFECT. [2026-09-24]
           // Reported: *"clicking cancel has no visible response... when the file is actually
-          // being created."* `offerCancel` sets `cancelling`, writes "Stopping…" and switches the
+          // being created."* `offerCancel` sets `canceling`, writes "Stopping…" and switches the
           // bar - and then this method, called by the same render loop every 250 ms, painted the
           // ordinary label straight back over it. The acknowledgement existed for a quarter of a
           // second at a time and was never once seen.
@@ -51474,7 +51557,7 @@ require(['vs/editor/editor.main'], function () {
           // surfaces nobody has written yet" - it named the two painters that existed. This third
           // one arrived later with [B-408] and inherited nothing. A guard is not a property of the
           // methods that happened to be open when it was written.
-          if (this.cancelling) {
+          if (this.canceling) {
             if (l) { l.style.display = ''; writeProgLabel(l, 'Stopping…'); }
             if (b) { b.classList.add('indeterminate'); b.style.width = ''; }
             if (d) { d.textContent = file || ''; if (d.textContent) d.closest('.modal-overlay')?.classList.add('sf-prog-detail-used'); }
@@ -51493,7 +51576,7 @@ require(['vs/editor/editor.main'], function () {
           const l = this.labelEl(), b = this.barEl(), d = this.detailEl(), e = this.elapsedEl();
           // The file name and the CLOCK keep moving - that is what says "still working" rather
           // than "hung". Only the claim about how far along we are is withdrawn.
-          if (this.cancelling) {
+          if (this.canceling) {
             if (l) { l.style.display = ''; writeProgLabel(l, 'Stopping…'); }
             if (b) { b.classList.add('indeterminate'); b.style.width = ''; }
             if (d) { d.textContent = file || ''; if (d.textContent) d.closest('.modal-overlay')?.classList.add('sf-prog-detail-used'); }
@@ -51548,7 +51631,7 @@ require(['vs/editor/editor.main'], function () {
           this.startTs = 0;
         },
         async hide(minMs = 200) {
-          // A raise still waiting out its delay must be cancelled, or it fires after this returns.
+          // A raise still waiting out its delay must be canceled, or it fires after this returns.
           this.cancelPending();
           // Nothing was ever shown, so there is no minimum-display floor to honour - waiting it
           // out here would stall the caller for 200 ms to hide a modal that never appeared.
@@ -51558,7 +51641,7 @@ require(['vs/editor/editor.main'], function () {
             await new Promise(r => setTimeout(r, minMs - elapsed));
           }
           // RETIRED ON THE WAY OUT TOO, not only on the way in. A handler left wired to a
-          // finished export is a button that reports cancelling something already done.
+          // finished export is a button that reports canceling something already done.
           this.clearCancel();
           this._retireReservations();
           this.modal()?.classList.remove('active');
@@ -51879,7 +51962,7 @@ require(['vs/editor/editor.main'], function () {
       //
       // THE EVIDENCE, all from 2026-09-20/21, all the same bug found N times:
       //     • promptConfirm called positionally in 6 places - two dead buttons each
-      //     • 3 doors reported a CANCELLED export as a success (one said: Exported as "Techno_2")
+      //     • 3 doors reported a CANCELED export as a success (one said: Exported as "Techno_2")
       //     • a finished phase left on screen - only on tracks, because only tracks drives that line
       //     • the primary export looked correct because it never uses that line. Right by accident.
       //     • 4 doors never raise the modal at all
@@ -51936,13 +52019,13 @@ require(['vs/editor/editor.main'], function () {
       //
       // A door's plan and compare can read every file at the destination, which is minutes on a
       // full card. The runner owns this surface as it owns the write's; the door only says where
-      // it is through `at(label, frac, fontName)`, and reads `cancelled` between items. Files
+      // it is through `at(label, frac, fontName)`, and reads `canceled` between items. Files
       // arrive on the byte-progress channel and show as "<font> · <file>". Nothing has been
       // written during a check, so Cancel just stops. `done()` retires the clock and the Cancel
       // before a door asks a question of its own.
       const _sfCheckPhase = () => {
         const t0 = Date.now();
-        let label = '', frac = null, file = '', prefix = '', cancelled = false, clock = null, off = null;
+        let label = '', frac = null, file = '', prefix = '', canceled = false, clock = null, off = null;
         const paint = () => {
           const secs = Math.floor((Date.now() - t0) / 1000);
           const el = `${window._sfFormatDuration ? window._sfFormatDuration(secs) : `${secs}s`} elapsed`;
@@ -51955,7 +52038,7 @@ require(['vs/editor/editor.main'], function () {
         const begin = () => {
           if (clock) return;
           // Checking only reads, and stops mid-file, so no "finishing the current file" here.
-          _sfDeleteProgress.offerCancel(async () => { cancelled = true; await _sfExportCancelOpt.onCancel(); },
+          _sfDeleteProgress.offerCancel(async () => { canceled = true; await _sfExportCancelOpt.onCancel(); },
             { stoppingNote: 'Stopping…' });
           off = window.electronAPI.onSoundFontByteProgress((p) => {
             if (p && p.name) { file = prefix ? `${prefix} · ${p.name}` : p.name; paint(); }
@@ -51963,9 +52046,9 @@ require(['vs/editor/editor.main'], function () {
           clock = setInterval(paint, 250);
         };
         const ctx = {
-          get cancelled() { return cancelled; },
+          get canceled() { return canceled; },
           // [B-660] The same stop as this phase's own Cancel, for a Cancel answered elsewhere.
-          cancel() { cancelled = true; try { _sfExportCancelOpt.onCancel(); } catch {} },
+          cancel() { canceled = true; try { _sfExportCancelOpt.onCancel(); } catch {} },
           start() { armed = true; },
           at(l, f, fontName) {
             label = l || ''; frac = (typeof f === 'number') ? f : null; prefix = fontName || ''; file = prefix;
@@ -52124,7 +52207,7 @@ require(['vs/editor/editor.main'], function () {
             confirmText: 'OK', confirmKind: 'cancel', hideCancel: true });
           return out;
         };
-        if (_check.cancelled) return _stoppedInCheck();
+        if (_check.canceled) return _stoppedInCheck();
         if (plan === null && door.plan) { await _dropRaised(); return out; }   // refused or backed out
 
         // AN ARCHIVE WRITES ONE FILE TO THE CARD, WHATEVER IS INSIDE IT. The slow-write
@@ -52177,7 +52260,7 @@ require(['vs/editor/editor.main'], function () {
           try { decisions = await door.compare(plan, destDir, _check); }
           catch (e) { console.warn('[B-420] compare failed for', door.label, e); }
           finally { _check.done(); }
-          if (_check.cancelled) decisions = null;
+          if (_check.canceled) decisions = null;
           // The user backed out of the question. The compare's progress window was left open for
           // the next step, and there is no next step, so it is closed here. [B-637]
           if (decisions === null) {
@@ -52256,7 +52339,7 @@ require(['vs/editor/editor.main'], function () {
             // which calls clearCancel() before consulting keepOpen. That is what makes this safe and
             // is the other half of the question: "if we do that, then it's possible to hit cancel
             // when it's too late." The SURFACE persists; the OFFER does not. A button still wired to
-            // a finished export is one that reports cancelling something already done.
+            // a finished export is one that reports canceling something already done.
             // It also removes the eject-tick reset at the root: the delete phase now retitles an
             // already-open modal instead of opening a second one, and clearEject() only fires on an
             // open. The captured-intent fix stays as the belt to this braces.
@@ -52277,7 +52360,7 @@ require(['vs/editor/editor.main'], function () {
         // `_sfExportOutcome` tests `!r.ok` BEFORE it tests `r.canceled`, so a door that reports
         // a cancel with `ok:false` gets "Export failed - unknown error". That is the user's own
         // click rendered as a red error, and it is what the backup door did on its first cancel:
-        // the IPC returns `{ cancelled:true, ok:false }` and produce mapped `ok` straight across.
+        // the IPC returns `{ canceled:true, ok:false }` and produce mapped `ok` straight across.
         //
         // The convention was already written down - export-outcome-shared.test.js says "a
         // cancel returns ok:true with `canceled` set on purpose" - and I broke it anyway while
@@ -52919,7 +53002,7 @@ require(['vs/editor/editor.main'], function () {
         });
       };
       // Which differing tracks should be overwritten. Returns an array of
-      // filenames to replace, or null if the user cancelled.
+      // filenames to replace, or null if the user canceled.
       //
       // This is the ONE ask the tracks export keeps, and it earns its place on
       // terms the removed one never did: it fires only when files genuinely
@@ -53638,7 +53721,7 @@ require(['vs/editor/editor.main'], function () {
           if (srcList.length) {
             const xr = await _sfExportSourceBeforeDelete(
               srcList, true, destDir, label || (srcList[0] && srcList[0].label) || '');
-            // A refused or cancelled export ABORTS THE DELETE. That guarantee is the reason the
+            // A refused or canceled export ABORTS THE DELETE. That guarantee is the reason the
             // export runs first at all, and every door claimed it separately before this.
             if (!xr) return { ok: false, aborted: true, failures, exportResult: null };
             exportResult = xr;
@@ -53838,7 +53921,7 @@ require(['vs/editor/editor.main'], function () {
         const lines = [];
 
         // A STOPPED EXPORT STILL GETS THE FULL SUMMARY, headed by the fact that it stopped.
-        // [B-005 item 4] The alternative - swapping in a short "cancelled" dialog - throws away
+        // [B-005 item 4] The alternative - swapping in a short "canceled" dialog - throws away
         // the counts, the destination and the free-space line at the exact moment they matter
         // most: the user stopped halfway and now has to decide what to do about a partly
         // written card. Everything below is still true; it just is not the whole job.
@@ -54106,7 +54189,7 @@ require(['vs/editor/editor.main'], function () {
         });
         // Wired AFTER the dialog renders, exactly like the path link below — the modal is
         // live DOM, so the eject reports into it instead of replacing it. [B-005 item 4]
-        // A cancelled export gets no eject offer: the card is in a half-written state and
+        // A canceled export gets no eject offer: the card is in a half-written state and
         // the useful next action is deciding what to do about it, not releasing it.
         // IN the button bar, same as the short completion notice. This summary used to leave
         // the row stacked above the buttons, so the identical control had two layouts depending
@@ -54321,7 +54404,7 @@ require(['vs/editor/editor.main'], function () {
         if (_sdWantCfg && (isDirty || !currentFilePath)) {
           // The app's own unsaved-changes question: Cancel / Save. No Save As here: a file dialog in
           // the middle of an export confuses which file the card gets. CANCEL MEANS CANCEL: Cancel
-          // here, or cancelling the name for a first save, stops the export. So does a failed save.
+          // here, or canceling the name for a first save, stops the export. So does a failed save.
           const _choice = await promptUnsaved(
             currentFilePath
               ? `Unsaved changes in "${_cfgLabel}". Save before exporting?`
@@ -54577,7 +54660,7 @@ require(['vs/editor/editor.main'], function () {
         // ITEMS WHOSE OBSERVATIONS ARE THE WHOLE FOLDER, and the only ones the commit may
         // DELETE records from. A compare walks the library's file list, so it qualifies only when
         // nothing was missing and the counts agree; a full folder walk always qualifies; a
-        // cancelled pass never does, because it returns no observations at all.
+        // canceled pass never does, because it returns no observations at all.
         const _scanComplete = new Set();
         // WHICH FONTS THE CARD ALREADY HAD. [B-005 item 7b, 2026-09-26] The summary can now
         // tell REPAIRED from WRITTEN, and the difference only became sayable once the write
@@ -54779,7 +54862,7 @@ require(['vs/editor/editor.main'], function () {
         // The two `for` loops above break on the flag; this step is a SINGLE call and had no
         // check at all, so a cancel during the FONTS fell straight through to here and started a
         // BRAND NEW cancel token - one that `cancelAll()` had already run past, so `shouldStop`
-        // was false for all hundred tracks. The screenshots caught it exactly: cancelled at
+        // was false for all hundred tracks. The screenshots caught it exactly: canceled at
         // "Comparing with your library · 11 of 31" on a FONT, and eight seconds later the label
         // said "Stopping…" over a TRACK filename.
         // SAME SHAPE AS THE COPY LOOP BUG, ONE PHASE EARLIER: a per-call token means every new
@@ -55083,7 +55166,7 @@ require(['vs/editor/editor.main'], function () {
                 });
               } catch {}
             }
-            return false; // user cancelled the whole export, both kinds
+            return false; // user canceled the whole export, both kinds
           }
           if (_sectioned) {
             // [B-357] One cancel, one Continue, both kinds answered together. The
@@ -55722,10 +55805,10 @@ require(['vs/editor/editor.main'], function () {
           // THE RENDERER'S OWN FLAG, AND IT IS THE HALF THAT WAS MISSING. [B-420, 2026-09-24]
           //
           // `export:cancel` flags the tokens that are LIVE at that instant, and `_withExportCancel`
-          // mints one PER IPC CALL. This door's produce is a loop of many calls, so cancelling
+          // mints one PER IPC CALL. This door's produce is a loop of many calls, so canceling
           // reaches only the font in flight - which usually finishes anyway - and every font after
           // it starts with a fresh, unflagged token. Measured, not reasoned: main replied
-          // `{"cancelled":1,"live":1}` and all 26 remaining fonts came back `canceled = false`,
+          // `{"canceled":1,"live":1}` and all 26 remaining fonts came back `canceled = false`,
           // so the export ran to completion and reported success after the ask was it to stop.
           //
           // The comment above the loop has said this since the cancel was built - "the loop is
@@ -55955,8 +56038,8 @@ require(['vs/editor/editor.main'], function () {
             // kept in sync that is most of the card.
             //
             // A CANCEL COMMITS TOO. [B-173, 2026-09-25] This line used to read
-            // `!_exportCanceled && ...`, on the reasoning that a cancelled operation should
-            // leave nothing behind. That was wrong in the one way that costs the user: a cancelled
+            // `!_exportCanceled && ...`, on the reasoning that a canceled operation should
+            // leave nothing behind. That was wrong in the one way that costs the user: a canceled
             // export leaves REAL FILES on the card, and a manifest that does not mention them is
             // how the next run re-hashes work already finished.
             //
@@ -55966,8 +56049,8 @@ require(['vs/editor/editor.main'], function () {
             // canceled:true precisely so they can be committed.
             //
             // AND NOTHING PARTIAL CAN BE RECORDED, which is what makes this safe rather than
-            // merely cheaper: a cancelled font is taken back off the card (a replace restores the
-            // set-aside original first), a cancelled tracks copy deletes the file that was in
+            // merely cheaper: a canceled font is taken back off the card (a replace restores the
+            // set-aside original first), a canceled tracks copy deletes the file that was in
             // flight, and an interrupted font breaks out of the loop BEFORE its observations are
             // recorded - so it keeps the scan's record of the original, which after the restore
             // is exactly what is on the card. The rule, same day: no partials, ever.
@@ -56072,7 +56155,7 @@ require(['vs/editor/editor.main'], function () {
               elapsedSec: (Date.now() - _sfExportT0) / 1000,
               closeProgress: () => _sfDeleteProgress.hide(),
               destSpace: _sfDestSpace,
-              // Always false here: a cancelled run never reaches `onCompleted`. Kept as an
+              // Always false here: a canceled run never reaches `onCompleted`. Kept as an
               // explicit false rather than dropped, because the summary's signature still takes
               // it and a missing argument reads as "nobody thought about this".
               canceled: false,
@@ -56085,7 +56168,7 @@ require(['vs/editor/editor.main'], function () {
           },
         });
         } finally {
-          // EVERY exit path lands here - the refusals, the cancelled scan, the
+          // EVERY exit path lands here - the refusals, the canceled scan, the
           // nothing-to-write run, the runner's own return and any throw. That is the whole
           // reason the claim is wrapped rather than released at each `return`: this door has
           // more than a dozen of them, and one missed would wedge the destination until
@@ -56156,7 +56239,7 @@ require(['vs/editor/editor.main'], function () {
         if (!confirmed) return false;
         // When export was requested, pick the shared destination upfront
         // so the user picks once instead of N times for N sources.
-        // Cancelling the picker aborts the whole delete.
+        // Canceling the picker aborts the whole delete.
         let bulkExportDir = null;
         if (wantExport) {
           const pick = await _sfPickExportDir({
@@ -58335,7 +58418,7 @@ require(['vs/editor/editor.main'], function () {
               try {
                 const pr = await window.electronAPI.planFolderWrites({
                   names: _fonts, destDir: pick.destDir, reportProgress: true });
-                if ((check && check.cancelled) || (pr && pr.cancelled)) return null;
+                if ((check && check.canceled) || (pr && pr.canceled)) return null;
                 if (pr && pr.ok && pr.plans) {
                   for (const nm of _fonts) if (pr.plans[nm]) _plans[nm] = pr.plans[nm];
                   // The handler already sums workBytes across every name it was given.
@@ -58402,7 +58485,7 @@ require(['vs/editor/editor.main'], function () {
                 try {
                   for (let i = 0; i < _fonts.length; i++) {
                     const nm = _fonts[i];
-                    if (check && check.cancelled) return null;
+                    if (check && check.canceled) return null;
                     if (check) check.at(`Comparing with your library · ${i + 1} of ${_fonts.length}`, i / _fonts.length, nm);
                     let mm = null;
                     try {
@@ -58410,7 +58493,7 @@ require(['vs/editor/editor.main'], function () {
                         name: nm, destDir: pick.destDir, writeCache: false, reportProgress: true,
                       });
                     } catch {}
-                    if (check && check.cancelled) return null;
+                    if (check && check.canceled) return null;
                     // A destination that could not be read is not an empty one. [B-638]
                     if (mm && mm.destUnreadable) throw new Error(mm.error || 'Cannot read the destination');
                     if (!(mm && mm.ok && mm.exists)) { _modes.set(nm, 'rename'); continue; }
@@ -58588,7 +58671,7 @@ require(['vs/editor/editor.main'], function () {
             },
           });
           // The refusal screen is a SEPARATE question from the export's own ending, and it
-          // only makes sense when the export actually ran to completion - a cancelled export has
+          // only makes sense when the export actually ran to completion - a canceled export has
           // no refusal list worth showing.
           if (!_run || !_run.ok || _run.canceled) return;
           // Refusals from every font that ran, not just the clicked one. A program file blocked
@@ -59833,9 +59916,9 @@ require(['vs/editor/editor.main'], function () {
         // The same shape as the runner's cancel, one layer up: a Cancel that has to wait for
         // something is only honest when the waiting protects the user's data. Nothing is being
         // written at this point, so there is nothing to protect and nothing to explain.
-        let prepCancelled = false;
+        let prepCanceled = false;
         const onPrepCancel = () => {
-          prepCancelled = true;
+          prepCanceled = true;
           prepModal.classList.remove('active');
         };
         cancelBtn.addEventListener('click', onPrepCancel);
@@ -59846,7 +59929,7 @@ require(['vs/editor/editor.main'], function () {
         cancelBtn.removeEventListener('click', onPrepCancel);
         // Checked BEFORE the error branch: they already left. A survey that also failed is not
         // news they asked for, and a red dialog over a dismissed screen is not an answer to "stop".
-        if (prepCancelled) return;
+        if (prepCanceled) return;
         if (!prep || !prep.ok) {
           if (progTrack) progTrack.style.display = 'none';
           prepModal.classList.remove('active');
@@ -60055,10 +60138,6 @@ require(['vs/editor/editor.main'], function () {
       // warning, the Cancel button, the eject offer, the failure and cancel endings - is now the
       // same code every other door will run.
       //
-      // `cancelled` vs `canceled`. The backup IPC returns `cancelled` (two Ls); the shared
-      // outcome handler reads `canceled` (one L). Normalised HERE, at the boundary, rather than
-      // teaching the shared handler about one door's spelling - that is how a shared thing
-      // accumulates thirteen special cases and stops being shared.
       // `skipPaths` is the answer the user gave at the readability gate on the confirm screen.
       // PASSED AS AN ARGUMENT, not read from an outer variable: the confirm screen and this run
       // are separate functions, and reaching across them is a ReferenceError at the moment the
@@ -60163,7 +60242,7 @@ require(['vs/editor/editor.main'], function () {
               bkResult = r;
               return {
                 ok: !!(r && r.ok),
-                canceled: !!(r && r.cancelled),     // see the spelling note above
+                canceled: !!(r && r.canceled),
                 error: (r && r.error) || null,
                 refused: (r && r.refused) || [],
                 // Kept apart from `refused` all the way to the screen. The refusal dialog removes
@@ -60186,7 +60265,7 @@ require(['vs/editor/editor.main'], function () {
                 // means the cancel deadline fired with the archiver still streaming, so the
                 // partial may well still be there and growing. Claiming it was removed is the
                 // same false reassurance as claiming the export stopped.
-                partialRemoved: !!(r && r.cancelled) && !(r && r.teardownIncomplete),
+                partialRemoved: !!(r && r.canceled) && !(r && r.teardownIncomplete),
                 teardownIncomplete: !!(r && r.teardownIncomplete),
                 destPath: (r && r.destPath) || destPath,
               };
@@ -60200,7 +60279,7 @@ require(['vs/editor/editor.main'], function () {
           onCancel: async () => {
             // NO CONFIRM DIALOG HERE ANY MORE. The old door asked "Cancel export? The partial
             // backup file will be deleted" over its own progress modal. The shared Cancel button
-            // already states what it will do and disables itself into "Cancelling… (finishing
+            // already states what it will do and disables itself into "Canceling… (finishing
             // current file)", and on 2026-09-20 testing found the extra confirm actively broken on
             // other doors - "cancel and ok from there do the same thing". One door keeping a
             // dialog the other twelve dropped is exactly the drift this entry exists to end.
@@ -60687,7 +60766,7 @@ require(['vs/editor/editor.main'], function () {
           return;
         }
         const userChoices = await _sfPromptMergePlan(survey);
-        if (!userChoices) return; // cancelled
+        if (!userChoices) return; // canceled
         // Index library conflicts by id so we can look up the current dir
         // name for each user choice. Sources/commons use uuid == dir name.
         const libConflictByid = new Map(survey.library.conflict.map(c => [c.id, c]));
@@ -60723,7 +60802,7 @@ require(['vs/editor/editor.main'], function () {
         // font conflict to "Keep yours" — and got "Nothing to merge" with the track never
         // restored. It is not a conflict, so no choice covers it; the dialog even promises
         // "shared tracks merge silently: any tracks from the backup that you don't already have
-        // are added". A decision about a FONT cancelled work on TRACKS.
+        // are added". A decision about a FONT canceled work on TRACKS.
         // THE UPFRONT CHECK ALREADY GOT THIS RIGHT — `allIdentical` includes `stDelta`. The
         // same question is asked twice in this flow and only the second copy forgot. Reuse the
         // same signal rather than inventing a second notion of "tracks need attention".
@@ -61086,7 +61165,7 @@ require(['vs/editor/editor.main'], function () {
           if (els.itemName) els.itemName.style.display = 'none';
           if (els.detail) els.detail.style.display = 'none';
           els.cancel.disabled = true;
-          els.cancel.textContent = 'Cancelling…';
+          els.cancel.textContent = 'Canceling…';
           // AND THE EJECT OFFER WITH IT. [B-478, 2026-10-11, the ruling: "we don't eject on
           // cancel only on completion".] The box is a pre-commitment about what happens when the
           // run FINISHES, on a run that is not going to finish - and the close-out is the only
@@ -61117,9 +61196,9 @@ require(['vs/editor/editor.main'], function () {
         // opens leaves the library bare behind no dialog while it refreshes. _sfRestoreEnding opens
         // the dialog, then closes this window and refreshes underneath, the same order the font
         // import close-out uses.
-        if (result && result.cancelled) {
+        if (result && result.canceled) {
           await _sfRestoreEnding(els, () => promptConfirm({
-            title: 'Merge cancelled',
+            title: 'Merge canceled',
             message: 'Items already written in this run were rolled back. Your library is in the state it was before the merge.',
             confirmText: 'OK',
             confirmKind: 'primary',
@@ -61248,7 +61327,7 @@ require(['vs/editor/editor.main'], function () {
           if (els.itemName) els.itemName.style.display = 'none';
           if (els.detail) els.detail.style.display = 'none';
           els.cancel.disabled = true;
-          els.cancel.textContent = 'Cancelling…';
+          els.cancel.textContent = 'Canceling…';
           // AND THE EJECT OFFER WITH IT. [B-478, 2026-10-11, the ruling: "we don't eject on
           // cancel only on completion".] The box is a pre-commitment about what happens when the
           // run FINISHES, on a run that is not going to finish - and the close-out is the only
@@ -61275,9 +61354,9 @@ require(['vs/editor/editor.main'], function () {
         els.bar.classList.remove('indeterminate');
         window._sfBackupBusy = false;
         // The progress window closes UNDER the ending, never before it - see the merge branch.
-        if (result && result.cancelled) {
+        if (result && result.canceled) {
           await _sfRestoreEnding(els, () => promptConfirm({
-            title: 'Import cancelled',
+            title: 'Import canceled',
             message: 'Original library restored. No changes kept.',
             confirmText: 'OK',
             confirmKind: 'primary',
@@ -61923,7 +62002,7 @@ require(['vs/editor/editor.main'], function () {
               ? "No SD card found. The board is connected, but its SD card isn't showing as a drive."
               : 'No SD card found.')}</div>`;
           } else if (list.length === 1) {
-            sec.innerHTML = `To <strong>${esc(_sfCardName(list[0]))}</strong><div id="sf-sdx-status" style="margin-top:6px;opacity:.8;">Checking the card…</div>`;
+            sec.innerHTML = `To <strong id="sf-sdx-cardname">${esc(_sfCardName(list[0]))}</strong><div id="sf-sdx-status" style="margin-top:6px;opacity:.8;">Checking the card…</div>`;
           } else {
             sec.innerHTML = `To <select id="sf-sdx-card" style="min-width:55%;">`
               + `<option value="" disabled${st.card ? '' : ' selected'}>Choose a card</option>`
@@ -61936,16 +62015,24 @@ require(['vs/editor/editor.main'], function () {
         };
         const checkCard = (c, seq) => {
           // The first render uses the checks made before the dialog opened; a card arriving later is checked here.
+          // The board's own card is named as such, so it is not mistaken for one in a reader. [B-724]
+          const boardP = Promise.resolve(window._sfBoardOfMount?.(c.mountPath)).catch(() => null);
           (seq === 1 && pre.has(c.mountPath) ? Promise.resolve(pre.get(c.mountPath)) : _refusalOf(c)).then(async (reason) => {
             verdict.set(c.mountPath, reason);
+            const board = await boardP;
+            const onBoard = !!(board && board.transport === 'proffieboard');
+            const cname = _sfCardName(c) + (onBoard ? ', via Proffieboard' : '');
+            const boardTip = onBoard ? 'The card in the Proffieboard, shared with this computer over USB mass storage.' : '';
             if (!open || seq !== renderSeq) return;
             const status = $('sf-sdx-status');
             const sel = $('sf-sdx-card');
+            const one = $('sf-sdx-cardname');
+            if (one && !sel) { one.textContent = cname; one.title = boardTip; }
             if (sel) {
               const opt = Array.from(sel.options).find(x => x.value === c.mountPath);
               if (opt) {
-                opt.textContent = reason ? `${_sfCardName(c)}: ${reason.short}` : _sfCardName(c);
-                opt.title = reason ? reason.detail : '';
+                opt.textContent = reason ? `${cname}: ${reason.short}` : cname;
+                opt.title = reason ? reason.detail : boardTip;
                 opt.disabled = !!reason;
                 if (reason && sel.value === c.mountPath) { sel.value = ''; st.card = ''; }
               }
@@ -62443,7 +62530,7 @@ require(['vs/editor/editor.main'], function () {
       const fileName = currentFilePath ? currentFilePath.split(/[\\/]/).pop() : 'config file';
       const choice = await promptUnsaved(`Unsaved changes in "${fileName}". Save before ${verb}?`, { saveAs: true });
       if (choice === 'cancel') return false;
-      // Treat a cancelled Save / Save As (file picker dismissed, write failed) as
+      // Treat a canceled Save / Save As (file picker dismissed, write failed) as
       // a hard stop — don't tear down under the assumption that it saved.
       if (choice === 'save')   { if (!await doSave())   return false; }
       if (choice === 'saveas') { if (!await doSaveAs()) return false; }
@@ -67888,8 +67975,12 @@ function _getFreshFieldRange(fieldName) {
         addToLibBtn.addEventListener('click', e => {
           e.stopPropagation();
           if (!_addStyleEditor) window.initStylesPanel?.();
+          let _savedFrom = '';   // the expression saved, set below
           _addStyleConfirmCallback = newStyleName => {
-            _commitSlotEdit(slot, `${originalWrapper}<${newStyleName}>()`);
+            // The slot keeps its wrapper and arguments, so a color string ("0,0,65535") stays;
+            // only the style inside becomes the new library name. [B-632]
+            const named = _savedFrom ? presetParser.nameSlotStyle(_savedFrom, _libraryStyleUse(newStyleName)) : null;
+            _commitSlotEdit(slot, named || `${originalWrapper}<${_libraryStyleUse(newStyleName)}>()`);
             _reopenAfterRebuild = { presetIdx: _selectedPresetIndex, slotIdx };
             _pendingSlotCommit = null;   // written above
             _closeSlotArgEdit();
@@ -67910,6 +68001,7 @@ function _getFreshFieldRange(fieldName) {
             ? _liveExpr
             : _getFullSlotTextFromEditor(slot);
           if (!fullText) return;
+          _savedFrom = fullText;
           const parsed = _parseClipboardStyle(fullText);
           // Fall back to preset display name if the comment didn't supply one
           if (!parsed.name) parsed.name = _styleNameFromDisplay(preset.displayName || '');

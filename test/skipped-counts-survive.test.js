@@ -83,7 +83,7 @@ function ok(name, cond, extra) {
   ok('ownership pass did NOT run: duplicate is the floor',
      rowValue({ owned: 0, duplicate: 1 }) === 1,
      'this is his case — the row vanished entirely');
-  ok('a cancelled pass still reports what the dedup knew',
+  ok('a canceled pass still reports what the dedup knew',
      rowValue({ owned: 0, duplicate: 4 }) === 4);
   ok('nothing owned reports nothing', rowValue({ owned: 0, duplicate: 0 }) === 0,
      'the row must still disappear when there is genuinely nothing to say');

@@ -499,7 +499,7 @@ function runCli(args, onLog, opts = {}) {
       `--config-file=${path.join(dataPath, 'arduino-cli.yaml')}`
     ];
 
-    onLog(`> arduino-cli ${fullArgs.join(' ')}`, false);
+    // The command itself is not echoed to Build Output: internal, and noise to a maker. [B-721]
 
     // detached on POSIX makes the child a process-group leader so abort() can
     // tree-kill the whole gcc/cc1plus group (see _killTree). No-op on Windows,
@@ -567,7 +567,9 @@ function runCli(args, onLog, opts = {}) {
       };
     }
 
-    const outReader = makeLineReader(l => { stdout += l + '\n'; onLog(l, false); });
+    // arduino-cli's "Skipping tool configuration...." lines stay in stdout, not on screen. [B-721]
+    const _quiet = l => /^Skipping tool configuration\b/i.test(l);
+    const outReader = makeLineReader(l => { stdout += l + '\n'; if (!_quiet(l)) onLog(l, false); });
     const errReader = makeLineReader(l => { stderr += l + '\n'; onLog(l, _isCompileErrorLine(l)); });
 
     proc.stdout.on('data', d => outReader.push(d.toString()));
@@ -601,8 +603,8 @@ async function ensureCliConfig(onLog, dataPath = getArduinoDataPath()) {
 
   fs.mkdirSync(dataPath, { recursive: true });
 
+  // Written silently: on a first run it landed after "Toolchain ready." and read as still busy. [B-721]
   if (!fs.existsSync(yamlPath)) {
-    onLog('Writing arduino-cli config...', false);
     _writeCliConfig(dataPath);
   }
 }
@@ -1127,11 +1129,11 @@ async function uninstallCore(onLog, version) {
  * keeping. Same reasoning the reset already uses to remove emptied trees.
  *
  * Does NOT touch `_aborted`. That flag belongs to the compile path, and setting
- * it here would make the next compile believe it had been cancelled.
+ * it here would make the next compile believe it had been canceled.
  * (2026-08-15)
  */
 async function cancelCoreInstall(version) {
-  // A JMT plugin's tree is "4.6.0-jmt", its own directory: cancelling one removes THAT tree and
+  // A JMT plugin's tree is "4.6.0-jmt", its own directory: canceling one removes THAT tree and
   // never the stock tree beside it. Before B-668 the mark was normalised away and this would have
   // targeted arduino-data/4.6.0.
   const target = coreVersions.normalizeVersion(version);
@@ -1710,6 +1712,21 @@ function _selectedPropFiles() {
   } catch { return []; }
 }
 
+// The FLASH region's LENGTH in the board's linker script, in bytes: what ld measures an
+// overflow against. On a V3 it is 16 KB more than upload.maximum_size. Null when unreadable.
+function _linkerFlashFrom(boardsTxt, escId, platformDir) {
+  try {
+    const variant = boardsTxt.match(new RegExp(`^${escId}\\.build\\.variant=(.+)$`, 'm'));
+    const ld      = boardsTxt.match(new RegExp(`^${escId}\\.build\\.ldscript=(.+)$`, 'm'));
+    if (!variant || !ld) return null;
+    const script = fs.readFileSync(path.join(platformDir, 'variants', variant[1].trim(), ld[1].trim()), 'utf8');
+    const m = script.match(/^\s*FLASH\b[^:\n]*:[^\n]*LENGTH\s*=\s*(0x[0-9a-f]+|\d+)\s*([KM])?/im);
+    if (!m) return null;
+    const n = /^0x/i.test(m[1]) ? parseInt(m[1], 16) : Number(m[1]);
+    return n * (m[2] ? (m[2].toUpperCase() === 'M' ? 1048576 : 1024) : 1);
+  } catch { return null; }
+}
+
 function _boardCapacityFrom(output) {
   const m = String(output || '').match(_PLATFORM_LINE_RE);
   if (!m) return null;
@@ -1723,6 +1740,7 @@ function _boardCapacityFrom(output) {
     return {
       boardName: name ? name[1].trim() : boardId,
       maxFlash:  Number(max[1]),
+      linkerFlash: _linkerFlashFrom(txt, esc, platformDir),
     };
   } catch { return null; }
 }
@@ -2006,6 +2024,30 @@ function withDfuSuffix(bin) {
 }
 
 // ── Prepare firmware (shared by flash and flashDFU) ───
+// A stored build's .dfu, copied to the flash's own folder: the image is checked by rebuilding its
+// 16-byte DFU suffix from the bytes before it, so a damaged file is refused, not flashed. [B-684]
+function _prepareFromStoredDfu(onLog, buildPath, name) {
+  try {
+    const dfu = fs.readFileSync(path.join(buildPath, name));
+    if (dfu.length <= 16 || Buffer.compare(withDfuSuffix(dfu.subarray(0, dfu.length - 16)), dfu) !== 0) {
+      const msg = 'The stored firmware is damaged. Compile again before flashing.';
+      onLog(msg, true);
+      return { ok: false, error: msg };
+    }
+    const stagePath = getFlashStagePath();
+    fs.mkdirSync(stagePath, { recursive: true });
+    const dfuPath = path.join(stagePath, 'ProffieOS.dfu');
+    // The .bin beside it too, as the conversion leaves one: Board Forensics records the flash from it.
+    fs.writeFileSync(path.join(stagePath, 'ProffieOS.bin'), dfu.subarray(0, dfu.length - 16));
+    fs.writeFileSync(dfuPath, dfu);
+    onLog('Firmware ready.', false);
+    return { ok: true, dfuPath, toolsDir: getToolsPath() };
+  } catch (e) {
+    onLog(`Could not read the stored firmware: ${e.message}`, true);
+    return { ok: false, error: e.message };
+  }
+}
+
 // Converts .elf → .bin → .dfu and returns { ok, dfuPath, toolsDir }
 async function prepareFirmware(onLog, sourceDir) {
   // WHERE THE BUILD IS, rather than where builds are made. A fresh compile leaves it in
@@ -2021,7 +2063,10 @@ async function prepareFirmware(onLog, sourceDir) {
   }
 
   const elfFiles = fs.readdirSync(buildPath).filter(f => f.endsWith('.elf'));
-  if (!elfFiles.length) {
+  // A cache entry keeps the build's .dfu and not its .elf [B-684]; it is the same image the
+  // conversion below makes, so it is used as it is, once its suffix is confirmed.
+  const storedDfu = !elfFiles.length && fs.readdirSync(buildPath).find(f => /\.dfu$/i.test(f));
+  if (!elfFiles.length && !storedDfu) {
     const msg = 'No .elf file found in build output. Run Compile before flashing.';
     onLog(msg, true);
     return { ok: false, error: msg };
@@ -2048,6 +2093,8 @@ async function prepareFirmware(onLog, sourceDir) {
       return { ok: false, error: msg, sourceChanged: true };
     }
   }
+
+  if (storedDfu) return _prepareFromStoredDfu(onLog, buildPath, storedDfu);
 
   const elfPath  = path.join(buildPath, elfFiles[0]);
   // Flash artifacts land in a directory the FLASH owns, never beside the .elf. Beside the .elf
@@ -2343,7 +2390,7 @@ function ensureDfuDriver(onLog) {
         dbg(`launch done; err=${error ? (error.message || error.code) : 'none'}`);
         if (error) {
           // The helper did not start: almost always the administrator prompt declined.
-          return resolve({ ok: false, status: 'cancelled', detail: 'Driver install was cancelled. Accept the Windows permission prompt to continue.' });
+          return resolve({ ok: false, status: 'canceled', detail: 'Driver install was canceled. Accept the Windows permission prompt to continue.' });
         }
         // Poll for the helper's result file (its final write) up to ~3 minutes,
         // which also covers the user answering the device-software prompt.
@@ -2408,7 +2455,7 @@ function fixWebUsbWindows(serial) {
   // [B-681] Started by winSystem.launchWebUsbFixHelper, as ensureDfuDriver starts it.
   return new Promise((resolve) => {
     require('./winSystem').launchWebUsbFixHelper(helper, serial, resultPath, async (error) => {
-        if (error) return resolve({ ok: false, status: 'cancelled', detail: 'The Windows permission prompt was declined.' });
+        if (error) return resolve({ ok: false, status: 'canceled', detail: 'The Windows permission prompt was declined.' });
         const deadline = Date.now() + 60000;
         let result = null;
         while (Date.now() < deadline) {
@@ -2824,6 +2871,7 @@ module.exports = {
   waitForDfuAccessible,
   runDfuFlash,
   withDfuSuffix,
+  prepareFirmware,   // exported for testing: a flash prepared from a trimmed cache entry [B-684]
   getDfuUtilPath,
   getToolsPath,
   getDfuEnv,

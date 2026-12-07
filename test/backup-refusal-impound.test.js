@@ -149,7 +149,7 @@ function ok(name, cond, extra) {
   ok('and the export path now consumes them',
      /const refused = r\.refused \|\| \[\];/.test(html)
      && /_sfShowProgramRefusal\(\{\s*\n?\s*refused,/.test(html),
-     'it read only ok/error/cancelled/residualPath and dropped the list on the floor');
+     'it read only ok/error/canceled/residualPath and dropped the list on the floor');
   ok('the completion folds INTO that dialog rather than showing two',
      /prefixHtml: `<div>\$\{_sfEscape\(message\)/.test(html),
      'B-370: "done and continue are to be replaced, combine into one message"');

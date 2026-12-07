@@ -32,9 +32,8 @@
 //  1. FAT32 (what SD cards are) keeps mtimes on 2-second boundaries, in local
 //     time, with no zone. Hence the tolerance, and hence recording the mtime
 //     OBSERVED AT THE DESTINATION AFTER WRITING rather than the source's. A
-//     daylight saving change shifts every stamp on the card, which costs one
-//     full re-read and a refreshed manifest — a better trade than doing timezone
-//     arithmetic against a filesystem.
+//     daylight saving change, or the card read under another zone, shifts every
+//     stamp by a whole zone offset; entryValid accepts that shift. [B-717]
 //
 //  2. A tool that preserves mtime while replacing a file of identical length
 //     (rsync -t and friends) goes unnoticed. Deliberate editing, Explorer
@@ -83,8 +82,19 @@ function entryValid(entry, size, mtimeMs) {
   if (entry[0] !== size) return false;
   if (typeof entry[1] !== 'number' || !Number.isFinite(entry[1])) return false;
   if (!entry[2]) return false;
-  return Math.abs(entry[1] - mtimeMs) <= MTIME_TOLERANCE_MS;
+  const diff = Math.abs(entry[1] - mtimeMs);
+  if (diff <= MTIME_TOLERANCE_MS) return true;
+  // A ZONE SHIFT IS NOT AN EDIT. [B-717] FAT keeps local clock time with no zone, so a card read
+  // under another zone (another OS, a daylight saving change) moves every stamp by the same whole
+  // offset: measured on a 29-track card, every file off by exactly 7 h. Zone offsets are whole
+  // multiples of 15 minutes and at most 14 h, so a size-matched file off by one of those, within
+  // the FAT tolerance, is the same file.
+  if (diff > ZONE_SHIFT_MAX_MS + MTIME_TOLERANCE_MS) return false;
+  const rem = diff % ZONE_STEP_MS;
+  return rem <= MTIME_TOLERANCE_MS || ZONE_STEP_MS - rem <= MTIME_TOLERANCE_MS;
 }
+const ZONE_STEP_MS = 15 * 60 * 1000;
+const ZONE_SHIFT_MAX_MS = 14 * 60 * 60 * 1000;
 
 function manifestPath(destDir) {
   return path.join(destDir, MANIFEST_NAME);

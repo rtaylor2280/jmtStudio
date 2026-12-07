@@ -87,7 +87,7 @@ const FETCH_TIMEOUT_MS = 8000;
 //
 // The mark has to survive normalising. Parsing each part with parseInt alone turns "4.6.0-jmt"
 // into "4.6.0" with no error, and nearly every path in the app normalises first: a JMT pin would
-// read as stock everywhere, and cancelling a JMT install would delete the stock 4.6.0 tree. So the mark is split off, the number normalised, and the mark put
+// read as stock everywhere, and canceling a JMT install would delete the stock 4.6.0 tree. So the mark is split off, the number normalised, and the mark put
 // back; every spelling ("4.6-jmt", "4.6.0-jmt.1", "4.6.0 JMT") lands on one form.
 const JMT_SUFFIX = '-jmt';
 const _JMT_RE    = /[\s-]+jmt(?:\.\d+)?\s*$/i;

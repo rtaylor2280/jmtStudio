@@ -604,10 +604,26 @@ function saveToCache(buildOutputPath, configHash, buildPkgHash, meta) {
     }, null, 2), 'utf8');
   }
 
-  // Copy all build output files into cache
+  // THE ENTRY KEEPS WHAT A FLASH NEEDS. [B-684] The build's .dfu is byte-identical to what the flash
+  // makes from the .elf (measured), so the .elf (~4-12 MB), the .map (~10-30 MB) and
+  // compile_commands.json stay behind in build-output, and an entry is ~0.6 MB instead of ~14 MB.
+  // Only when the build left a .dfu; a build without one keeps everything, as before.
+  const _outFiles = fs.existsSync(buildOutputPath)
+    ? fs.readdirSync(buildOutputPath, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name) : [];
+  const _hasDfu = _outFiles.some((n) => /\.dfu$/i.test(n));
+  const _leaveBehind = (n) => _hasDfu && (/\.(elf|map)$/i.test(n) || n === 'compile_commands.json');
+  // The B-672 check reads the .map, which the entry no longer carries, so its verdict is taken
+  // now and stamped on the entry.
+  let _jmtLinked;
+  if (/-jmt$/.test(String(meta.coreVersion || ''))) {
+    const mapName = _outFiles.find((n) => /\.map$/i.test(n));
+    _jmtLinked = mapName ? _jmtLinkedFromMap(fs.readFileSync(path.join(buildOutputPath, mapName), 'utf8')) : false;
+  }
+
+  // Copy the build output files into cache
   if (fs.existsSync(buildOutputPath)) {
     for (const entry of fs.readdirSync(buildOutputPath, { withFileTypes: true })) {
-      if (entry.isFile()) {
+      if (entry.isFile() && !_leaveBehind(entry.name)) {
         fs.copyFileSync(
           path.join(buildOutputPath, entry.name),
           path.join(cacheDir, entry.name)
@@ -648,6 +664,7 @@ function saveToCache(buildOutputPath, configHash, buildPkgHash, meta) {
     // "10 to 15 minutes" is wrong by 25x at both ends of the real range — a light config builds in
     // about 70 seconds, a heavy one in over half an hour. Null for entries written before this.
     compileDurationMs: meta.compileDurationMs ?? null,
+    ...(_jmtLinked === undefined ? {} : { jmtLibLinked: _jmtLinked }),
   };
   fs.writeFileSync(path.join(cacheDir, 'metadata.json'), JSON.stringify(metadata, null, 2), 'utf8');
 
@@ -691,17 +708,20 @@ function lookupCache(configHash, buildPkgHash) {
  * verdict is stamped on the entry so the next lookup (they run while typing) costs nothing. An entry
  * that fails, or has no map to read, is a miss: the compile that follows replaces it.
  */
+// Did this map's link use the JMT plugin's library? [B-672]
+function _jmtLinkedFromMap(text) {
+  const lib = /^.*libstm32l4\d+\.a.*$/m.exec(String(text || ''));
+  return !!lib && /[\\/]\d+\.\d+\.\d+-jmt[\\/]/i.test(lib[0]);
+}
 function _jmtEntryGenuine(cacheDir, metadata, metaPath) {
   if (!/-jmt$/.test(String(metadata.coreVersion || ''))) return true;
   if (metadata.jmtLibLinked === true) return true;
+  // Stamped false when the entry was saved [B-684]: a stock-linked build, never a hit.
+  if (metadata.jmtLibLinked === false) return false;
   let ok = false;
   try {
     const map = fs.readdirSync(cacheDir, { recursive: true }).find((f) => /\.map$/i.test(String(f)));
-    if (map) {
-      const text = fs.readFileSync(path.join(cacheDir, String(map)), 'utf8');
-      const lib = /^.*libstm32l4\d+\.a.*$/m.exec(text);
-      ok = !!lib && /[\\/]\d+\.\d+\.\d+-jmt[\\/]/i.test(lib[0]);
-    }
+    if (map) ok = _jmtLinkedFromMap(fs.readFileSync(path.join(cacheDir, String(map)), 'utf8'));
   } catch { ok = false; }
   if (ok) {
     try { metadata.jmtLibLinked = true; fs.writeFileSync(metaPath, JSON.stringify(metadata, null, 2)); } catch {}

@@ -119,7 +119,7 @@ ok('and every one is declared BEFORE the handoff (forward guard - see note)', la
 //
 // THE SPECIFIC REGRESSION THIS BLOCKS. `produce` writes these three and `onCompleted` reads
 // them. They are separate closures, so a `let` moved inside either one silently stops the other
-// from seeing it - and the symptom is not a crash but a WRONG SUMMARY: a cancelled export
+// from seeing it - and the symptom is not a crash but a WRONG SUMMARY: a canceled export
 // reported as finished, or an elapsed time of about 56 years. The second of those was a real bug
 // in this migration, caught by reading rather than by anything that runs.
 {

@@ -770,7 +770,7 @@ async function addFilesAt({ userData, kind, id, subPath, sourceFilePaths, destNa
   // `ok: true` THEREFORE DOES NOT MEAN "IT WROTE EVERYTHING" - callers must test `canceled`
   // BEFORE `!ok`, or a cancel reads as a clean full run. That is the exact trap three export doors
   // fell into.
-  return { ok: true, cancelled: _stopped, added, failed, refused, linkedFiles, pooled };
+  return { ok: true, canceled: _stopped, added, failed, refused, linkedFiles, pooled };
 }
 
 // Images that landed at the TOP of a location become PNG [B-530]; deeper ones are content and are

@@ -124,7 +124,7 @@ window.clearToolchainBusy = () => {
 //
 // That indicator is written once by toolchain:initialize at startup and never
 // revisited, so it went on reading "Toolchain ready" while the plugin the next
-// build needs was absent. Reachable three ways, not just one: cancelling an
+// build needs was absent. Reachable three ways, not just one: canceling an
 // install, an install that failed offline, or pinning to a plugin you have never
 // downloaded. Deliberately does NOT overwrite _lastToolchainStatus, so the real
 // startup answer is still there to restore. (2026-08-15)
@@ -700,7 +700,7 @@ async function initBuildPanel() {
       startDfuWaitModal(true, _dfuRetryAutoFlash, true);
     } else {
       appendModalLog('', false);
-      appendModalLog(result.detail || 'Driver install was cancelled or failed.', true);
+      appendModalLog(result.detail || 'Driver install was canceled or failed.', true);
       appendModalLog("The driver was not installed. Try again, or email studio@jmtfoundry.com and we'll help you get it set up.", false);
       setupBtn.textContent = '▶ Install DFU Driver';
       setupBtn.style.display = 'inline-block';
@@ -784,17 +784,17 @@ async function initBuildPanel() {
 // Raising it is this function's job; taking it down is the SUCCESSOR's, per the modal handoff
 // rule - the preflight dialog and the build modal each close it as they paint. The only closes
 // here are terminal ones: a cancel, or a gate the user declined.
-let _gateCancelled = false;
+let _gateCanceled = false;
 
 function setGatePhase(on) {
   if (typeof showBusy !== 'function') return;
   if (on) {
-    _gateCancelled = false;
+    _gateCanceled = false;
     // "Preparing to compile", not "Checking your config": the window covers the guard, the
     // checks AND the save prompts, so a label naming only the checking is wrong for the last
     // third of it. One line names the umbrella; naming the current STEP is what the progress
     // detail line is for, and this card does not have one.
-    showBusy('Preparing to compile...', { onCancel: () => { _gateCancelled = true; hideBusy(); } });
+    showBusy('Preparing to compile...', { onCancel: () => { _gateCanceled = true; hideBusy(); } });
   } else {
     hideBusy();
   }
@@ -854,7 +854,7 @@ async function doCompile(opts) {
   const _sdCompile = window.checkMassStorageSafety
     ? await window.checkMassStorageSafety(selectedUsb, 'compile')
     : true;
-  if (!_sdCompile || _gateCancelled) { setGatePhase(false); return; } // Cancel from the SD guard
+  if (!_sdCompile || _gateCanceled) { setGatePhase(false); return; } // Cancel from the SD guard
 
   // [B-668] Compiling a Mass Storage build on a standard plugin that has a JMT version: the same
   // offer as picking the USB type. Whatever the answer, the compile goes on, with the plugin it leaves.
@@ -877,7 +877,7 @@ async function doCompile(opts) {
   const _preflight = window.runPreflight
     ? await window.runPreflight()
     : true;
-  if (!_preflight || _gateCancelled) { setGatePhase(false); return; } // Cancel from the preflight gate
+  if (!_preflight || _gateCanceled) { setGatePhase(false); return; } // Cancel from the preflight gate
 
   // Dirty checks — prompt the user instead of auto-saving. Config first (Save As is
   // offered since the user may want to compile a copy at a new path), then Style
@@ -907,7 +907,7 @@ async function doCompile(opts) {
     hideBusy();
     const choice = await _unsaved;
     if (choice === 'cancel') { setGatePhase(false); return; }
-    // Cancelling the Save / Save As file picker (or a write failure) bails the
+    // Canceling the Save / Save As file picker (or a write failure) bails the
     // compile — same effect as picking Cancel on the dirty modal.
     if (choice === 'save'   && !await window.doSave())   { setGatePhase(false); return; }
     if (choice === 'saveas' && !await window.doSaveAs()) { setGatePhase(false); return; }
@@ -1046,9 +1046,9 @@ async function doFlash() {
     : true;
   if (_sdFlash === 'recompile') { _flashAfterSdFix(); return; }
   if (!_sdFlash) {
-    // Cancelled — the auto-flash-after-compile path pre-sets "flashing..." and
+    // Canceled — the auto-flash-after-compile path pre-sets "flashing..." and
     // hides Close, so restore a usable, closable state instead of stranding it.
-    if (el('bm-status')) el('bm-status').textContent = 'Flash cancelled. Click Flash to try again.';
+    if (el('bm-status')) el('bm-status').textContent = 'Flash canceled. Click Flash to try again.';
     if (el('bm-close'))  el('bm-close').style.display = 'inline-block';
     if (el('bm-abort'))  el('bm-abort').style.display = 'none';
     setFlashEnabled(true);
@@ -1129,7 +1129,7 @@ async function doFlash() {
     setBusy(false);
     if (_bfStage === 'cancel') {
       stopFlashTimer();
-      setBuildTitle('Flash cancelled', { busy: false, color: 'var(--c-text-bright)' });
+      setBuildTitle('Flash canceled', { busy: false, color: 'var(--c-text-bright)' });
       document.getElementById('bm-bar').className = '';
       document.getElementById('bm-status').textContent = 'Nothing was flashed. Click Flash to try again.';
       document.getElementById('bm-close').style.display = 'inline-block';
@@ -3812,7 +3812,13 @@ function _syncSerialLogActions() {
 function _fieldText(id) {
   const f = document.getElementById(id);
   if (!f) return '';
-  if (f.tagName === 'SELECT') return (f.selectedOptions[0]?.textContent || f.value || '').trim();
+  if (f.tagName === 'SELECT') {
+    // A placeholder ("Select board…") is no choice, so its row is left out; a missing value
+    // ("ProffieOS 7.13 needed") says something, and stays. [B-721]
+    const o = f.selectedOptions[0];
+    if (!f.value && !(o && o.dataset.missing)) return '';
+    return (o?.textContent || f.value || '').trim();
+  }
   return String(f.value || '').trim();
 }
 function _logHeader(title, lineCount, appVersion) {
@@ -4793,9 +4799,9 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   document.getElementById('bm-timer-flash').style.display = 'none';
   document.getElementById('bm-abort').textContent = '⊘ Cancel';
 
-  let cancelled = false;
+  let canceled = false;
   const abortBtn = document.getElementById('bm-abort');
-  const cancelHandler = () => { cancelled = true; };
+  const cancelHandler = () => { canceled = true; };
   abortBtn.addEventListener('click', cancelHandler, { once: true });
 
   let dfuResult = { found: false, accessible: false };
@@ -4803,7 +4809,7 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   let notAccessibleStart = null;
   const retryStart  = isRetry ? Date.now() : null;
 
-  while (!cancelled) {
+  while (!canceled) {
     dfuResult = await window.electronAPI.detectDFU();
 
     if (dfuResult.found && dfuResult.accessible) break;  // fully ready — always stop
@@ -4841,7 +4847,7 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   }
   abortBtn.removeEventListener('click', cancelHandler);
 
-  if (cancelled) {
+  if (canceled) {
     document.getElementById('build-modal').style.display = 'none';
     // Stay in DFU mode — user can compile and Flash later to resume
     if (dfuResult.found && !dfuResult.accessible) {
@@ -5016,8 +5022,8 @@ async function doFlashDFU() {
     : true;
   if (_sdFlash === 'recompile') { _flashAfterSdFix(); return; }
   if (!_sdFlash) {
-    // Cancelled — restore a usable, closable state instead of stranding it.
-    if (el('bm-status')) el('bm-status').textContent = 'Flash cancelled. Click Flash to try again.';
+    // Canceled — restore a usable, closable state instead of stranding it.
+    if (el('bm-status')) el('bm-status').textContent = 'Flash canceled. Click Flash to try again.';
     if (el('bm-close'))  el('bm-close').style.display = 'inline-block';
     if (el('bm-abort'))  el('bm-abort').style.display = 'none';
     setFlashEnabled(true);
@@ -5228,7 +5234,7 @@ async function _onWebUsbFixClick() {
   btn.classList.remove('busy-dots');
   btn.textContent = 'Fix WebUSB';
   closeBtn.style.display = 'inline-block';
-  if (res && res.status === 'cancelled') {
+  if (res && res.status === 'canceled') {
     _setWebUsbStatus('Firmware flashed successfully.',
       'WebUSB was not fixed, so browser tools like ProffieOS Workbench will not connect until it is.');
   } else {
@@ -5239,12 +5245,21 @@ async function _onWebUsbFixClick() {
 
 let _dfuFlashSN = null;   // the board a bootloader-mode flash went to, from dfu-util's list [B-543]
 async function watchForSerialAfterDfu() {
-  const timeout    = 10000;
+  // A board flashed on this computer for the first time comes back only once Windows has set it
+  // up, which can outlast 10 s; the watch goes on to 45 s and says why after the first 10. [B-691]
+  const timeout    = 45000;
+  const slowAfter  = 10000;
+  let saidSlow     = false;
   const start      = Date.now();
   const preDfuPaths = new Set(_portsBeforeDfu);
 
   while (Date.now() - start < timeout) {
     await new Promise(r => setTimeout(r, 500));
+    if (!saidSlow && Date.now() - start > slowAfter) {
+      saidSlow = true;
+      document.getElementById('bm-status').textContent =
+        'Waiting for the board. The first time a board is flashed on this computer, Windows sets it up, which can take a minute.';
+    }
     const result = await window.electronAPI.getRecommendedPort();
     if (result.ok && result.proffieports && result.proffieports.length > 0) {
       // With the flashed board's serial known (dfu-util, before the flash), wait for that board; another

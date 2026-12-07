@@ -166,7 +166,7 @@ ok('the old refuse+warn pair is gone from every door',
   const earlyAt = runner.indexOf('await door.worstCase()');
   ok('the early worst-case check, when a door has one, runs after the raise and before the plan',
      earlyAt > raiseAt && earlyAt < planAt, `raise@${raiseAt} early@${earlyAt} plan@${planAt}`);
-  ok('and it drops the modal again when the plan refuses or is cancelled',
+  ok('and it drops the modal again when the plan refuses or is canceled',
      /_dropRaised\(\);\s*\n?\s*return out;/.test(runner) || /await _dropRaised\(\)/.test(runner),
      'both early exits out of plan() have to put back what the raise took');
 }
@@ -184,7 +184,7 @@ ok('no temporary console diagnostic is left in the renderer',
 // ── NOTHING IN AN EXPORT PATH MAY SWALLOW A CANCEL ──────────────
 //
 // THE REASONING, 2026-09-23, and it is the instrument I should have used first: "when we
-// cancelled before it was deleting the file. As it should. And you can't return to delete until
+// canceled before it was deleting the file. As it should. And you can't return to delete until
 // export resolves. What is telling you is that there was an issue in the process."
 //
 // The delete is GATED on the export resolving successfully. So a font disappearing after a cancel
@@ -196,7 +196,7 @@ ok('no temporary console diagnostic is left in the renderer',
 // curation failure could never sink a finished export. Correct intent - and it discarded the USER'S
 // OWN STOP along with it, so the export reported success and the delete went ahead.
 //
-// A bare `catch {}` around anything that can throw ExportCancelled is this bug. Real errors may
+// A bare `catch {}` around anything that can throw ExportCanceled is this bug. Real errors may
 // still be swallowed there; a cancel may not.
 {
   const lines = main.split('\n');
@@ -207,7 +207,7 @@ ok('no temporary console diagnostic is left in the renderer',
   // statement, and it produced two standing false positives that made this check red for a day:
   //     try { event.sender.send('soundFonts:exportProgress', ...); } catch {}
   //     try { await fs.promises.rm(dest, { recursive: true, force: true }); } catch {}
-  // Neither guards a thrower - an IPC send and a cleanup rm cannot raise ExportCancelled - but both
+  // Neither guards a thrower - an IPC send and a cleanup rm cannot raise ExportCanceled - but both
   // had one nearby. A red check with known-bogus hits gets read as "that one is always red", which
   // is worse than no check: the day it goes red for a REAL reason, nobody looks.
   // So walk back to the `try {` this catch belongs to and ask whether the thrower is INSIDE it.
@@ -303,8 +303,8 @@ ok('a door threads the tally in', /wrote: token\.wrote/.test(main));
 // ── THE OFFER MUST BE WIRED AT EVERY DOOR THAT CAN MAKE IT ──────
 //
 // Found reviewing for parity 2026-09-21. The font door offered the slow cleanup; the voice-pack
-// door removed its partial unconditionally - so cancelling a voice pack could sit through a
-// per-file delete across the bridge that cancelling a font never did. Same shape of job, same
+// door removed its partial unconditionally - so canceling a voice pack could sit through a
+// per-file delete across the bridge that canceling a font never did. Same shape of job, same
 // destination, same thresholds, two different treatments.
 //
 // And adding the branch was not enough: the handler passed no `boardCard` and the module
@@ -561,7 +561,7 @@ ok('the primary export carries the eject on its summary',
 // this shape today, after `boardCard: _fontBoardCard` and `_sfResolveTrackConflicts(plan.differing)`.
 // Assert the RELATIONSHIP: every wiring of the summary's eject row is preceded by the cancel
 // guard, however the caller formats it.
-ok('a cancelled export gets no eject offer',
+ok('a canceled export gets no eject offer',
    (() => {
      const calls = [...H.matchAll(/_sfWireEjectRow\(\{\s*target:\s*ejectTarget/g)];
      if (!calls.length) return false;
@@ -596,7 +596,7 @@ ok('its synchronous recursive copy is gone',
 // that a cancel returns ok:true WITH canceled set.
 //
 // FOUND BY THE USER ON THE FIRST CANCEL OF THE FIRST MIGRATED DOOR, 2026-09-21. The backup IPC
-// returns `{cancelled:true, ok:false}` and produce mapped `ok` straight across. The convention
+// returns `{canceled:true, ok:false}` and produce mapped `ok` straight across. The convention
 // was already written down and I broke it anyway while migrating door one — which is precisely
 // why it is normalised in the RUNNER now and not left to each door to remember.
 {

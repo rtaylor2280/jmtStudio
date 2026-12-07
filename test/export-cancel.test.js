@@ -141,7 +141,7 @@ ok('the token carries the board-card verdict so cancel never re-measures',
 // ── 3b. The throw has to be readable as a cancel everywhere it can now land ──
 //
 // ADDING A THROW TO A PATH THAT ALREADY HAD A CATCH-ALL IS HOW "Export failed: Export
-// cancelled" GETS REINTRODUCED. copyFileWithProgress can now throw where it previously only
+// canceled" GETS REINTRODUCED. copyFileWithProgress can now throw where it previously only
 // returned, so every catch between it and the user has to tell a cancel from a fault.
 {
   const tracks = read('soundFontSharedTracks.js');
@@ -159,21 +159,23 @@ ok('the token carries the board-card verdict so cancel never re-measures',
   ok('and never throws from inside it',
      !/throw /.test(handler),
      'a throw in an EventEmitter handler is an uncaught exception in main - the B-418 crash');
-  // BOTH SETTLE PATHS, because a cancelled zip can leave by either. If the rejection wins the
+  // BOTH SETTLE PATHS, because a canceled zip can leave by either. If the rejection wins the
   // race the code after the await never runs; if 'close' wins, it does. Only one of the two had
   // cleanup at first, and the missing one left a part-built .zip at the destination wearing the
   // real filename - the artefact most likely to be mistaken for a finished export.
-  ok('a cancelled zip removes its partial on the returning path',
-     /if \(_canceled\) \{[\s\S]{0,200}?unlinkSync\(destZipPath\)[\s\S]{0,140}?throw _cancelErr\(\)/.test(sources));
+  // [B-419] The zip is written as <name>.partial, so the partial is what both paths remove; the
+  // real name only ever appears by the rename after a complete archive (test/source-zip-partial).
+  ok('a canceled zip removes its partial on the returning path',
+     /if \(_canceled\) \{[\s\S]{0,200}?unlinkSync\(partialPath\)[\s\S]{0,140}?throw _cancelErr\(\)/.test(sources));
   ok('and on the rejecting path',
-     /catch \(err\) \{[\s\S]{0,400}?isCancel\(err\)\) \{ try \{ fs\.unlinkSync\(destZipPath\)/.test(sources));
+     /catch \(err\) \{[\s\S]{0,400}?try \{ fs\.unlinkSync\(partialPath\); \} catch \{\}\s*throw err;/.test(sources));
 
   // A CANCEL MUST NEVER BE REPORTED AS A DAMAGED SOURCE. Aborting the archive looks exactly
   // like a file that will not read - entries stop completing - so the stall watchdog fired and
   // told the user the font was corrupt. It is not, and that message is far worse than none.
   ok('the stall watchdog stands down when the stop was deliberate',
      /if \(_canceled\) \{ clearInterval\(watchdog\); return finish\(reject, _cancelErr\(\)\); \}/.test(sources),
-     'his report: cancelled during compress, got "the source has a damaged or unreadable file"');
+     'his report: canceled during compress, got "the source has a damaged or unreadable file"');
   ok('every settle path reports a cancel as a cancel',
      /const settle = \(fn, arg\) => finish\(_canceled \? reject : fn, _canceled \? _cancelErr\(\) : arg\);/.test(sources),
      'tearing a stream down surfaces as close, error or warning - which one is not ours to predict');
@@ -192,8 +194,8 @@ ok('the token carries the board-card verdict so cancel never re-measures',
 
 // ── 5. A cancel is an outcome, never a failure ──
 ok('a distinct cancel type, not a string match',
-   /class ExportCancelled extends Error/.test(copy) && /const isCancel = \(err\)/.test(copy),
-   'without it a user cancel surfaces as a red "Export failed: Export cancelled"');
+   /class ExportCanceled extends Error/.test(copy) && /const isCancel = \(err\)/.test(copy),
+   'without it a user cancel surfaces as a red "Export failed: Export canceled"');
 ok('the multi-file loop does not file a cancel as a failed file',
    /isCancel\(err\)\) \{ _canceled = true; break; \}[\s\S]{0,120}?failed\.push/.test(main),
    'it would end in "some files failed to export" naming the user click as the fault');
@@ -235,19 +237,19 @@ ok('the multi-file loop does not file a cancel as a failed file',
 // slices have produced three false failures in this suite in two days; assert the BEHAVIOURS
 // instead, each on its own.
 //
-// A cancelled font export has two correct endings, and which one applies depends on whether
+// A canceled font export has two correct endings, and which one applies depends on whether
 // anything was there before:
 //   no original  -> the partial folder was minted by this call, so it simply goes
 //   an original  -> the partial is renamed to DELETE.<name> and the original comes back
-ok('a cancelled font export with no original removes its partial',
+ok('a canceled font export with no original removes its partial',
    /out\.partialRemoved = removed/.test(entries) && /fs\.promises\.rm\(targetDir/.test(entries),
    'a folder this call created is safe to remove and a half font must not stay on a card');
-ok('a cancelled font export with an original RESTORES it instead',
+ok('a canceled font export with an original RESTORES it instead',
    /rename\(asideDir, targetDir\)/.test(entries) && /out\.restored = true/.test(entries),
    'removing the partial without restoring would leave the user with neither font');
 // Another fixed-width window (320 chars), stale the moment this door gained the same
 // board-card offer the font door had. Assert the two behaviours instead.
-ok('a cancelled voice-pack export removes its partial when removal is cheap',
+ok('a canceled voice-pack export removes its partial when removal is cheap',
    /out\.partialRemoved = removed/.test(common) && /fs\.promises\.rm\(targetDir/.test(common),
    'a half voice pack on a card mounts and then fails when a sound is called for');
 ok('and OFFERS instead when removal would be slow, exactly as the font door does',
@@ -271,12 +273,12 @@ ok('and OFFERS instead when removal would be slow, exactly as the font door does
   const additive = addStart > 0 ? tracks.slice(addStart, addEnd) : '';
   ok('the additive tracks function was located', additive.length > 0,
      're-anchor if exportToFolderAdditive is renamed');
-  ok('a cancelled ADDITIVE tracks export KEEPS what landed',
+  ok('a canceled ADDITIVE tracks export KEEPS what landed',
      /isCancel\(err\)\) \{ _canceled = true; \}/.test(additive)
      && !/rm\(targetDir/.test(additive),
      'finished tracks are complete playable files; deleting them tidies nothing');
 }
-ok('a cancelled REPLACE tracks export restores the folder it set aside',
+ok('a canceled REPLACE tracks export restores the folder it set aside',
    /rename\(asideDir, targetDir\)/.test(tracks) && /out\.restored = true/.test(tracks),
    'replace parks the previous folder at ORIGINAL.<name>; not putting it back would leave the '
    + 'user with neither their old tracks nor a complete new set - which is exactly what the '
@@ -313,7 +315,7 @@ ok('a cancelled REPLACE tracks export restores the folder it set aside',
   ok('the scan offers a cancel', offered > 0,
      'the conflict scan is the longest read in this door and must be stoppable');
   // AND IT MUST NOT BE THE CLOSE-ON-CLICK KIND. A surface that disappears while the loop keeps
-  // reading is how a cancelled export got a second export started on top of it.
+  // reading is how a canceled export got a second export started on top of it.
   ok('and it is the acknowledging kind, not the instant-close kind',
      !/offerCancelNow\(/.test(html),
      'the scan cannot stop instantly - the flag is read at an item boundary - so a cancel that '
@@ -331,9 +333,9 @@ ok('a cancelled REPLACE tracks export restores the folder it set aside',
     const s = body.indexOf('if (_scanCanceled) {');
     const e = s >= 0 ? body.indexOf('return false;', s) : -1;
     const block = s >= 0 && e > s ? body.slice(s, e) : '';
-    ok('the cancelled-scan exit was located', block.length > 0,
+    ok('the canceled-scan exit was located', block.length > 0,
        're-anchor if the flag or the early return is renamed - an empty slice passes everything');
-    ok('and the cancelled scan hides its own modal on the way out',
+    ok('and the canceled scan hides its own modal on the way out',
        block.includes('_sfDeleteProgress.hide()'),
        'this returned with the modal still on screen; it was invisible only because the '
        + 'instant-close cancel had already hidden it');
@@ -341,7 +343,7 @@ ok('a cancelled REPLACE tracks export restores the folder it set aside',
     // discarding it on a cancel means the next attempt pays it again.
     ok('and it commits what the abandoned scan already learned',
        block.includes('syncManifestCommit'),
-       'a cancelled scan that throws away its hashes never converges - the same failure the '
+       'a canceled scan that throws away its hashes never converges - the same failure the '
        + 'already-up-to-date path had, reached a different way');
   }
   ok('and RETIRES it before handing off to the runner',
@@ -357,7 +359,7 @@ ok('a cancelled REPLACE tracks export restores the folder it set aside',
 // IPC call. The primary export's produce is a LOOP of many calls, so a cancel reached only the
 // font in flight - which finished anyway - and every font after it began with a fresh, unflagged
 // token. The console said it exactly:
-//     [cancel] main replied: {"ok":true,"cancelled":1,"live":1}
+//     [cancel] main replied: {"ok":true,"canceled":1,"live":1}
 //     [cancel] font Energy returned canceled = false        (and 25 more)
 // The export ran to completion and reported "26 written" after the user asked it to stop.
 //
@@ -392,7 +394,7 @@ ok('a cancelled REPLACE tracks export restores the folder it set aside',
   ok('and every per-item loop breaks on it BEFORE issuing the next call',
      unguarded.length === 0,
      'a loop that only checks the RETURN value cannot stop until a call happens to come back '
-     + 'cancelled, and a fresh token never does');
+     + 'canceled, and a fresh token never does');
   ok('and the tracks step is gated on it too',
      /if \(includeTracks && willWriteTracks && !_exportCanceled\)/.test(produce),
      'it is one call rather than a loop, but it must not start after a cancel either');
@@ -451,7 +453,7 @@ ok('a cancelled REPLACE tracks export restores the folder it set aside',
 // during the FONTS fell through to it and started a BRAND NEW cancel token - one `cancelAll()` had
 // already run past - and hashed all hundred tracks with `shouldStop` false throughout.
 //
-// The screenshots are the record: cancelled at *"Comparing with your library · 11 of 31"* on a
+// The screenshots are the record: canceled at *"Comparing with your library · 11 of 31"* on a
 // font, and eight seconds later *"Stopping…"* over a track filename.
 //
 // GATING THE READS WAS NECESSARY AND NOT SUFFICIENT. A per-call token means every new call
@@ -539,8 +541,8 @@ ok('it is hidden until an operation opts in',
        'a stale handler is a button reporting it stopped something already finished');
   }
 }
-// THIS USED TO PIN THE LITERAL STRING "Cancelling… (finishing current file)" ON THE BUTTON.
-// 2026-09-24 the acknowledgement moved to the house convention — `_btnBusy(b, 'Cancelling')`, which
+// THIS USED TO PIN THE LITERAL STRING "Canceling… (finishing current file)" ON THE BUTTON.
+// 2026-09-24 the acknowledgement moved to the house convention — `_btnBusy(b, 'Canceling')`, which
 // supplies ANIMATED dots via `.busy-dots`, with the promise on the detail line — because a static
 // ellipsis is indistinguishable from the frozen app the user already suspects. The assertion was
 // pinning the typography; what matters is that the promise is made somewhere the user reads.
@@ -548,8 +550,8 @@ ok('it says what is still happening rather than vanishing',
    /finishing the current file/.test(html),
    'main stops BETWEEN files, so the modal must not disappear while a copy is still running');
 ok('and the acknowledgement animates rather than sitting still',
-   /_btnBusy\(b, 'Cancelling'\)/.test(html),
-   'a static "Cancelling…" is exactly what got reported as "no visible response"');
+   /_btnBusy\(b, 'Canceling'\)/.test(html),
+   'a static "Canceling…" is exactly what got reported as "no visible response"');
 
 // ── 8. The renderer-side loop stops too ──
 // Main stopping the current font is only half of it: the bulk export's loop lives here, and
@@ -578,14 +580,14 @@ ok('and the hand-rolled synchronous walk is gone',
 
 // ── 10. A bar still climbing after Cancel reads as being ignored ──
 ok('the modal stops claiming progress once stopping',
-   /if \(this\.cancelling\) \{[\s\S]{0,260}?indeterminate/.test(html)
-   && /setProgress\(frac, detail\) \{[\s\S]{0,260}?if \(this\.cancelling\)/.test(html),
+   /if \(this\.canceling\) \{[\s\S]{0,260}?indeterminate/.test(html)
+   && /setProgress\(frac, detail\) \{[\s\S]{0,260}?if \(this\.canceling\)/.test(html),
    'his report: "this may or may not be hung... really not sure" - it was not, it just looked it');
 ok('but the filename and the clock keep moving',
-   /if \(this\.cancelling\) \{[\s\S]{0,480}?d\.textContent = file[\s\S]{0,160}?elapsedText/.test(html),
+   /if \(this\.canceling\) \{[\s\S]{0,480}?d\.textContent = file[\s\S]{0,160}?elapsedText/.test(html),
    'freezing everything is how "stopping" becomes indistinguishable from "hung"');
 ok('the stopping state is reset with the handler',
-   /clearCancel\(\) \{\s*\n\s*this\.cancelling = false;/.test(html));
+   /clearCancel\(\) \{\s*\n\s*this\.canceling = false;/.test(html));
 
 // ── 11. The selection door ("Export font folder…" on several fonts) stops too ── [B-657]
 // Seen 2026-11-09: Cancel during a two-font export, then "Export complete... 2 fonts" with one

@@ -70,7 +70,7 @@ test('async SD health walk', async (t) => {
     assert.strictEqual(events.length, 2, 'one event per dir');
     assert.strictEqual(events[0].name, 'GoodFont');
     assert.strictEqual(events[1].name, 'BadFont');
-    assert.strictEqual(sh.cancelled, false);
+    assert.strictEqual(sh.canceled, false);
     // 5 wavs live under the two subfolders; the root's two belong to the
     // direct check, not the badge walk.
     assert.strictEqual(sh.seen, 5, 'files opened');
@@ -79,9 +79,9 @@ test('async SD health walk', async (t) => {
   await t.test('cancellation abandons the walk and says so', async () => {
     let calls = 0;
     const sh = await sd.subtreeHealthAsync(root, ['GoodFont', 'BadFont'], {
-      isCancelled: () => (++calls > 4),
+      isCanceled: () => (++calls > 4),
     });
-    assert.strictEqual(sh.cancelled, true, 'partial walk reports cancelled');
+    assert.strictEqual(sh.canceled, true, 'partial walk reports canceled');
   });
 
   await t.test('async and sync wav checkers agree', async () => {

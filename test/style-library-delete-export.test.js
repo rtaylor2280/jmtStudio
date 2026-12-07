@@ -34,7 +34,7 @@ const run = async (answer, exported) => {
   r = await run('cancel', false);
   check('Cancel does nothing', r.exports === 0 && r.deletes === 0, JSON.stringify(r));
   const exp = fn('_exportStylesLibrary');
-  check('Export reports true only once written, false on an error or a cancelled save',
+  check('Export reports true only once written, false on an error or a canceled save',
     /_expRes\.ok && _expRes\.filePath/.test(exp) && /return true;\s*\}\s*return false;\s*\}$/.test(exp) && !/if \(_expRes && _expRes\.error\) \{[^}]*return true/.test(exp));
   check('the toolbar button says Delete Library', />&#128465; Delete Library<\/button>/.test(html));
   check('the Export button still runs the same door', /getElementById\('btn-styles-export'\)\.addEventListener\('click', \(\) => _exportStylesLibrary\(\)\);/.test(html));
