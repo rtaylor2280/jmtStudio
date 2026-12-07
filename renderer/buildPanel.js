@@ -3607,16 +3607,17 @@ function _serialSetStatus(text, connected) {
   if (input) input.disabled = !connected;
 }
 
-async function openSerialMonitor() {
+async function openSerialMonitor({ quiet = false } = {}) {
   if (_serialOpen) return;
   if (!selectedPort) {
     _serialSetStatus('no port selected', false);
     _updateSerialPauseButton();
     return;
   }
-  _serialSetStatus(`connecting ${selectedPort}...`, false);
+  if (!quiet) _serialSetStatus(`connecting ${selectedPort}...`, false);
   const res = await window.electronAPI.openSerial(selectedPort, 115200);
   if (!res || !res.ok) {
+    if (quiet) return;   // a caller that is retrying says what it is waiting for
     _serialSetStatus(`error: ${res?.error || 'failed to open'}`, false);
     _updateSerialPauseButton();
     return;
@@ -3908,8 +3909,20 @@ async function resumeSerialAfterFlash() {
   if (_serialAutoPaused) {
     _serialAutoPaused = false;
     if (_serialActive && selectedPort) {
-      // Give the board ~800ms to enumerate after reset
-      setTimeout(() => { if (_serialActive && !window._isFlashing) openSerialMonitor(); }, 800);
+      // The board takes a while to come back on its port after a flash, so the monitor keeps trying
+      // every 500 ms for up to 20 s, and stops if it is closed or a flash starts. [B-697]
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const t0 = Date.now();
+      await sleep(800);
+      while (_serialActive && !window._isFlashing && !_serialOpen && Date.now() - t0 < 20000) {
+        _serialSetStatus(`waiting for ${selectedPort || 'the board'}...`, false);
+        await openSerialMonitor({ quiet: true });
+        if (!_serialOpen) await sleep(500);
+      }
+      if (_serialActive && !window._isFlashing && !_serialOpen) {
+        _serialSetStatus(`${selectedPort || 'The board'} didn't come back after the flash. Click ↺ (Refresh ports) to try again.`, false);
+        _updateSerialPauseButton();
+      }
     }
   }
 }
