@@ -63369,13 +63369,16 @@ require(['vs/editor/editor.main'], function () {
         _editingField           = false;
         _keyboardNavInProgress  = false;
       }
-      _disabledPresets = _scanDisabledPresets(editor.getValue());
+      const arr = _parseResult.arrays[_activeArrayIndex];
+      // Only the disabled presets inside the active bank: the list, Enable All and its menu
+      // test all read this. [B-579]
+      _disabledPresets = _scanDisabledPresets(editor.getValue())
+        .filter(b => !arr || (b.startLine > arr.startLine && b.endLine < arr.endLine));
       // Re-find the selected disabled preset by startLine after a rebuild
       if (_selectedDisabledPreset) {
         const sl = _selectedDisabledPreset.startLine;
         _selectedDisabledPreset = _disabledPresets.find(dp => dp.startLine === sl) || null;
       }
-      const arr = _parseResult.arrays[_activeArrayIndex];
       _renderPresetList(arr);
       _renderDetail();
       if (_reopenAfterRebuild !== null) {
