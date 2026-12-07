@@ -1882,7 +1882,8 @@
           depth++;
           if (depth === 2) {
             const row = _readBladeRow(toks, j);
-            rows.push({ line: _lineOf(text, t.start), blades: row.blades });
+            rows.push({ line: _lineOf(text, t.start), blades: row.blades,
+                        noArray: !!row.noArray, after: row.after ?? null });
             j = row.end;
             depth--;
           }
@@ -1914,6 +1915,13 @@
       args[args.length - 1].push(t);
     }
     const end = args.findIndex(a => a[0]?.text === 'CONFIGARRAY');
+    // No CONFIGARRAY at all: the row's preset pointer is zero and the board crashes on boot.
+    // `after` is where the last blade ends, for the fix to add one there. [B-731]
+    if (!bad && end < 0) {
+      const lastBlade = [...args].reverse().find(a => a.some(t => t.text === '('));
+      const after = lastBlade ? lastBlade[lastBlade.length - 1].end : null;
+      return { blades: null, end: j, noArray: true, after };
+    }
     if (bad || end < 1) return { blades: null, end: j };
     const blades = args.slice(1, end);
     return { blades: blades.every(a => a.some(t => t.text === '(')) ? blades.length : null, end: j };
@@ -2159,6 +2167,44 @@
           fix: null,
         };
       }) };
+    },
+  });
+
+  // A row with no CONFIGARRAY compiles, uploads, and the board then crashes on boot: its preset
+  // pointer is zero, and it shows as an Unknown USB Device with no port. The fix is offered when
+  // the config has exactly one preset list, so which list to add is not a guess. [B-731]
+  preflight.register({
+    id: 'bladeconfig-no-preset-list',
+    severity: 'block',
+    title: 'A blade config has no preset list',
+    run(ctx) {
+      const rows = _bladeConfigRows(ctx.text).filter(r => r.noArray);
+      if (!rows.length) return null;
+      const lines = rows.map(r => r.line);
+      const lists = [...new Set([...ctx.cleanText.matchAll(/\bPreset\s+(\w+)\s*\[\s*\]/g)].map(m => m[1]))];
+      const one = lists.length === 1 ? lists[0] : null;
+      const fixable = one && rows.every(r => r.after != null);
+      return { findings: [{
+        title: `${rows.length === 1 ? 'The blade config' : `${rows.length} blade configs`} on `
+             + `${_onLines(lines)} ${rows.length === 1 ? 'has' : 'have'} no CONFIGARRAY.`,
+        detail: 'It would compile and upload, but the board crashes on boot and shows as an '
+              + 'unknown USB device. Add CONFIGARRAY with the preset list after the last blade'
+              + (one ? `, as CONFIGARRAY(${one}).` : '.'),
+        items: [],
+        fix: fixable ? {
+          label: `Add CONFIGARRAY(${one})`,
+          hint: 'After the last blade of each row',
+          plan(c) {
+            const text = String(c.text || '');
+            return _bladeConfigRows(text).filter(r => r.noArray && r.after != null).map(r => {
+              const before = text.slice(0, r.after);
+              const line = before.split('\n').length;
+              const col = r.after - (before.lastIndexOf('\n') + 1);
+              return { startLine: line, startCol: col, endLine: line, endCol: col, text: `, CONFIGARRAY(${one})` };
+            });
+          },
+        } : null,
+      }] };
     },
   });
 
