@@ -3333,6 +3333,9 @@
      this is information about what will NOT happen, not a warning. */
   .sf-review-empty-note { color: var(--c-text-dim); }
   .sf-bulk-review-breakdown { margin: 12px 0 0 0; padding: 10px 12px; background: var(--c-bg-inset); border-radius: 4px; font-size: 0.82rem; line-height: 1.55; max-height: 280px; overflow-y: auto; }
+  /* The analyze summary grows to fit, so the program-file explanation is never cut off inside
+     its own scroll; the phase around it scrolls if the window is too short. [B-709] */
+  #sf-bulk-import-review-breakdown { max-height: none; overflow-y: visible; }
   .sf-bulk-review-breakdown .br-row { display: flex; justify-content: space-between; gap: 12px; }
   .sf-bulk-review-breakdown .br-row + .br-row { margin-top: 4px; }
   .sf-bulk-review-breakdown .br-label { color: var(--c-text-sub); }
