@@ -1,6 +1,6 @@
 // A font's Last used style keeps the colors it was used in. [B-738]
 //
-// "I could use the same style on multiple sound fonts but in different colors." The color lives in
+// The same style can be used on several fonts in different colors. The color lives in
 // the StylePtr's quoted argument string, so a config save records that string beside the style name,
 // and picking the font writes it back into the quotes.
 //
