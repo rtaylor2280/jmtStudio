@@ -1,4 +1,4 @@
-// The check before a folder export says where it is and can be cancelled. [B-640]
+// The check before a folder export says where it is and can be canceled. [B-640]
 //
 // Seen 2026-11-07: minutes on "Identifying the destination" while every file on the card was read,
 // with no count, no file names and no Cancel. The runner owns the surface; the door only reports.
@@ -34,21 +34,21 @@ const rStart = H.indexOf('const _sfRunExport = async (door = {}) => {');
 const runner = rStart > 0 ? H.slice(rStart, H.indexOf('out.decisions = decisions;', rStart)) : '';
 ok('the runner was located', runner.length > 0);
 ok('the plan gets the reporter', /await door\.plan\(_check\)/.test(runner));
-ok('and a cancelled plan stops the export', /if \(_check\.cancelled\) return _stoppedInCheck\(\);/.test(runner));
+ok('and a canceled plan stops the export', /if \(_check\.canceled\) return _stoppedInCheck\(\);/.test(runner));
 ok('with the stopped notice, after the progress window is down',
   /_stoppedInCheck = async \(\) => \{\s*await _dropRaised\(\);\s*await promptConfirm\(\{ title: 'Export stopped', message: 'Nothing was copied\.'/.test(runner));
 ok('the compare gets it too', /await door\.compare\(plan, destDir, _check\)/.test(runner));
-ok('and a cancelled compare goes down the cancel path', /if \(_check\.cancelled\) decisions = null;/.test(runner));
+ok('and a canceled compare goes down the cancel path', /if \(_check\.canceled\) decisions = null;/.test(runner));
 
 // The folder-export door reports through it rather than drawing its own surface.
 ok('the door reports a count per font',
   /check\.at\(`Comparing with your library · \$\{i \+ 1\} of \$\{_fonts\.length\}`/.test(H));
-ok('and stops between fonts when cancelled', /if \(check && check\.cancelled\) return null;/.test(H));
+ok('and stops between fonts when canceled', /if \(check && check\.canceled\) return null;/.test(H));
 ok('and retires the reporter before asking skip or replace',
   /finally \{ if \(check\) check\.done\(\); \}\s*if \(_differing\.length\)/.test(H));
 ok('its plan asks the main process to report files', /planFolderWrites\(\{\s*names: _fonts, destDir: pick\.destDir, reportProgress: true \}\)/.test(H));
 
-// The plan handler reports files and can be cancelled.
+// The plan handler reports files and can be canceled.
 const hStart = M.indexOf("ipcMain.handle('entries:planFolderWrites'");
 const h = hStart > 0 ? M.slice(hStart, M.indexOf("ipcMain.handle('entries:exportToFolder'", hStart)) : '';
 ok('the plan handler was located', h.length > 0);

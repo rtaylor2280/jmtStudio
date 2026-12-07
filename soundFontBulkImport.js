@@ -465,12 +465,12 @@ async function _commonSizes(userData, result) {
 async function runBulkImport({ plan, userData }, callbacks = {}) {
   const onProgress = typeof callbacks.onProgress === 'function' ? callbacks.onProgress : () => {};
   const shouldCancel = typeof callbacks.shouldCancel === 'function' ? callbacks.shouldCancel : () => false;
-  const summary = { imported: [], skipped: [], failed: [], commonsImported: [], commonsSkipped: [], commonsFailed: [], tracksAdded: 0, tracksSkipped: 0, tracksFailed: 0, cancelled: false };
+  const summary = { imported: [], skipped: [], failed: [], commonsImported: [], commonsSkipped: [], commonsFailed: [], tracksAdded: 0, tracksSkipped: 0, tracksFailed: 0, canceled: false };
   if (!plan || !Array.isArray(plan.sources)) return { ok: false, error: 'Invalid plan' };
   const total = plan.sources.length;
   const learned = _learnedVendors(userData);
   for (let i = 0; i < total; i++) {
-    if (shouldCancel()) { summary.cancelled = true; break; }
+    if (shouldCancel()) { summary.canceled = true; break; }
     const src = plan.sources[i];
     onProgress({ stage: 'source-start', sourceIdx: i, total, label: src.cleanedName || src.rawName });
     try {
@@ -538,8 +538,8 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
       // A CANCEL IS NOT A FAILED FONT. [B-462, 2026-10-05] Now that the cancel reaches inside
       // the copy, `importSource` throws from its checkpoints — and without this the font the user
       // stopped would be reported as damaged in the summary, and the loop would carry on through
-      // the rest of them. Duck-typed on `.cancelled`, the convention `sfExportCopy` documents.
-      if (err && err.cancelled === true) { summary.cancelled = true; break; }
+      // the rest of them. Duck-typed on `.canceled`, the convention `sfExportCopy` documents.
+      if (err && err.canceled === true) { summary.canceled = true; break; }
       summary.failed.push({ src: src.relPath || src.absPath, reason: String(err && err.message || err) });
     }
   }
@@ -555,7 +555,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
     ? plan.commonPicked.map(p => ({ absPath: p.absPath, relPath: p.name, name: p.name }))
     : (Array.isArray(plan.commonFolders) ? plan.commonFolders : []);
   for (let i = 0; i < commons.length; i++) {
-    if (shouldCancel()) { summary.cancelled = true; break; }
+    if (shouldCancel()) { summary.canceled = true; break; }
     const c = commons[i];
     onProgress({ stage: 'common-start', commonIdx: i, totalCommons: commons.length, label: c.name });
     try {
@@ -706,7 +706,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   const _batchFiles = [];
   let batchDupCount = 0;
   for (let i = 0; i < total; i++) {
-    if (shouldCancel()) return { ok: true, cancelled: true, results };
+    if (shouldCancel()) return { ok: true, canceled: true, results };
     const src = sources[i];
     const label = src.cleanedName || src.rawName;
     onProgress({ stage: 'source-start', sourceIdx: i, total, label });
@@ -740,18 +740,18 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         // places along the hash/copy path — the single-source import door passes it, which is why
         // its cancel works. Bulk called the same function and left the argument off. The memory is
         // what found it: *"pretty sure we had the exact scenario before... on export?"*
-        // Safe because analyze only STAGES: cancelling throws the staged work away and nothing
+        // Safe because analyze only STAGES: canceling throws the staged work away and nothing
         // is lost, which is the reasoning for checking often rather than politely.
         shouldStop: shouldCancel,
       });
     } catch (e) {
-      // A cancel is not a failure. `importSource` throws `ExportCancelled` from its checkpoints,
+      // A cancel is not a failure. `importSource` throws `ExportCanceled` from its checkpoints,
       // and reporting that as a per-source error would mark the font damaged in the results and
       // leave the loop running through the remaining eleven.
       // DUCK-TYPED, following the convention `sfExportCopy` states and explains: an `instanceof`
       // fails across module instances, and a `.name` check would be a third spelling of a test
       // this codebase already has one answer for.
-      if (e && e.cancelled === true) return { ok: true, cancelled: true, results };
+      if (e && e.canceled === true) return { ok: true, canceled: true, results };
       res = { ok: false, error: String(e && e.message || e) };
     }
     finally { _probe.end(_probeLabel); }
@@ -1225,7 +1225,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   return { ok: true, results, stats: { total, new: newCount, owned: ownedCount, duplicate: dupCount, corrupt: corruptCount, sameInBatch: batchDupCount, tracks } };
 }
 
-// Discard prepared-but-not-committed sources (user pruned them or cancelled).
+// Discard prepared-but-not-committed sources (user pruned them or canceled).
 function discardPreparedSources(userData, uuids) {
   if (!Array.isArray(uuids)) return;
   for (const u of uuids) { try { soundFontSources.discardPreparedSource(userData, u); } catch {} }
@@ -1303,6 +1303,7 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
       purchased: !!am.purchased,
       demoUrl: am.demoUrl || '',
       linkedStyleLibraryEntry: am.linkedStyleLibraryEntry || null,
+      linkedStyleColors: am.linkedStyleColors || '',   // [B-738]
     },
     onProgress: (p) => { try { if (typeof onSubProgress === 'function') onSubProgress(p); } catch {} },
   });
@@ -1784,6 +1785,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
       demoUrl: _guidedLink || carriedEntry.demoUrl || undefined,
       userNotes: _guidedNotes || carriedEntry.userNotes || undefined,
       linkedStyleLibraryEntry: carriedEntry.linkedStyleLibraryEntry || undefined,
+      linkedStyleColors: carriedEntry.linkedStyleColors || undefined,   // [B-738]
       // Other fields default through createEntry's existing logic
       // (acquisitionDate falls back to sourceFileDate -> importedAt).
     };
@@ -2112,7 +2114,7 @@ async function enrichPlanForGuided({ plan, userData }, callbacks = {}) {
   const learned = _learnedVendors(userData);
   const enriched = [];
   for (let i = 0; i < total; i++) {
-    if (shouldCancel()) return { ok: true, cancelled: true, enriched };
+    if (shouldCancel()) return { ok: true, canceled: true, enriched };
     const src = plan.sources[i];
     const result = await enrichSourceForGuided(src, learned);
     enriched.push(result);

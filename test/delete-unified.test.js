@@ -58,7 +58,7 @@ const EXEMPT = [
   // WAS TWO DECLARATIONS, NOW ONE. [B-424, 2026-10-07] Both import doors fired their own
   // `deleteSource(...).catch(() => {})` and walked away — and `deleteSource` reports failure by
   // RETURNING `{ ok:false }`, so neither catch could ever run and a failed rollback was silent.
-  // That is how a cancelled link import left a committed 25 MB source with nothing pointing at it.
+  // That is how a canceled link import left a committed 25 MB source with nothing pointing at it.
   // `_sfDiscardSource` is now the single verified discard both doors call: it checks `.ok`, retries
   // the timing failure, and hands anything it still cannot remove to the orphan sweep.
   { what: 'import rollback: the one verified discard both import doors call',

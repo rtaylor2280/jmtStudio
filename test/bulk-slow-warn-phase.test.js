@@ -81,7 +81,7 @@ ok('the runImport check is guarded so the same card is not queried twice',
    + 'the same card in the same import');
 
 // ── 6. The flag dies with the modal. ──
-// Same rule `bulkCancelling` carries: a session-sticky flag would mute the warning for every
+// Same rule `bulkCanceling` carries: a session-sticky flag would mute the warning for every
 // import after the first, which is worse than the defect it fixes.
 const closeAt = code.indexOf('const closeModal = () => {');
 const nextFnAt = code.indexOf('\n  const ', closeAt + 10);

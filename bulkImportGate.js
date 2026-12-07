@@ -12,7 +12,7 @@
 //      one still going became permanently un-cancellable — the click set a flag nobody read.
 //   2. The `finally` nulled the pointer, so when the OLD run ended it disarmed the NEW one.
 //
-// OBSERVED, NOT THEORISED, 2026-09-18: the user cancelled a 136-source import and the probe kept
+// OBSERVED, NOT THEORISED, 2026-09-18: the user canceled a 136-source import and the probe kept
 // naming new sources for eight minutes, marching alphabetically past the cancel point, while the
 // modal was gone and the library was being written. From the UI there was nothing to see at all.
 //
@@ -40,12 +40,12 @@ function createGate(opts = {}) {
 
   return {
     // Returns null when something is already running. The caller must treat null as "refuse",
-    // not as "carry on with no token" — a run with no token cannot be cancelled at all.
+    // not as "carry on with no token" — a run with no token cannot be canceled at all.
     // A non-exclusive gate never returns null: every run is cancellable, always.
     begin() {
       if (exclusive && busy) return null;
       busy = true;
-      const token = { cancelled: false };
+      const token = { canceled: false };
       tokens.add(token);
       return token;
     },
@@ -60,7 +60,7 @@ function createGate(opts = {}) {
     // click still has to reach it — that is the failure this whole module exists to prevent.
     cancelAll() {
       let n = 0;
-      for (const t of tokens) { t.cancelled = true; n++; }
+      for (const t of tokens) { t.canceled = true; n++; }
       return n;
     },
 

@@ -95,7 +95,7 @@ function isSlowWriteJob(_fileCountIgnored, totalBytes) {
 //   · this asks how long a DELETE takes, and a delete across a board's USB bridge is one
 //     round trip PER FILE, so several hundred small wavs is minutes regardless of size
 // SO THE COUNT LIMB STAYS HERE. Removing it along with the write limb would silently turn
-// the offer into an unconditional delete for exactly the case it was built for: a cancelled
+// the offer into an unconditional delete for exactly the case it was built for: a canceled
 // export that left a few hundred small files on a card.
 // AND THE EVIDENCE IS WEAKER THAN IT LOOKS, WHICH IS WHY IT KEEPS THE OLD BEHAVIOUR RATHER
 // THAN A NEW RULE. The ~773 ms per-file figure is cited in the runner as a WRITE cost and in

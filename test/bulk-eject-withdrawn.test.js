@@ -35,10 +35,10 @@ const cancelEnd = H.indexOf('};', cancelAt);
 const cancelFn = (cancelAt > 0 && cancelEnd > cancelAt) ? H.slice(cancelAt, cancelEnd) : '';
 ok('CONTROL: the cancel-handler slice is non-empty', cancelFn.length > 200,
    'an empty slice passes everything vacuously');
-ok('cancelling greys the eject offer as well as the quick-import offer',
+ok('canceling greys the eject offer as well as the quick-import offer',
    /els\.ejectBox\.disabled = true/.test(cancelFn) && /els\.ejectWrap\.style\.opacity = '0\.5'/.test(cancelFn),
    'the eject box stays live through a cancel - it offers an eject that will not happen');
-ok('cancelling DISABLES rather than unchecks it',
+ok('canceling DISABLES rather than unchecks it',
    !/els\.ejectBox\.checked = false/.test(cancelFn),
    'clearing one box while merely dimming the other reads as the app changing his answer rather '
    + 'than retiring the question');

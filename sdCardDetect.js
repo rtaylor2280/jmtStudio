@@ -762,25 +762,31 @@ function checkExecutableFile(absPath, relPath) {
 // Validate a WAV from an already-read header buffer + the file's total size.
 // Split out so callers that ALREADY hold the bytes (the bulk-import content-hash
 // pass reads every file) can corruption-check off the SAME read, no re-open.
-// `buf` only needs the first ~256 bytes; `size` is the whole file's byte length.
+// `buf` needs the first WAV_HEAD bytes, or the whole file; `size` is the whole file's byte length.
+// Metadata chunks can sit before data (Greyscale fonts put data at byte 728), so the walk reads
+// the whole buffer it is given. [B-710]
+const WAV_HEAD = 4096;
 function checkWavBuffer(buf, size) {
   if (size === 0) return { corrupt: true, reason: 'This file is empty and will not play.' };
-  const n = Math.min(buf.length, 256);
+  const n = buf.length;
   if (n < 12) return { corrupt: true, reason: 'This file is too small to be valid audio.' };
   if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
     return { corrupt: true, reason: 'This file is corrupted (its data is scrambled) and will not play.' };
   }
+  const CUT = { corrupt: true, reason: 'This file is incomplete (cut off before the end) and may not play.' };
   let off = 12;
   while (off + 8 <= n) {
     const id = buf.toString('ascii', off, off + 4);
     const csize = buf.readUInt32LE(off + 4);
     if (id === 'data') {
-      if (off + 8 + csize > size) return { corrupt: true, reason: 'This file is incomplete (cut off before the end) and may not play.' };
+      if (off + 8 + csize > size) return CUT;
       return { corrupt: false };
     }
     off += 8 + csize + (csize & 1);
   }
-  return { corrupt: false }; // no data chunk within the first 256 bytes — don't false-positive
+  // The chunks before data already run past the end of the file: it was cut off before its sound.
+  if (off > size) return CUT;
+  return { corrupt: false }; // no data chunk within what was read: don't false-positive
 }
 
 function checkWavHealth(filePath, size) {
@@ -789,7 +795,7 @@ function checkWavHealth(filePath, size) {
   try { fd = fs.openSync(filePath, 'r'); }
   catch (e) { return { corrupt: true, reason: `This file could not be read (${e.code || 'error'}).` }; }
   try {
-    const buf = Buffer.alloc(Math.min(size, 256));
+    const buf = Buffer.alloc(Math.min(size, WAV_HEAD));
     const n = fs.readSync(fd, buf, 0, buf.length, 0);
     return checkWavBuffer(n < buf.length ? buf.subarray(0, n) : buf, size);
   } catch (e) {
@@ -836,7 +842,7 @@ async function checkWavHealthAsync(filePath, size) {
   try { fh = await fsp.open(filePath, 'r'); }
   catch (e) { return { corrupt: true, reason: `This file could not be read (${e.code || 'error'}).` }; }
   try {
-    const buf = Buffer.alloc(Math.min(size, 256));
+    const buf = Buffer.alloc(Math.min(size, WAV_HEAD));
     const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
     return checkWavBuffer(bytesRead < buf.length ? buf.subarray(0, bytesRead) : buf, size);
   } catch (e) {
@@ -847,12 +853,12 @@ async function checkWavHealthAsync(filePath, size) {
 // Recursive corruption tally, async twin of _scanSubtreeCorruption. Same
 // depth/count caps. opts.tick fires once per file OPENED (the honest unit of
 // work — a skipped placeholder does not tick).
-async function _subtreeCorruptionAsync(dirPath, depth, acc, cancelled, tick) {
-  if (depth > 6 || acc.count >= 50 || cancelled()) return acc;
+async function _subtreeCorruptionAsync(dirPath, depth, acc, canceled, tick) {
+  if (depth > 6 || acc.count >= 50 || canceled()) return acc;
   let ents;
   try { ents = await fsp.readdir(dirPath, { withFileTypes: true }); } catch { return acc; }
   for (const e of ents) {
-    if (cancelled()) return acc;
+    if (canceled()) return acc;
     if (_isSdNoise(e.name)) continue;
     const full = path.join(dirPath, e.name);
     if (e.isFile()) {
@@ -864,7 +870,7 @@ async function _subtreeCorruptionAsync(dirPath, depth, acc, cancelled, tick) {
       if (tick) { try { tick(); } catch {} }
       if (h.corrupt) { acc.count++; if (!acc.first) acc.first = h.reason; }
     } else if (e.isDirectory()) {
-      await _subtreeCorruptionAsync(full, depth + 1, acc, cancelled, tick);
+      await _subtreeCorruptionAsync(full, depth + 1, acc, canceled, tick);
     }
     if (acc.count >= 50) break;
   }
@@ -875,22 +881,22 @@ async function _subtreeCorruptionAsync(dirPath, depth, acc, cancelled, tick) {
 // scanFolderHealth, made incremental. opts.onDirDone fires as EACH subfolder
 // completes ({name, index, total, issue, seen}) so the UI can badge folders
 // one by one instead of holding the whole card's answer hostage. Returns
-// { dirs, cancelled, seen, notChecked } with the scanFolderHealth dirs shape.
+// { dirs, canceled, seen, notChecked } with the scanFolderHealth dirs shape.
 async function subtreeHealthAsync(dirPath, dirNames, opts = {}) {
-  const cancelled = opts.isCancelled || (() => false);
+  const canceled = opts.isCanceled || (() => false);
   const dirs = {};
   let seen = 0, notChecked = 0;
   for (let i = 0; i < dirNames.length; i++) {
-    if (cancelled()) return { dirs, cancelled: true, seen, notChecked };
+    if (canceled()) return { dirs, canceled: true, seen, notChecked };
     const name = dirNames[i];
     const acc = { count: 0, first: null, seen: 0, notChecked: 0 };
-    await _subtreeCorruptionAsync(path.join(dirPath, name), 0, acc, cancelled,
+    await _subtreeCorruptionAsync(path.join(dirPath, name), 0, acc, canceled,
       opts.tick ? () => opts.tick(seen + acc.seen) : null);
     seen += acc.seen; notChecked += acc.notChecked;
     if (acc.count > 0) dirs[name] = { count: acc.count, reason: acc.first };
     if (opts.onDirDone) { try { opts.onDirDone({ name, index: i, total: dirNames.length, issue: dirs[name] || null, seen }); } catch {} }
   }
-  return { dirs, cancelled: cancelled(), seen, notChecked };
+  return { dirs, canceled: canceled(), seen, notChecked };
 }
 
 // Find Proffie config files at the top level of a card/folder. Root-level only, to
@@ -1160,4 +1166,4 @@ async function analyzeFonts(dirPath) {
   return { path: dirPath, fonts };
 }
 
-module.exports = { scan, assessCard, assessPath, assessPicked, classifyCard, listDir, findConfigs, deriveFontName, nameFromReadmeText, docxToText, recoverNameFromDocx, analyzeFonts, resolveIdentity, isDegenerateVsn, formatVsn, enumerateAllVolumes, enumerateRemovableVolumes, volumeForLetter, volumeForPath, checkWavHealth, checkWavBuffer, checkExecutableBuffer, checkExecutableFile, checkCarryable, checkCarryableFile, classifyFileBuffer, classifyFile, scanCardExecutables, looksExecutableName, subtreeHealthAsync, checkWavHealthAsync };
+module.exports = { scan, assessCard, assessPath, assessPicked, classifyCard, listDir, findConfigs, deriveFontName, nameFromReadmeText, docxToText, recoverNameFromDocx, analyzeFonts, resolveIdentity, isDegenerateVsn, formatVsn, enumerateAllVolumes, enumerateRemovableVolumes, volumeForLetter, volumeForPath, checkWavHealth, checkWavBuffer, checkExecutableBuffer, checkExecutableFile, checkCarryable, checkCarryableFile, classifyFileBuffer, classifyFile, scanCardExecutables, looksExecutableName, subtreeHealthAsync, checkWavHealthAsync, WAV_HEAD };

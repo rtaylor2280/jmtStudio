@@ -116,16 +116,18 @@ const _FLASH_OVERFLOW_RE = /region [`'"]?FLASH['"`]? overflowed by (\d+) bytes/i
 // other people's configs, and printing them beside this user's byte count reads
 // as a statement about THIS build. It is not one. Dropped.
 //
-// The capacity is likewise not computed. `used = capacity + overflow` is exact
-// on a Proffieboard V2, where boards.txt (262,144) and the linker's FLASH region
-// agree - but on a V3 they differ by 16 KB (507,904 vs 524,288), and the overflow
-// is measured against the linker's. So the total would be quietly 16 KB light on
-// the most common board. Report the two figures that were measured and let the
-// reader add them. (2026-08-15)
+// The capacity is read from boards.txt and the linker's FLASH region from the board's
+// linker script; where they differ (a V3: 507,904 vs 524,288) the overflow is restated
+// against the board's limit.
 function _translateFlashOverflow(text, ctx) {
   const m = text.match(_FLASH_OVERFLOW_RE);
   if (!m) return null;
-  const n     = Number(m[1]);
+  // ld counts against its FLASH region; the board's limit (upload.maximum_size) is lower on a V3
+  // by 16 KB. The gap is added, so the count runs to zero at the real limit and agrees with the
+  // "text section exceeds available space" check that takes over below 512K. [B-739]
+  const gap   = (ctx && ctx.maxFlash && ctx.linkerFlash > ctx.maxFlash)
+    ? Number(ctx.linkerFlash) - Number(ctx.maxFlash) : 0;
+  const n     = Number(m[1]) + gap;
   const over  = n.toLocaleString('en-US');
   // With the capacity line below, "over." needs no object - the next line names
   // the board and the limit. Without it, the sentence has to carry its own.
@@ -134,12 +136,7 @@ function _translateFlashOverflow(text, ctx) {
     : `Config overflow: ${over} bytes over the board's flash.`];
   if (ctx && ctx.maxFlash) {
     const cap = Number(ctx.maxFlash);
-    // `used` is the one derived figure here, and it is exact wherever boards.txt
-    // and the linker's FLASH region agree - which they do on the V1 and V2
-    // (262,144 both). On a V3 they differ by 16 KB (507,904 vs 524,288) and the
-    // overflow is measured against the linker's, so this understates a V3 by
-    // that much. Conservative direction, and it only arises on a config over
-    // 524 KB. Recorded rather than hidden. (2026-08-15)
+    // capacity + overflow, with the overflow already counted against the capacity.
     // "Using X of Y available" contradicts itself - you cannot use more than is
     // available, and "of Y available" sets Y up as the pool being drawn from. A
     // reader stops on it and wonders whether the numbers are backwards. "Needs"
@@ -230,8 +227,25 @@ function _translateHostOom(text) {
 // Ordered, and the order is load-bearing. Flash is tried first because a failed
 // LTO link prints its own noise beside the real reason, so the most specific
 // signature has to win before anything looser is tried against the same text.
+// Linked, but over the board's limit: arduino-cli's own size check. Said the same way as the
+// linker's overflow, from the sizes it printed, so the count runs on to zero. [B-739]
+const _SKETCH_TOO_BIG_RE = /text section exceeds available space in board/i;
+const _SKETCH_USES_RE    = /Sketch uses (\d+) bytes[^\n]*?Maximum is (\d+) bytes/i;
+function _translateSketchTooBig(text, ctx) {
+  if (!_SKETCH_TOO_BIG_RE.test(text)) return null;
+  const m = text.match(_SKETCH_USES_RE);
+  if (!m) return null;
+  const used = Number(m[1]), cap = Number(m[2]);
+  const lines = [`Config overflow: ${(used - cap).toLocaleString('en-US')} bytes over.`,
+    `Your config needs ${used.toLocaleString('en-US')} bytes. `
+    + `${(ctx && ctx.boardName) || 'The board'} holds ${cap.toLocaleString('en-US')}.`];
+  lines.push('', 'Reduce preset count or reuse styles across presets to fit.');
+  return lines.join('\n');
+}
+
 function _translateKnownFailure(text, ctx) {
   return _translateFlashOverflow(text, ctx)
+      || _translateSketchTooBig(text, ctx)
       || _translateRamOverflow(text)
       || _translateHostOom(text);
 }

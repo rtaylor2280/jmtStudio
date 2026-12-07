@@ -54,7 +54,7 @@ function copyFileWithProgress(srcPath, destPath, onBytes, shouldStop = null) {
     // WAIT FOR THE HANDLE TO CLOSE BEFORE UNLINKING. THIS IS A WINDOWS RACE AND IT
     // REACHED THE USER. `ws.destroy()` is ASYNCHRONOUS, and on Windows deleting a file whose
     // handle is still open fails with EPERM/EBUSY - POSIX allows it, which is exactly why
-    // the first cut looked correct. The user cancelled an export to a board card and the partial
+    // the first cut looked correct. The user canceled an export to a board card and the partial
     // folder was still there afterwards; the unlink had silently lost the race, and so had
     // the caller's recursive remove of the folder, for the same reason.
     //
@@ -96,7 +96,7 @@ function copyFileWithProgress(srcPath, destPath, onBytes, shouldStop = null) {
       // CHECKED BEFORE THE WRITE, NOT AFTER. Checking after would push one more chunk at
       // the destination - on the slow transport that is the expensive thing, and the whole
       // point is to stop paying for it.
-      if (shouldStop && shouldStop()) { fail(new ExportCancelled()); return; }
+      if (shouldStop && shouldStop()) { fail(new ExportCanceled()); return; }
       const canContinue = ws.write(chunk);
       if (onBytes) onBytes(chunk.length);
       // Backpressure: the destination can't keep up, so stop reading until it
@@ -107,7 +107,7 @@ function copyFileWithProgress(srcPath, destPath, onBytes, shouldStop = null) {
         // Without this a cancel pressed while the card is draining sits until the write
         // completes - the original bug, surviving inside the fix for it.
         ws.once('drain', () => {
-          if (shouldStop && shouldStop()) { fail(new ExportCancelled()); return; }
+          if (shouldStop && shouldStop()) { fail(new ExportCanceled()); return; }
           rs.resume();
         });
       }
@@ -146,20 +146,20 @@ function copyFileWithProgress(srcPath, destPath, onBytes, shouldStop = null) {
 //   fileFilter    predicate(name) — copy only files whose name matches
 //   recurse       descend into subdirectories (default true; false = flat)
 //   onBytes       called with the byte length of each chunk written
-// ── The one signal a cancelled export travels on ──────────────── [B-005 item 4]
+// ── The one signal a canceled export travels on ──────────────── [B-005 item 4]
 //
 // A DISTINCT TYPE, NOT A STRING MATCH. Every export handler already wraps its work in
 // `catch (err) { return { ok: false, error: String(err.message) } }`, so without something
 // recognisable a user's own cancel would surface as a red failure dialog reading "Export
-// cancelled" - blaming the app for doing exactly what was asked. `isCancel` is what lets each
+// canceled" - blaming the app for doing exactly what was asked. `isCancel` is what lets each
 // handler tell "you stopped this" apart from "this broke".
-class ExportCancelled extends Error {
-  constructor() { super('Export cancelled'); this.name = 'ExportCancelled'; this.cancelled = true; }
+class ExportCanceled extends Error {
+  constructor() { super('Export canceled'); this.name = 'ExportCanceled'; this.canceled = true; }
 }
 // DUCK-TYPED ON PURPOSE. An instanceof check fails across module instances - the same file
 // loaded twice yields two different classes - and a cancel that reads as a crash is worse than
 // the small looseness here.
-const isCancel = (err) => !!(err && err.cancelled === true);
+const isCancel = (err) => !!(err && err.canceled === true);
 
 // ── Writing bytes we already hold ─────────────────────────────── [B-005 item 4]
 //
@@ -182,7 +182,7 @@ async function writeBufferWithProgress(buf, destPath, onBytes = null, shouldStop
     for (let off = 0; off < buf.length; off += CHUNK) {
       // Checked BEFORE each chunk: checking after would pay for one more write on the
       // transport we are trying to stop using.
-      if (shouldStop && shouldStop()) throw new ExportCancelled();
+      if (shouldStop && shouldStop()) throw new ExportCanceled();
       const end = Math.min(off + CHUNK, buf.length);
       await fh.write(buf, off, end - off);
       wrote += (end - off);
@@ -190,7 +190,7 @@ async function writeBufferWithProgress(buf, destPath, onBytes = null, shouldStop
     }
   } catch (err) {
     // CLOSE BEFORE UNLINKING. On Windows a file with an open handle cannot be deleted, and
-    // that race already reached the user once: the user cancelled to a board card and the partial was
+    // that race already reached the user once: the user canceled to a board card and the partial was
     // still there afterwards. Closing first is what makes the removal actually happen.
     try { await fh.close(); } catch {}
     try { await fs.promises.unlink(destPath); } catch {}
@@ -233,7 +233,7 @@ async function copyTreeWithProgress(srcDir, destDir, opts = {}) {
     // IT THROWS RATHER THAN RETURNING A FLAG. This walk is recursive; a flag would have to be
     // threaded back up through every level and checked at each one, and one missed level is a
     // cancel that copies a whole subtree anyway. A throw cannot be half-honoured.
-    if (shouldStop && shouldStop()) throw new ExportCancelled();
+    if (shouldStop && shouldStop()) throw new ExportCanceled();
     const srcPath = path.join(srcDir, item.name);
     const destPath = path.join(destDir, item.name);
     if (item.isDirectory()) {
@@ -298,4 +298,4 @@ async function copyTreeWithProgress(srcDir, destDir, opts = {}) {
 }
 
 module.exports = { copyFileWithProgress, copyTreeWithProgress, writeBufferWithProgress,
-                   ExportCancelled, isCancel };
+                   ExportCanceled, isCancel };

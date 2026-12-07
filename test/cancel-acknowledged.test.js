@@ -2,7 +2,7 @@
 //
 // THE DEFECT THIS EXISTS FOR, 2026-09-24. Reported: *"clicking cancel has no visible
 // response"*, during a backup, *"when the file is actually being created"*. `offerCancel` did
-// everything right — set `cancelling`, wrote "Stopping…", switched the bar to indeterminate — and
+// everything right — set `canceling`, wrote "Stopping…", switched the bar to indeterminate — and
 // then the door's own 250 ms render loop painted the ordinary label straight back over it. The
 // acknowledgement existed for a quarter of a second at a time and was never once seen.
 //
@@ -33,10 +33,10 @@ console.log('cancel-acknowledged');
 
 // Anchors asserted before use: an unmatched anchor makes a slice measure something real and
 // report nothing true about it.
-const s = html.indexOf('cancelling: false,');
+const s = html.indexOf('canceling: false,');
 const e = html.indexOf('// [B-357] Synchronous close', s);
 ok('the progress surface was located', s > 0 && e > s,
-   're-anchor if `cancelling: false,` or the [B-357] comment moves; everything below is vacuous '
+   're-anchor if `canceling: false,` or the [B-357] comment moves; everything below is vacuous '
    + 'without it');
 const region = (s > 0 && e > s) ? html.slice(s, e) : '';
 ok('the located region is non-empty', region.length > 0);
@@ -54,7 +54,7 @@ for (let i = 0; i < methods.length - 1; i++) {
   const touchesLabel = /labelEl\(\)/.test(body);
   const touchesBar = /barEl\(\)/.test(body);
   if (!touchesLabel && !touchesBar) continue;
-  painters.push({ name: methods[i].name, guarded: /this\.cancelling/.test(body) });
+  painters.push({ name: methods[i].name, guarded: /this\.canceling/.test(body) });
 }
 
 // A count floor, because the danger is a painter that is never enumerated. If the parser stops
@@ -66,7 +66,7 @@ ok('the reconciliation actually found the painters',
    + 'zero or few means the parser stopped matching, not that the surface got simpler');
 
 for (const p of painters) {
-  ok(`${p.name} consults this.cancelling before painting`, p.guarded,
+  ok(`${p.name} consults this.canceling before painting`, p.guarded,
      `${p.name} writes the label or the bar and does not check the flag, so it will repaint over `
      + 'an acknowledged cancel on its next tick');
 }
@@ -80,8 +80,8 @@ const offerEnd = region.indexOf('clearCancel()', offerAt);
 const offer = (offerAt > 0 && offerEnd > offerAt) ? region.slice(offerAt, offerEnd) : '';
 ok('offerCancel was located', offer.length > 0);
 ok('the cancel button animates rather than freezing on a literal ellipsis',
-   /_btnBusy\(b, 'Cancelling'\)/.test(offer),
-   'use the _btnBusy/.busy-dots convention, not a hand-typed "Cancelling…"');
+   /_btnBusy\(b, 'Canceling'\)/.test(offer),
+   'use the _btnBusy/.busy-dots convention, not a hand-typed "Canceling…"');
 ok('the promise about what is still happening survives',
    /finishing the current file/.test(offer),
    'the label has to say what it is still doing, or a modal that lingers reads as ignored');

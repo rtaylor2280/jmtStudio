@@ -74,8 +74,8 @@ const liveSources = (ud) => {
     });
 
     check('the import reports NOT ok', !!(r && r.ok === false), JSON.stringify(r));
-    check('and reports it as CANCELLED, not failed',
-      !!(r && r.cancelled === true),
+    check('and reports it as CANCELED, not failed',
+      !!(r && r.canceled === true),
       `a cancel surfaced as a failure: ${JSON.stringify(r)}`);
     check('and does not say "Import failed"',
       !/Import failed/i.test(String((r && r.error) || '')), (r && r.error) || '');
@@ -89,10 +89,10 @@ const liveSources = (ud) => {
     try { fs.rmSync(src, { recursive: true, force: true }); } catch {}
   }
 
-  // ── 2. THE CONTROL: an uncancelled import of the same shape must SURVIVE ───
+  // ── 2. THE CONTROL: an uncanceled import of the same shape must SURVIVE ───
   // Without this, a checkpoint that threw unconditionally would pass every check above.
   {
-    console.log('\nthe same import, uncancelled, keeps its source');
+    console.log('\nthe same import, uncanceled, keeps its source');
     const userData = tmp('ud2');
     const src = tmp('font2');
     put(src, 'MyFont/hum.wav', wav('H'));
@@ -105,7 +105,7 @@ const liveSources = (ud) => {
     });
 
     check('the import succeeds', !!(r && r.ok), JSON.stringify(r && r.error));
-    check('it is not flagged cancelled', !(r && r.cancelled), JSON.stringify(r));
+    check('it is not flagged canceled', !(r && r.canceled), JSON.stringify(r));
     check('and the source is still there', liveSources(userData).length === 1,
       `expected exactly one source, found ${liveSources(userData).length}`);
 

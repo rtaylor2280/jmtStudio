@@ -63,7 +63,7 @@ function ok(name, cond, extra) {
   // survives anything else that has to happen on the way out.
   {
     const s = html.indexOf('if (!choices) {');
-    const e = s >= 0 ? html.indexOf('user cancelled the whole export, both kinds', s) : -1;
+    const e = s >= 0 ? html.indexOf('user canceled the whole export, both kinds', s) : -1;
     const block = s >= 0 && e > s ? html.slice(s, e) : '';
     ok('the consolidated cancel was located', block.length > 0,
        're-anchor if the guard is renamed - an empty slice passes everything below it');
@@ -170,7 +170,7 @@ function ok(name, cond, extra) {
      && !/_CAUTION_TRACKS\s+= '[^']*whole folder/.test(html),
      'this is the sentence he caught');
   // REWRITTEN 2026-09-17 on the read. "back it up first" was advice the reader cannot
-  // take — the dialog is modal, so backing anything up means cancelling, and the sentence
+  // take — the dialog is modal, so backing anything up means canceling, and the sentence
   // named an action they could not perform while not naming the button that would let them.
   // The consequence is now stated in the word people actually fear.
   ok('both still name the CONSEQUENCE, not just the mechanism',

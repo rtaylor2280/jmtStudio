@@ -665,7 +665,7 @@ async function importVersion(sourcePath, versionName, proffieVersion, coreVersio
     const copy = await copyDirCancellable(sourcePath, dest, opts);
     if (!copy.completed) {
       try { await fsRemove.rmWithRetry(versionDir); } catch { /* best effort */ }
-      return { ok: false, cancelled: true, error: 'Import cancelled.' };
+      return { ok: false, canceled: true, error: 'Import canceled.' };
     }
     const ver  = (proffieVersion || '').trim();
     const core = (coreVersion || '').trim();
@@ -1110,7 +1110,7 @@ async function duplicateVersion(versionName, newName, opts = {}) {
       // The name was refused above if it already existed, so destPath is only
       // ever a tree this call created.
       try { await fsRemove.rmWithRetry(destPath); } catch { /* best effort */ }
-      return { ok: false, cancelled: true, error: 'Duplicate cancelled.' };
+      return { ok: false, canceled: true, error: 'Duplicate canceled.' };
     }
     return { ok: true, newName: trimmed };
   } catch (e) { return { ok: false, error: e.message }; }

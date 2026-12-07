@@ -185,7 +185,7 @@ function ok(name, cond, extra) {
   ok('and the tracks handover on SOMETHING having run',
      /if \(\(_runSawSources \|\| _runSawCommons\) && !_runHandedToTracks\)/.test(html),
      'a tracks-only import has no preceding phase; filling to 100% there would be a lie');
-  ok('both bars are cancelled so a held timer cannot outlive the element',
+  ok('both bars are canceled so a held timer cannot outlive the element',
      /_aBar\.cancel\(\);/.test(html) && /_runBar\.cancel\(\);/.test(html));
 
   // THE FACT THE WHOLE FIX RESTS ON, asserted against the BACKEND rather than

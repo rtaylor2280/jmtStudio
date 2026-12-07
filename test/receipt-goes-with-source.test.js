@@ -31,7 +31,12 @@ async function library() {
   const ud = tmp('ud');
   const src = tmp('src');
   fs.mkdirSync(path.join(src, 'Pack', 'common'), { recursive: true });
-  const w = Buffer.alloc(600, 1); w.write('RIFF', 0); w.write('WAVE', 8);
+  // A valid minimal WAV (fmt + data): fill bytes after "WAVE" read as a chunk claiming far more
+  // than the file holds, which the corruption check rightly calls cut off [B-710].
+  const w = Buffer.alloc(600, 1); w.write('RIFF', 0); w.writeUInt32LE(592, 4); w.write('WAVE', 8);
+  w.write('fmt ', 12); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22);
+  w.writeUInt32LE(44100, 24); w.writeUInt32LE(88200, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34);
+  w.write('data', 36); w.writeUInt32LE(556, 40);
   fs.writeFileSync(path.join(src, 'Pack', 'common', 'mmain.wav'), w);
   const r = await C.importCommonFromFolder(ud, path.join(src, 'Pack'), 'Pack');
   const files = tmp('files');

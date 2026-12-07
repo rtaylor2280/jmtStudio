@@ -106,7 +106,7 @@ function hashFile(abs) {
 // stripped, because the file IS the one thing the user asked for - there is nothing left to store
 // if it goes. Easy to lose in a restructure, so it is the first thing this function does.
 //
-// Returns { ok, id } · { ok:false, blocked:true, error } · { ok:false, cancelled:true }.
+// Returns { ok, id } · { ok:false, blocked:true, error } · { ok:false, canceled:true }.
 async function storeFileStreaming(userData, srcAbsPath, label, opts = {}) {
   const { onProgress, shouldStop, role } = opts;
   if (!srcAbsPath) return { ok: false, error: 'no file' };
@@ -153,7 +153,7 @@ async function storeFileStreaming(userData, srcAbsPath, label, opts = {}) {
           stopped = true;
           try { rs.destroy(); } catch {}
           try { ws.destroy(); } catch {}
-          const e = new Error('cancelled'); e.cancelled = true;
+          const e = new Error('canceled'); e.canceled = true;
           return reject(e);
         }
         h.update(chunk);
@@ -177,7 +177,7 @@ async function storeFileStreaming(userData, srcAbsPath, label, opts = {}) {
     });
   } catch (err) {
     discard();
-    if (err && err.cancelled) return { ok: false, cancelled: true };
+    if (err && err.canceled) return { ok: false, canceled: true };
     return { ok: false, error: String((err && err.message) || err) };
   }
 
@@ -480,7 +480,7 @@ function pruneUnlinkedAttachments(userData) {
 
 // ── The streaming twin of addAttachmentToSources ──────────────── [B-475, 2026-10-06]
 // Same contract, same return shape, one read instead of two, and it can report progress and be
-// cancelled.
+// canceled.
 async function addAttachmentToSourcesStreaming(userData, { filePath, label, uuids } = {}, opts = {}) {
   if (!filePath) return { ok: false, error: 'no file' };
   const r = await storeFileStreaming(userData, filePath, label, opts);

@@ -1,9 +1,9 @@
-// Cancelling a file copy — executed, not grepped.  [B-005 item 4]
+// Canceling a file copy — executed, not grepped.  [B-005 item 4]
 //
 // WHY THIS FILE EXISTS ALONGSIDE export-cancel.test.js. That suite greps source for the
 // shape of the fix, which proves the lines are present and nothing about what they do. On
 // 2026-09-19 a feature shipped green and did nothing, because every test built its own input
-// and handed it to the algorithm, never exercising the seam. The claim here — "a cancelled
+// and handed it to the algorithm, never exercising the seam. The claim here — "a canceled
 // copy leaves no file behind" — is about behaviour on a real disk, so it has to be run on
 // one.
 //
@@ -44,7 +44,7 @@ fs.writeFileSync(BIG, Buffer.alloc(5 * 1024 * 1024, 0x41));
       await copyFileWithProgress(BIG, out, () => { chunks++; }, () => chunks >= 1);
     } catch (e) { err = e; }
 
-    ok('a cancelled copy rejects', !!err, 'it resolved as if it had finished');
+    ok('a canceled copy rejects', !!err, 'it resolved as if it had finished');
     ok('and rejects with something isCancel() recognises', isCancel(err),
        'a cancel that reads as a fault surfaces to the user as "Export failed"');
     ok('and the truncated file is GONE from the destination', !fs.existsSync(out),
@@ -53,14 +53,14 @@ fs.writeFileSync(BIG, Buffer.alloc(5 * 1024 * 1024, 0x41));
        `copied ${chunks} chunks of ~5 — the check is not firing where it should`);
   }
 
-  // ── 2. The uncancelled case still copies correctly ──
+  // ── 2. The uncanceled case still copies correctly ──
   //
   // THE CONTROL. Without it, a shouldStop wired to always-true would pass every
   // assertion above while having broken copying entirely.
   {
     const out = path.join(dst, 'ok.wav');
     await copyFileWithProgress(BIG, out, null, () => false);
-    ok('an uncancelled copy still completes', fs.existsSync(out));
+    ok('an uncanceled copy still completes', fs.existsSync(out));
     ok('and lands byte-for-byte', fs.existsSync(out)
        && fs.statSync(out).size === fs.statSync(BIG).size,
        'the cancel check must not disturb the normal path');
@@ -101,7 +101,7 @@ fs.writeFileSync(BIG, Buffer.alloc(5 * 1024 * 1024, 0x41));
       });
     } catch (e) { err = e; }
 
-    ok('a cancelled tree walk rejects as a cancel', isCancel(err));
+    ok('a canceled tree walk rejects as a cancel', isCancel(err));
     const left = fs.readdirSync(tdst);
     ok('no truncated file is left in the destination tree',
        left.every((n) => fs.statSync(path.join(tdst, n)).size === 3 * 1024 * 1024),
@@ -114,7 +114,7 @@ fs.writeFileSync(BIG, Buffer.alloc(5 * 1024 * 1024, 0x41));
 
   // ── 5. THE WINDOWS HANDLE RACE, WHICH THIS SUITE ORIGINALLY MISSED ──
   //
-  // The user cancelled an export to a board card and the partial folder was STILL THERE. Cause: on
+  // The user canceled an export to a board card and the partial folder was STILL THERE. Cause: on
   // Windows, unlinking a file whose write handle is still open fails with EPERM/EBUSY - POSIX
   // permits it, which is why the first implementation looked right. `ws.destroy()` is async,
   // so the immediate `unlinkSync` after it was racing the handle release.

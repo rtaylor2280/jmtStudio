@@ -315,7 +315,9 @@ async function _copyFolderIntoDir(folderPath, destDir, onProgress, contentIndex,
             // ingestFile only reports !ok when the COPY failed too, which is a
             // real error; let the plain copy below raise it so the message is
             // the one this path has always produced.
-            if (r.ok) linked = r.linked;
+            // Counted as saved space only when the pool already held these bytes; a file it
+            // stored just now is new space, even though the name is linked to it. [B-759]
+            if (r.ok) linked = r.linked && home.stored === false;
             else fs.copyFileSync(abs, dest);
           } else {
             fs.copyFileSync(abs, dest);
@@ -964,7 +966,7 @@ function addFormerName(userData, entryName, incomingName) {
 // matched, by entry name, or by source uuid when the match was a whole stored download (a source
 // with exactly one font names it; a bundle cannot and is skipped). The incoming name is the folder
 // or archive it came from, so `.zip` is dropped: a config names the folder, never the archive.
-// Called only for matches the user went along with - left unticked, or the import cancelled or
+// Called only for matches the user went along with - left unticked, or the import canceled or
 // closed with "Open existing" - never for a copy they imported. [B-641]
 function addImportAliases(userData, pairs) {
   if (!userData || !Array.isArray(pairs)) return { ok: false, error: 'Missing argument' };
@@ -1957,7 +1959,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
         }
       }
     } catch (err) {
-      // ── Cancelled: take the half-written font back off the card ───── [B-005 item 4]
+      // ── Canceled: take the half-written font back off the card ───── [B-005 item 4]
       //
       // REMOVING THE PARTIAL IS THE SAFER ANSWER, AND IT IS SAFE TO DO HERE. `targetDir` is
       // always a folder THIS call created a few lines above - 'rename' minted a fresh name,
@@ -1994,7 +1996,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
         // AND IT RETURNS HERE. Falling through reaches the retry-rm of `targetDir` below,
         // which is the ordinary path's way of taking a half-written font back off the card - and
         // under a differential write `targetDir` is the user's whole font. Found by the
-        // behavioural test on its first run: cancelling mid-copy left an EMPTY folder.
+        // behavioural test on its first run: canceling mid-copy left an EMPTY folder.
         if (_differential) {
           await _undoDifferential(targetDir, asideDir, _displaced, _created);
           restoredOriginal = true;
@@ -2025,8 +2027,8 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
             out.leftovers.push(asideDir);
           }
           // THE SAME OFFER THE NON-REPLACE PATH MAKES. [B-005 item 4] Found reviewing for
-          // parity 2026-09-21: cancelling a REPLACE renamed the partial to DELETE.<name> and
-          // merely MENTIONED it, while cancelling a fresh export OFFERED to clear it. Same
+          // parity 2026-09-21: canceling a REPLACE renamed the partial to DELETE.<name> and
+          // merely MENTIONED it, while canceling a fresh export OFFERED to clear it. Same
           // situation, same slow delete, two different treatments - and replace is the case
           // where the user most wants the card tidy, because they were deliberately
           // overwriting something.
@@ -2082,7 +2084,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
           } catch { /* rename failed - fall through and try the ordinary removal */ }
         }
 
-        // RETRIED, BECAUSE THIS SILENTLY FAILED ON THE CARD. The user cancelled an export to a
+        // RETRIED, BECAUSE THIS SILENTLY FAILED ON THE CARD. The user canceled an export to a
         // board card and the partial folder was still there afterwards. A single `rm` here
         // looked sufficient and was not: on Windows a directory containing a file whose
         // handle is still open cannot be removed (EBUSY/EPERM), and the write stream's handle

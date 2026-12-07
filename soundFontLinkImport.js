@@ -179,8 +179,8 @@ function streamToFile(res, destPath, total, onProgress, shouldStop) {
       stopped = true;
       try { res.destroy(); } catch {}
       try { out.destroy(); } catch {}
-      const err = new Error('Cancelled.');
-      err.cancelled = true;
+      const err = new Error('Canceled.');
+      err.canceled = true;
       reject(err);
     };
     res.on('data', (c) => {
@@ -254,9 +254,9 @@ async function peel(inputUrl, opts = {}, depth = 0, referer) {
       try { fs.rmSync(destPath, { force: true }); } catch {}
       // A CANCEL IS NOT A FAILURE. Reporting the user's own click as
       // 'The download failed partway' would be the red-error-for-your-own-action defect
-      // the export doors already paid for. `cancelled` carries the same spelling the
-      // newer modules use; see test/cancel-flag-spelling.test.js.
-      if (e && e.cancelled) return { ok: false, cancelled: true, reason: 'cancelled', message: 'Cancelled.' };
+      // the export doors already paid for. The cancel flag is `canceled`;
+      // see test/cancel-flag-spelling.test.js.
+      if (e && e.canceled) return { ok: false, canceled: true, reason: 'canceled', message: 'Canceled.' };
       return { ok: false, reason: 'download-failed', message: `The download failed partway (${e.message}).` };
     }
   }

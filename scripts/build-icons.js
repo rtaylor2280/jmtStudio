@@ -70,6 +70,9 @@ async function main() {
     await sharp(srcBuffer).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toFile(outPath);
     console.log(`  build/icons/${size}x${size}.png`);
   }
+  // The Linux window icon, packaged with the app: the master is far too large to send as one. [B-719]
+  fs.copyFileSync(path.join(LINUX_DIR, '512x512.png'), path.join(ROOT, 'assets', 'logo-512.png'));
+  console.log('  assets/logo-512.png');
 
   // Windows ICO
   const ico = png2icons.createICO(srcBuffer, png2icons.BICUBIC, 0, false);

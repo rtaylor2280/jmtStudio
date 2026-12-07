@@ -433,8 +433,8 @@ async function _importCommonAsSource(userData, sourcePath, name, onProgress, sho
   // THE PIPELINE WAS ALWAYS CANCELLABLE - `importSource` has taken `shouldStop`
   // since [B-462]. This caller simply never passed one, which is why the Common
   // Folders door had no way out of a long copy. [B-424] Not a limitation, an
-  // omission. A stop surfaces as a thrown ExportCancelled; the partial is
-  // discarded, because a cancelled import keeps nothing.
+  // omission. A stop surfaces as a thrown ExportCanceled; the partial is
+  // discarded, because a canceled import keeps nothing.
   const imp = await S.importSource({
     userData, sourcePath, originalName: path.basename(sourcePath), metadata: {},
     onProgress: typeof onProgress === 'function' ? onProgress : undefined,
@@ -676,18 +676,17 @@ async function _importCommonAsSource(userData, sourcePath, name, onProgress, sho
       },
     };
   } catch (err) {
-    // THE PARTIAL GOES EITHER WAY. A cancelled import keeps nothing - the rule,
-    // 2026-10-07: *"A cancelled import just throws away."* The cleanup that was
+    // THE PARTIAL GOES EITHER WAY. A canceled import keeps nothing - the rule,
+    // 2026-10-07: *"A canceled import just throws away."* The cleanup that was
     // already here for failures is exactly what a cancel needs, which is part of
     // why wiring this was small. [B-424]
     _cleanupPartial(uuidDir);
-    // A CANCEL IS NOT A FAILURE. The pipeline throws ExportCancelled when
+    // A CANCEL IS NOT A FAILURE. The pipeline throws ExportCanceled when
     // `shouldStop` fires; reporting the user's own click as "Import failed" is the
     // red-error-for-your-own-action defect the export doors already paid for.
-    // `cancelled` is the spelling the newer modules use - see
-    // test/cancel-flag-spelling.test.js.
-    if (err && (err.name === 'ExportCancelled' || err.cancelled)) {
-      return { ok: false, cancelled: true, error: 'Import cancelled.' };
+    // The cancel flag is `canceled`; see test/cancel-flag-spelling.test.js.
+    if (err && (err.name === 'ExportCanceled' || err.canceled)) {
+      return { ok: false, canceled: true, error: 'Import canceled.' };
     }
     return { ok: false, error: `Import failed: ${err.message}` };
   }
@@ -734,8 +733,8 @@ async function _importCommonPacks(userData, { imp, srcObj, sourceUuid, treeRoot,
       } catch (err) { _cleanupPartial(uuidDir); throw err; }
     }
   } catch (err) {
-    if (err && (err.name === 'ExportCancelled' || err.cancelled)) {
-      return { ok: false, cancelled: true, error: 'Import cancelled.', commons: made };
+    if (err && (err.name === 'ExportCanceled' || err.canceled)) {
+      return { ok: false, canceled: true, error: 'Import canceled.', commons: made };
     }
     return { ok: false, error: `Import failed: ${err.message}`, commons: made };
   }
@@ -1497,7 +1496,7 @@ async function addFilesToCommon(userData, uuid, subPath, sourceFilePaths, onByte
   }
   // A stop the user asked for is an OUTCOME, not an error - see the twin in soundFontFileOps.
   // So `ok: true` no longer means "it wrote everything": test `canceled` BEFORE `!ok`.
-  return { ok: true, cancelled: _stopped, added, failed, refused: refusedIn };
+  return { ok: true, canceled: _stopped, added, failed, refused: refusedIn };
 }
 
 // Which of `sounds` ({ file, sha256 }) a common already holds, by content, as the library picker's
@@ -2066,7 +2065,7 @@ async function exportCommonAsZip(userData, uuid, destPath, onBytes = null, opts 
         if (done > seen) { const d = done - seen; seen = done; try { onBytes(d, entryName); } catch {} }
       });
     }
-    // ── Cancelling a zip ──────────────────────────────────────────── [B-005 item 4]
+    // ── Canceling a zip ──────────────────────────────────────────── [B-005 item 4]
     //
     // THE .partial PATTERN MAKES THIS THE CLEANEST CANCEL IN THE APP. Everything streams to a
     // sibling file and only becomes the user's chosen path on a successful rename, so stopping
@@ -2075,7 +2074,7 @@ async function exportCommonAsZip(userData, uuid, destPath, onBytes = null, opts 
     // to clean up after itself and this one simply does not.
     //
     // A SEPARATE LISTENER FROM THE PROGRESS ONE ABOVE, because that one only exists when the
-    // caller asked for progress. Cancelling must not depend on whether anybody is watching.
+    // caller asked for progress. Canceling must not depend on whether anybody is watching.
     //
     // done() FIRST, THEN abort(). `settled` is what stops ws.on('close') from racing in behind
     // the abort and reporting a successful export of a file we just deleted.
@@ -2087,7 +2086,7 @@ async function exportCommonAsZip(userData, uuid, destPath, onBytes = null, opts 
         // UNLINK AFTER THE STREAM CLOSES, NOT BESIDE destroy(). Windows refuses to delete a
         // file that is still open, so deleting here left the .partial behind on exactly the
         // path whose comment promises it never does - and a stray .partial is what eats the
-        // space a cancelled export was trying to stop consuming. [B-005 item 4]
+        // space a canceled export was trying to stop consuming. [B-005 item 4]
         ws.once('close', () => { try { fs.unlinkSync(partialPath); } catch {} });
         try { ws.destroy(); } catch {}
       });
@@ -2246,7 +2245,7 @@ async function exportCommonToFolder(userData, uuid, destDir, mode = 'rename', on
         // recursive delete that costs a round trip per file. If the process dies between the two
         // steps they still have a COMPLETE folder under ORIGINAL.<name>, which is why the aside
         // is renamed back LAST rather than first.
-        // Before this, cancelling a replace here left NOTHING: the old folder had already been
+        // Before this, canceling a replace here left NOTHING: the old folder had already been
         // deleted outright and the partial was removed on the way out.
         if (asideDir) {
           const junk0 = path.join(destDir, `DELETE.${targetName}`);
@@ -2286,8 +2285,8 @@ async function exportCommonToFolder(userData, uuid, destDir, mode = 'rename', on
         }
         // THE SAME RULE THE FONT EXPORT FOLLOWS. [B-005 item 4] Found reviewing for parity
         // 2026-09-21: this door removed its partial unconditionally while the font door
-        // offered on a board card, so cancelling a voice pack could sit through a per-file
-        // delete across the bridge that cancelling a font never did. Same shape of job, same
+        // offered on a board card, so canceling a voice pack could sit through a per-file
+        // delete across the bridge that canceling a font never did. Same shape of job, same
         // destination, same thresholds - it must get the same treatment.
         //
         // Safe by construction, exactly as there: `targetDir` was minted by this call, so

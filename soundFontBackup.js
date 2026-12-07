@@ -986,7 +986,7 @@ async function exportBackup({
       await _breathe();
       if (signal && signal.aborted) {
         stallProbe.end('sfBackup:checkFiles');
-        const e = new Error('Cancelled'); e.cancelled = true; throw e;
+        const e = new Error('Canceled'); e.canceled = true; throw e;
       }
       if (bucket === 'common') {
         try {
@@ -1102,8 +1102,8 @@ async function exportBackup({
     const items = bucketTops[bucket];
     for (let i = 0; i < items.length; i++) {
       if (signal && signal.aborted) {
-        const e = new Error('Cancelled');
-        e.cancelled = true;
+        const e = new Error('Canceled');
+        e.canceled = true;
         throw e;
       }
       const item = items[i];
@@ -1225,7 +1225,7 @@ async function exportBackup({
   // helpers below exist. A const read in its temporal dead zone throws, and node --check
   // cannot see it. [B-420]
   const _abortGates = [];
-  let cancelled = false;
+  let canceled = false;
   // Mark a SYNCHRONOUS span for the stall probe without changing what it does. Each inner
   // try/catch below is left exactly where it was, so behaviour is identical with the probe
   // armed or not. [B-478]
@@ -1234,7 +1234,7 @@ async function exportBackup({
     try { return fn(); } finally { stallProbe.end(label); }
   };
   const onAbort = () => {
-    cancelled = true;
+    canceled = true;
     // CANCEL ITSELF BLOCKS THE LOOP, AND THIS IS WHERE THAT GETS LOCATED. [B-478, 2026-10-11]
     // A cancel during an export produced an 8,129 ms stall that the probe could only file as
     // "(idle - nothing marked)". A STALL means the event loop could not tick, which rules out
@@ -1247,7 +1247,7 @@ async function exportBackup({
     // *** RELEASE EVERY PENDING GATE FIRST. [B-420, 2026-09-21]
     // The dispatch loop may be parked on a bucket gate that only the archiver can resolve,
     // and abort() stops it resolving. Settle them BEFORE aborting or the loop never gets to
-    // see `cancelled` at all, and the cancel hangs until an outer ceiling fires. This is the
+    // see `canceled` at all, and the cancel hangs until an outer ceiling fires. This is the
     // line that turns a minutes-long cancel into a one-second one, and it is the real answer
     // to the measurement: "I barely coppied anything to it... why is cancel taking so long?"
     _span('sfBackup:cancel:releaseGates',
@@ -1382,7 +1382,7 @@ async function exportBackup({
   // Hard outer ceiling on cancel response. If anything inside the main
   // flow hangs past this point after abort (archive.finalize stuck on
   // a slow drain, ws never emitting 'close', whatever), we forcibly
-  // throw cancelled and return, leaving the in-flight work to die in
+  // throw canceled and return, leaving the in-flight work to die in
   // the background. The renderer never gets trapped in an endless
   // "Cleaning up…" state even if our own teardown deadlocks.
   // deadlineTimer is cleared in the finally if work wins the race, so
@@ -1405,7 +1405,7 @@ async function exportBackup({
   //
   // SO THE DEADLINE NO LONGER REPORTS COMPLETION. Two changes:
   //   • 120 s instead of 5 s - a true last-resort ceiling, not a routine path. Slow media now
-  //     finishes inside it, and the UI stays honestly on "Cancelling… (finishing current
+  //     finishes inside it, and the UI stays honestly on "Canceling… (finishing current
   //     file)" while it does, which is the state the user should see.
   //   • if it DOES fire, the error is marked `teardownIncomplete` so nothing downstream claims
   //     the card is safe. We stop saying "done" when what we mean is "we stopped waiting."
@@ -1444,8 +1444,8 @@ async function exportBackup({
   const cancelDeadline = new Promise((_, reject) => {
     if (!signal) return;
     const bail = (why) => {
-      const e = new Error('Cancelled');
-      e.cancelled = true;
+      const e = new Error('Canceled');
+      e.canceled = true;
       e.residualPath = partialPath;
       // Work is still in flight. Nothing downstream may tell the user the destination is
       // finished with - no completion notice, and above all no safe-eject offer on a card we
@@ -1504,11 +1504,11 @@ async function exportBackup({
   //
   // and a gate resolves when the archiver has emitted that bucket's expected entry count.
   // `archive.abort()` stops it emitting - so the gate NEVER RESOLVES and the loop parks on a
-  // promise that cannot settle. Every `if (cancelled) break` sits BEFORE an await, so the flag
+  // promise that cannot settle. Every `if (canceled) break` sits BEFORE an await, so the flag
   // has no way to reach a loop already suspended.
   //
   // Registering the resolvers lets `onAbort` settle them all at once. The loop then unwinds
-  // immediately, `archive.finalize()` is skipped by the `if (!cancelled)` guards, `done`
+  // immediately, `archive.finalize()` is skipped by the `if (!canceled)` guards, `done`
   // settles, and teardown finishes in the time it takes to close a stream.
   //
   // AND THIS IS WHAT THE OLD 5-SECOND DEADLINE WAS REALLY HIDING. It was not covering a
@@ -1819,7 +1819,7 @@ async function exportBackup({
       await Promise.race([written, fatal]);
     };
     archive.append(_readmeText(appVersion, manifest.exportedAt), { name: README_NAME });
-    if (!cancelled) {
+    if (!canceled) {
       const srcRoot = path.join(_soundFontsRoot(userData), 'sources');
       if (fs.existsSync(srcRoot)) {
         archive.directory(srcRoot, 'sources', _stored(srcRoot, 'sources', _skipRefused(srcRoot, 'sources')));
@@ -1830,11 +1830,11 @@ async function exportBackup({
         if (sourcesFilesExpected > 0) await sourcesBucketGate.promise;
       }
     }
-    if (!cancelled) {
+    if (!canceled) {
       const libRoot = path.join(_soundFontsRoot(userData), 'library');
       if (fs.existsSync(libRoot)) {
         for (const item of bucketTops.library) {
-          if (cancelled) break;
+          if (canceled) break;
           const topKey = `library/${item.name}`;
           const expected = filesPerTopItem.get(topKey) || 0;
           archive.directory(item.abs, topKey, _stored(item.abs, topKey, _skipRefused(item.abs)));
@@ -1844,11 +1844,11 @@ async function exportBackup({
         }
       }
     }
-    if (!cancelled) {
+    if (!canceled) {
       const comRoot = path.join(_soundFontsRoot(userData), 'common');
       if (fs.existsSync(comRoot)) {
         for (const item of bucketTops.common) {
-          if (cancelled) break;
+          if (canceled) break;
           const topKey = `common/${item.name}`;
           const expected = filesPerTopItem.get(topKey) || 0;
           archive.directory(item.abs, topKey, _stored(item.abs, topKey, _skipRefused(item.abs)));
@@ -1856,14 +1856,14 @@ async function exportBackup({
         }
       }
     }
-    if (!cancelled) {
+    if (!canceled) {
       const stRoot = path.join(_soundFontsRoot(userData), 'sharedTracks');
       if (fs.existsSync(stRoot)) {
         archive.directory(stRoot, 'sharedTracks', _stored(stRoot, 'sharedTracks', _skipRefused(stRoot)));
         if (archiveSharedTracks.total > 0) await sharedTracksBucketGate.promise;
       }
     }
-    if (!cancelled) {
+    if (!canceled) {
       const attRoot = path.join(_soundFontsRoot(userData), 'attachments');
       if (fs.existsSync(attRoot)) {
         // FILTERED LIKE THE REST. Attachments are exempt from the carry test, never from the
@@ -1895,7 +1895,7 @@ async function exportBackup({
     //
     // Read here instead of handing archiver the path: an unreadable file inside an ungated call
     // leaves finalize() unsettled, which is [B-478]. These are a few bytes each.
-    if (!cancelled) {
+    if (!canceled) {
       for (const rel of CARRIED_MARKERS) {
         let buf;
         const abs = path.join(_soundFontsRoot(userData), rel);
@@ -1919,7 +1919,7 @@ async function exportBackup({
     }
     // [B-498] Read one file at a time rather than walked by the archiver, which nothing awaits:
     // PATHS_FILE is written last and has to see every one of these placed.
-    if (!cancelled) {
+    if (!canceled) {
       const fhRoot = path.join(_soundFontsRoot(userData), FILEHASH_DIR);
       const fhFiles = [];
       const walkFh = (dir, rel) => {
@@ -1933,7 +1933,7 @@ async function exportBackup({
       };
       walkFh(fhRoot, FILEHASH_DIR);
       for (const f of fhFiles) {
-        if (cancelled) break;
+        if (canceled) break;
         let buf;
         try { buf = fs.readFileSync(f.abs); } catch { continue; }
         await _appendStored(buf, f.abs, f.rel);
@@ -1943,12 +1943,12 @@ async function exportBackup({
     // zip, so a pool the zip does not carry comes back empty. One file at a time, each awaited
     // before the next is read, so a large pool is never held in memory at once; read here rather
     // than handed to archiver by path for the same [B-478] reason as the markers above.
-    if (!cancelled) {
+    if (!canceled) {
       const poolRoot = path.join(_soundFontsRoot(userData), POOL_DIR);
       let poolFiles = [];
       try { poolFiles = fs.readdirSync(poolRoot, { withFileTypes: true }).filter((f) => f.isFile()); } catch {}
       for (const f of poolFiles) {
-        if (cancelled) break;
+        if (canceled) break;
         const abs = path.join(poolRoot, f.name);
         if (skipSet.has(path.resolve(abs))) continue;
         if (!f.name.startsWith('.') && checkCarryableFile(abs, f.name).blocked) continue;
@@ -1959,7 +1959,7 @@ async function exportBackup({
     }
     // Last, once every path is known. The folders come from one walk of the carried roots rather
     // than from the archiver's walk, whose last folders can arrive after its last file.
-    if (!cancelled) {
+    if (!canceled) {
       const sfAbs = _soundFontsRoot(userData);
       const walkDirs = (abs, rel) => {
         if (droppedItems.has(rel)) return;
@@ -1976,7 +1976,7 @@ async function exportBackup({
 
     // Raced against `fatal` so an unreadable file ends the run instead of parking it here
     // forever. Without the race this await is where the export stops and never returns.
-    if (!cancelled) await Promise.race([archive.finalize(), fatal]);
+    if (!canceled) await Promise.race([archive.finalize(), fatal]);
     await done.catch(() => {}); // swallow during cancel; race handles exits
   })();
 
@@ -1989,18 +1989,18 @@ async function exportBackup({
     // DELETE.-marked path when it could only be renamed, and the raw partial when even
     // that failed. Reporting whatever it ACTUALLY ended up as is the point.
     const cleaned = await cleanupPartialFile(partialPath);
-    if (err && err.cancelled) {
-      const e = new Error('Cancelled');
-      e.cancelled = true;
+    if (err && err.canceled) {
+      const e = new Error('Canceled');
+      e.canceled = true;
       e.residualPath = cleaned.residual;
       // Carried through, or the honest signal is lost one frame after it was created.
       // [B-420] Only the DEADLINE path sets this; a cancel that tore down cleanly does not.
       if (err.teardownIncomplete) e.teardownIncomplete = true;
       throw e;
     }
-    if (cancelled) {
-      const e = new Error('Cancelled');
-      e.cancelled = true;
+    if (canceled) {
+      const e = new Error('Canceled');
+      e.canceled = true;
       e.residualPath = cleaned.residual;
       throw e;
     }
@@ -2042,13 +2042,13 @@ async function exportBackup({
     work.catch(() => {});
   }
 
-  if (cancelled) {
+  if (canceled) {
     // [B-420] Returns { removed, residual }: residual is null when it was deleted, the
     // DELETE.-marked path when it could only be renamed, and the raw partial when even
     // that failed. Reporting whatever it ACTUALLY ended up as is the point.
     const cleaned = await cleanupPartialFile(partialPath);
-    const e = new Error('Cancelled');
-    e.cancelled = true;
+    const e = new Error('Canceled');
+    e.canceled = true;
     e.residualPath = cleaned.residual;
     throw e;
   }
@@ -2348,10 +2348,10 @@ async function applyReplace({
     throw new Error(`Could not open backup zip: ${err.message}`);
   }
 
-  let cancelled = false;
-  const onAbort = () => { cancelled = true; };
+  let canceled = false;
+  const onAbort = () => { canceled = true; };
   if (signal) {
-    if (signal.aborted) cancelled = true;
+    if (signal.aborted) canceled = true;
     else signal.addEventListener('abort', onAbort, { once: true });
   }
 
@@ -2735,7 +2735,7 @@ async function applyReplace({
     // mental unit is "129 sources" not "2222 source files." File
     // names still flash by underneath as each one extracts; the
     // top-line counter advances when we move to a new uuid.
-    if (!cancelled && bucketFiles.sources.length > 0) {
+    if (!canceled && bucketFiles.sources.length > 0) {
       const sourcesByUuid = new Map();
       const sourceOrder = [];
       for (const e of bucketFiles.sources) {
@@ -2750,10 +2750,10 @@ async function applyReplace({
       }
       const totalSources = sourceOrder.length;
       for (let i = 0; i < totalSources; i++) {
-        if (cancelled) break;
+        if (canceled) break;
         const files = sourcesByUuid.get(sourceOrder[i]);
         for (const e of files) {
-          if (cancelled) break;
+          if (canceled) break;
           const ok = await extractFile(e);
           if (!ok) continue;
           onProgress({
@@ -2769,7 +2769,7 @@ async function applyReplace({
     }
 
     // --- PER-ITEM: library (fonts) ---
-    if (!cancelled && bucketFiles.library.length > 0) {
+    if (!canceled && bucketFiles.library.length > 0) {
       const byItem = new Map();
       const itemOrder = [];
       for (const e of bucketFiles.library) {
@@ -2783,12 +2783,12 @@ async function applyReplace({
         byItem.get(rawTopName).push(e);
       }
       for (const itemName of itemOrder) {
-        if (cancelled) break;
+        if (canceled) break;
         const files = byItem.get(itemName);
         const itemTotal = files.length;
         const labelName = `${itemName} Files`;
         for (let i = 0; i < itemTotal; i++) {
-          if (cancelled) break;
+          if (canceled) break;
           const e = files[i];
           const ok = await extractFile(e);
           if (!ok) continue;
@@ -2805,7 +2805,7 @@ async function applyReplace({
     }
 
     // --- PER-ITEM: common folders ---
-    if (!cancelled && bucketFiles.common.length > 0) {
+    if (!canceled && bucketFiles.common.length > 0) {
       const byItem = new Map();
       const itemOrder = [];
       for (const e of bucketFiles.common) {
@@ -2819,7 +2819,7 @@ async function applyReplace({
         byItem.get(rawTopName).push(e);
       }
       for (const itemName of itemOrder) {
-        if (cancelled) break;
+        if (canceled) break;
         const files = byItem.get(itemName);
         const itemTotal = files.length;
         // commons are uuid-keyed; use the friendly name from meta.json
@@ -2827,7 +2827,7 @@ async function applyReplace({
         const friendlyItemName = friendlyTopName('common', itemName);
         const labelName = `${friendlyItemName} Files`;
         for (let i = 0; i < itemTotal; i++) {
-          if (cancelled) break;
+          if (canceled) break;
           const e = files[i];
           const ok = await extractFile(e);
           if (!ok) continue;
@@ -2844,10 +2844,10 @@ async function applyReplace({
     }
 
     // --- AGGREGATE: shared tracks ---
-    if (!cancelled && bucketFiles.sharedTracks.length > 0) {
+    if (!canceled && bucketFiles.sharedTracks.length > 0) {
       const totalInBucket = bucketFiles.sharedTracks.length;
       for (let i = 0; i < totalInBucket; i++) {
-        if (cancelled) break;
+        if (canceled) break;
         const e = bucketFiles.sharedTracks[i];
         const ok = await extractFile(e);
         if (!ok) continue;
@@ -2867,7 +2867,7 @@ async function applyReplace({
     // the document plus a sidecar json, and counting the sidecar would
     // double every number the user sees against a receipt they can count
     // themselves.
-    if (!cancelled && bucketFiles.attachments.length > 0) {
+    if (!canceled && bucketFiles.attachments.length > 0) {
       const byId = new Map();
       const idOrder = [];
       for (const e of bucketFiles.attachments) {
@@ -2878,9 +2878,9 @@ async function applyReplace({
       }
       const totalAttachments = idOrder.length;
       for (let i = 0; i < totalAttachments; i++) {
-        if (cancelled) break;
+        if (canceled) break;
         for (const e of byId.get(idOrder[i])) {
-          if (cancelled) break;
+          if (canceled) break;
           const ok = await extractFile(e);
           if (!ok) continue;
           onProgress({
@@ -2905,22 +2905,22 @@ async function applyReplace({
     // would tell the user nothing they could act on.
     // [B-297] The bucket-root markers, extracted to their real paths with no label of their own:
     // a name flying past here would tell the user nothing they could act on.
-    if (!cancelled && markerFiles.length > 0) {
+    if (!canceled && markerFiles.length > 0) {
       for (const e of markerFiles) {
-        if (cancelled) break;
+        if (canceled) break;
         await extractFile(e);
       }
     }
-    if (!cancelled && poolFiles.length > 0) {
+    if (!canceled && poolFiles.length > 0) {
       onProgress({ processedBytes, totalBytes, currentItem: 'Restoring the content pool…',
                    topItemName: 'Content Pool', topItemFilesProcessed: 0, topItemFilesTotal: poolFiles.length });
       for (const e of poolFiles) {
-        if (cancelled) break;
+        if (canceled) break;
         await extractFile(e);
       }
     }
 
-    if (!cancelled && hashManifestFiles.length > 0) {
+    if (!canceled && hashManifestFiles.length > 0) {
       onProgress({
         processedBytes, totalBytes,
         currentItem: 'Restoring file hashes…',
@@ -2930,7 +2930,7 @@ async function applyReplace({
       });
       let n = 0;
       for (const e of hashManifestFiles) {
-        if (cancelled) break;
+        if (canceled) break;
         const ok = await extractFile(e);
         if (!ok) continue;
         n++;
@@ -2946,8 +2946,8 @@ async function applyReplace({
       }
     }
 
-    if (cancelled) {
-      throw Object.assign(new Error('Cancelled'), { cancelled: true });
+    if (canceled) {
+      throw Object.assign(new Error('Canceled'), { canceled: true });
     }
   } catch (err) {
     // Rollback. Move reused items + reused per-file moves back to the
@@ -3138,6 +3138,7 @@ async function surveyMerge({ userData, zipPath }) {
       { key: 'description',             label: 'description',         normalize: (v) => v || '' },
       { key: 'demoUrl',                 label: 'demo URL',            normalize: (v) => v || '' },
       { key: 'linkedStyleLibraryEntry', label: 'linked style',        normalize: (v) => v || '' },
+      { key: 'linkedStyleColors',       label: 'linked style colors', normalize: (v) => v || '' },   // [B-738]
       { key: 'purchased',               label: 'purchased flag',      normalize: (v) => !!v },
       { key: 'author',                  label: 'author',              normalize: (v) => v || '' },
       { key: 'acquisitionDate',         label: 'acquisition date',    normalize: (v) => v || '' },
@@ -3546,10 +3547,10 @@ async function applyMerge({
     throw new Error(`Could not open backup zip: ${err.message}`);
   }
 
-  let cancelled = false;
-  const onAbort = () => { cancelled = true; };
+  let canceled = false;
+  const onAbort = () => { canceled = true; };
   if (signal) {
-    if (signal.aborted) cancelled = true;
+    if (signal.aborted) canceled = true;
     else signal.addEventListener('abort', onAbort, { once: true });
   }
 
@@ -3713,7 +3714,7 @@ async function applyMerge({
       fileEntries.push({ entry: e, target });
     }
     for (let i = 0; i < fileEntries.length; i++) {
-      if (cancelled) return;
+      if (canceled) return;
       const { entry: e, target } = fileEntries[i];
       try { fs.mkdirSync(path.dirname(target), { recursive: true }); } catch {}
       try {
@@ -3864,13 +3865,13 @@ async function applyMerge({
     // (each work item = one source). Files within each source flash by
     // in currentItem; the counter advances when crossing to the next
     // source.
-    if (!cancelled) {
+    if (!canceled) {
       const items = workByBucket.sources;
       if (items.length === 0) {
         await emitBucketSkip('Source Files');
       } else {
         for (let i = 0; i < items.length; i++) {
-          if (cancelled) break;
+          if (canceled) break;
           const w = items[i];
           await processWorkItem(w, ({ fileName }) => {
             onProgress({
@@ -3888,13 +3889,13 @@ async function applyMerge({
 
     // PHASE 2 — library (per-item). Each font is its own scope, label
     // flips to the font name with files within it counted out.
-    if (!cancelled) {
+    if (!canceled) {
       const items = workByBucket.library;
       if (items.length === 0) {
         await emitBucketSkip('Fonts');
       } else {
         for (const w of items) {
-          if (cancelled) break;
+          if (canceled) break;
           // Library is name-keyed in the zip; w.id is already the friendly name.
           const labelName = `${w.id} Files`;
           await processWorkItem(w, ({ fileIdx, fileTotal, fileName }) => {
@@ -3914,13 +3915,13 @@ async function applyMerge({
     // PHASE 3 — common folders (per-item). Same shape as library, but
     // commons are uuid-keyed both in the zip and on disk, so the label
     // and the per-file path both need the friendly-name translation.
-    if (!cancelled) {
+    if (!canceled) {
       const items = workByBucket.common;
       if (items.length === 0) {
         await emitBucketSkip('Common Folders');
       } else {
         for (const w of items) {
-          if (cancelled) break;
+          if (canceled) break;
           const friendlyName = commonNameByUuid.get(w.id) || w.id;
           const labelName = `${friendlyName} Files`;
           await processWorkItem(w, ({ fileIdx, fileTotal, fileName }) => {
@@ -3945,7 +3946,7 @@ async function applyMerge({
     //      (filename-collision: user's file wins)
     //   3. Else → extract the backup file and record it in the local
     //      hash index with the backup's UUID, so identity travels
-    if (!cancelled) {
+    if (!canceled) {
       const stPrefix = 'sharedTracks/';
       const stRootAbs = path.join(sfRoot, 'sharedTracks');
       const hasStEntries = Object.keys(entries).some(k => k.startsWith(stPrefix));
@@ -4037,7 +4038,7 @@ async function applyMerge({
         const handledFiles = new Set(); // by filename
         if (backupIndex) {
           for (const buuid of Object.keys(backupIndex.tracks)) {
-            if (cancelled) break;
+            if (canceled) break;
             const br = backupIndex.tracks[buuid];
             if (!br || !br.name) continue;
             handledFiles.add(br.name);
@@ -4060,7 +4061,7 @@ async function applyMerge({
         // legacy backups with no index at all). Filename-only union.
         // Same evaluation-step counter advancement as the first pass.
         for (const key of Object.keys(entries)) {
-          if (cancelled) break;
+          if (canceled) break;
           if (!key.startsWith(stPrefix)) continue;
           const e = entries[key];
           if (e.isDirectory) continue;
@@ -4105,7 +4106,7 @@ async function applyMerge({
     // own receipts one at a time, and a receipt that arrives without its
     // source is still the proof they paid for something. So they ride
     // along unconditionally, and the links resolve or get pruned below.
-    if (!cancelled) {
+    if (!canceled) {
       const attPrefix = 'attachments/';
       const attRootAbs = path.join(sfRoot, 'attachments');
       if (zipAttachmentIds.size > 0) {
@@ -4113,7 +4114,7 @@ async function applyMerge({
         const attCreated = [];
         let attEvalDone = 0;
         for (const id of zipAttachmentIds) {
-          if (cancelled) break;
+          if (canceled) break;
           attEvalDone++;
           const destDir = path.join(attRootAbs, id);
           const already = fs.existsSync(destDir);
@@ -4160,8 +4161,8 @@ async function applyMerge({
       }
     }
 
-    if (cancelled) {
-      throw Object.assign(new Error('Cancelled'), { cancelled: true });
+    if (canceled) {
+      throw Object.assign(new Error('Canceled'), { canceled: true });
     }
   } catch (err) {
     rollbackAll();

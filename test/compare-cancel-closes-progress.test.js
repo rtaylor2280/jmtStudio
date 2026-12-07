@@ -1,4 +1,4 @@
-// Cancelling the skip/replace question must close the compare's progress window. [B-637]
+// Canceling the skip/replace question must close the compare's progress window. [B-637]
 //
 // The folder-export compare opens its byte-progress window with keepOpen, so the next step can
 // reuse it. On Cancel the runner returned without closing it, which left "Checking the
@@ -32,7 +32,7 @@ ok('and closes the progress window before it does', /_sfDeleteProgress\.hide\(\)
   JSON.stringify(branch));
 
 // The door's compare does return null on Cancel, which is the path this guards.
-ok('control: the folder-export compare returns null when the question is cancelled',
+ok('control: the folder-export compare returns null when the question is canceled',
   /if \(_picked === null\) return null;/.test(html));
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exit(1); }
