@@ -1,7 +1,7 @@
 {
   "name": "jmt-studio",
   "version": "1.8.0",
-  "description": "ProffieOS Configuration Tool by JMT",
+  "description": "ProffieOS editor, compiler, and flasher by JMT",
   "author": "JMT <studio@jmtfoundry.com>",
   "homepage": "https://jmtfoundry.com",
   "license": "Proprietary",

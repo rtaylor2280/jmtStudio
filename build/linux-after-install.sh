@@ -29,11 +29,11 @@ cat > /usr/share/metainfo/com.jmt.proffieos-editor.metainfo.xml << 'EOF'
 <component type="desktop-application">
   <id>com.jmt.proffieos-editor</id>
   <name>JMT Studio</name>
-  <summary>ProffieOS configuration tool</summary>
+  <summary>ProffieOS editor, compiler, and flasher</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>LicenseRef-proprietary</project_license>
   <description>
-    <p>ProffieOS Configuration Tool by JMT. Edit, compile, and flash lightsaber firmware configurations to Proffieboard hardware.</p>
+    <p>Edit, compile, and flash ProffieOS configs, and manage your sound font library and SD cards.</p>
   </description>
   <launchable type="desktop-id">jmt-studio.desktop</launchable>
   <url type="homepage">https://jmtfoundry.com</url>
