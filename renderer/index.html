@@ -538,6 +538,8 @@
     color: var(--c-text);
   }
   .field-warn { color: var(--c-danger-text) !important; }
+  /* The missing version's label reads in red; the options keep their own color (above). */
+  .version-missing { color: var(--c-danger-text) !important; }
 
   /* ── Config banner ── */
   #config-banner {
@@ -8075,6 +8077,7 @@
       <div class="import-field">
         <label>Version Name</label>
         <input type="text" id="dl-version-name" placeholder="e.g. ProffieOS 8.10" maxlength="64" autocomplete="off" />
+        <div id="dl-jmt-note" style="display:none;margin-top:6px;font-size:0.78rem;color:var(--c-text-sub);"></div>
       </div>
     </div>
     <!-- Mirrors the Import modal's link to Download. Deliberately OUTSIDE
@@ -13109,6 +13112,7 @@ function loadContent(rawContent, filePath, opts = {}) {
   const resolvedVersion = exactMatch ? exactMatch.value : null;
   if (resolvedVersion) {
     versionSel.value = resolvedVersion;
+    versionSel.dataset.lastValue = resolvedVersion;
     clearVersionNotInstalled(versionSel);   // a previous config may have left it
     if (window.electronAPI) window.electronAPI.selectVersion(resolvedVersion);
     // Setting .value programmatically fires NO change event, so nothing downstream
@@ -16133,18 +16137,19 @@ function showVersionNotInstalled(sel, name) {
   Array.from(sel.querySelectorAll('option[data-missing]')).forEach(o => o.remove());
   const missing = document.createElement('option');
   missing.value = '';
-  // Short on purpose. The field is 160px and truncates, so "Not installed:
-  // ProffieOS 6.9" rendered as "Not installed: Proffie..." — the one word that
-  // mattered was the part cut off. Matches Board's own "Select board...".
-  // WHICH version is missing belongs in the tooltip, which has room and already
-  // says "This config was written for ProffieOS 6.9, which isn't installed."
-  missing.textContent = 'Select version…';
+  // Names the version the config needs, in red, the way Common Folder reads
+  // "Common folder needed". Short, because the field is 160px and truncates.
+  const num = (String(name || '').match(/\d+\.\d+(?:\.\d+)?/) || [])[0];
+  missing.textContent = num ? `ProffieOS ${num} needed` : 'Version needed';
   missing.title = `This config was written for ${name}, which isn't installed.`;
   missing.dataset.missing = '1';
   missing.disabled = true;
   missing.hidden   = true;   // collapsed label only, never a row in the open list
   sel.insertBefore(missing, sel.firstChild);
   sel.value = '';
+  // Nothing to fall back to after Import/Download version…, so the field returns
+  // here and a finished download selects the version the config asked for.
+  sel.dataset.lastValue = '';
   sel.classList.add('version-missing');
 }
 
@@ -21049,8 +21054,41 @@ function _dlOnSelectChange() {
   const rel  = _dlReleases.find(r => r.tag === sel.value);
   if (!rel) return;
   document.getElementById('dl-proffie-version-display').textContent = rel.version;
-  document.getElementById('dl-version-name').value = `ProffieOS ${rel.version}`;
+  const jmt = _dlJmtFits(rel.version);
+  document.getElementById('dl-version-name').value = `ProffieOS ${rel.version}${jmt ? ' +JMT' : ''}`;
+  const note = document.getElementById('dl-jmt-note');
+  const uses = _dlJmt?.file || 'the JMT add-ons';
+  note.textContent = !_dlJmt ? ''
+    : jmt ? `This config uses ${uses}, so the JMT add-ons will be installed with this version.`
+    : `This config uses ${uses}, which needs ProffieOS ${_dlJmt.manifest.minProffieVersion} or later.`;
+  note.style.display = _dlJmt ? '' : 'none';
   _dlUpdateConfirm();
+}
+
+// The JMT add-ons the open config needs: its prop is one of them, or the version it asks for
+// is a +JMT one. Worked out when the dialog opens; null when it needs none. [B-733]
+let _dlJmt = null;   // { manifest, file }
+async function _dlJmtNeeded() {
+  const inc  = _propIncludeFromConfig(editor?.getValue?.() || '');
+  const file = inc ? _propFileFromPath(inc) : '';
+  const wantsJmt = /\+\s*JMT/i.test(String(window._configOsVersionMissing || ''));
+  if (!file && !wantsJmt) return null;
+  const r = await window.electronAPI.fetchJmtManifest?.().catch(() => null);
+  if (!r?.ok || !r.manifest) return null;
+  const isJmtProp = !!file && (r.manifest.files || []).some(f => f.path === `props/${file}`);
+  if (!isJmtProp && !wantsJmt) return null;
+  return { manifest: r.manifest, file: isJmtProp ? file : '' };
+}
+// The add-ons go on only from their lowest supported ProffieOS version up.
+function _dlJmtFits(version) {
+  if (!_dlJmt) return false;
+  const nums = v => (String(v || '').match(/\d+(?:\.\d+)*/) || ['0'])[0].split('.').map(Number);
+  const a = nums(version), b = nums(_dlJmt.manifest.minProffieVersion || '0');
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] || 0) - (b[i] || 0);
+    if (d) return d > 0;
+  }
+  return true;
 }
 
 async function openDownloadVersionModal() {
@@ -21064,7 +21102,9 @@ async function openDownloadVersionModal() {
   document.getElementById('dl-cancel-btn').disabled            = false;
   overlay.classList.add('active');
 
-  const result = await window.electronAPI.fetchReleases();
+  // Both answered before the loading line goes, so the dialog never shows empty between them.
+  const [result, jmtNeed] = await Promise.all([window.electronAPI.fetchReleases(), _dlJmtNeeded()]);
+  _dlJmt = jmtNeed;
   document.getElementById('dl-releases-loading').style.display = 'none';
 
   if (!result.ok || !result.releases.length) {
@@ -21084,6 +21124,11 @@ async function openDownloadVersionModal() {
     opt.textContent = label;
     sel.appendChild(opt);
   });
+  // The release the open config asks for, when it is not installed, is the one chosen to start
+  // with: the config names it ("ProffieOS 8.10 +JMT"), so its number picks the release. [B-733]
+  const wantedNum = (String(window._configOsVersionMissing || '').match(/\d+\.\d+(?:\.\d+)?/) || [])[0];
+  const wanted = wantedNum && _dlReleases.find(r => String(r.version).replace(/^v/i, '') === wantedNum);
+  if (wanted) sel.value = wanted.tag;
   sel.onchange = _dlOnSelectChange;
   document.getElementById('dl-version-name').oninput = _dlUpdateConfirm;
   document.getElementById('dl-releases-body').style.display = '';
@@ -21161,6 +21206,16 @@ document.getElementById('dl-confirm-btn').addEventListener('click', async () => 
 
   if (_dlProgressUnsub) { _dlProgressUnsub(); _dlProgressUnsub = null; }
 
+  // The JMT add-ons go on as part of the download, so the config is ready to build. Taking
+  // "+JMT" out of the name leaves them off. [B-733]
+  let jmtError = '';
+  if (result.ok && _dlJmtFits(rel.version) && /\+\s*JMT/i.test(name)) {
+    document.getElementById('dl-progress-label').textContent = 'Adding JMT add-ons…';
+    const applied = await window.electronAPI.applyJmtFeatures(result.versionName || name)
+      .catch(e => ({ ok: false, error: e?.message || String(e) }));
+    if (!applied?.ok) jmtError = applied?.error || 'unknown error';
+  }
+
   document.getElementById('dl-releases-body').style.opacity = '1';
   document.getElementById('dl-progress-wrap').style.display = 'none';
   cancelBtn.disabled = false;
@@ -21171,13 +21226,36 @@ document.getElementById('dl-confirm-btn').addEventListener('click', async () => 
     return;
   }
 
-  document.getElementById('modal-download-version').classList.remove('active');
+  if (jmtError) {
+    // The version is installed; only the add-ons are missing, and the Versions tab can add them.
+    errorEl.textContent = `${result.versionName || name} was downloaded, but the JMT add-ons could not be added: ${jmtError}`;
+    confirmBtn.disabled = true;
+  } else {
+    document.getElementById('modal-download-version').classList.remove('active');
+  }
 
   // Refresh version dropdown and panel
   const versions = await window.electronAPI.listProffieVersions();
   const verSel   = document.getElementById('input-version');
-  const currentSel = verSel.value || verSel.dataset.lastValue || '';
+  let currentSel = verSel.value || verSel.dataset.lastValue || '';
+  // The config's version was missing and this download is that release under another name
+  // ("+JMT" added): it is the one to use, and saving records the new name.
+  const newName = result.versionName || name;
+  const numOf = v => (String(v || '').match(/\d+\.\d+(?:\.\d+)?/) || [])[0];
+  const wantedName = String(window._configOsVersionMissing || '').trim();
+  let renamed = false;
+  if (!currentSel && wantedName && newName !== wantedName && numOf(newName) === numOf(wantedName)) {
+    currentSel = newName;
+    window._configOsVersionMissing = null;
+    window._configOsVersionWanted  = newName;
+    renamed = true;
+  }
   populateVersionSelect(verSel, versions, currentSel);
+  if (renamed && verSel.value === newName && typeof fileIsOpen !== 'undefined' && fileIsOpen) {
+    setDirty(true);
+    updateChangedIndicators?.();
+    updateStatusMeta?.();
+  }
   // Selecting the dropdown value in code fires no change event, so the toolchain
   // is re-initialised here. It used to correct itself on the next tab switch,
   // which was harmless when downloading only ever happened ON the OS Versions
@@ -33267,22 +33345,37 @@ require(['vs/editor/editor.main'], function () {
         content.className = 'config-common-content';
         field.appendChild(content);
 
+        // ＋ Import common folder… ends the list in every state, like OS Version's and Prop's import
+        // rows, and opens the Sound Fonts tab's own import chooser (which holds Download voicepack…)
+        // from here. [B-752]
+        const IMPORT_VALUE = '__import_common__';
+        const _addImportOption = (sel) => {
+          const o = document.createElement('option');
+          o.value = IMPORT_VALUE;
+          o.textContent = '＋ Import common folder…';
+          o.style.color = 'var(--jmt-blue)';
+          sel.appendChild(o);
+        };
+
         if (!commons.length) {
-          const span = document.createElement('span');
-          span.className = 'config-common-missing';
-          // The label directly above already says WHICH folder, so repeating "Common"
-          // here both contradicts a slot called something else and says a word the
-          // user can already read.
-          //
-          // "Needed by this config" was wrong: the requirement does not come from the
-          // NAMING, it comes from the prop demanding a voice pack or from a preset
-          // referencing the folder. Attributing it to the config overstated what we
-          // know. This states the gap we actually observed - the library is empty -
-          // and leaves the WHY to the tooltip, which can afford the sentence. [B-014]
-          span.textContent = slot === 'common' ? 'Common folder needed' : 'None in your library';
-          span.title = 'This config uses a shared folder called "' + slot +
-            '", but no common folder is in your library. Import one from the Sound Fonts tab.';
-          content.appendChild(span);
+          // Still reads "Common folder needed" in red, as a dropdown whose one row imports.
+          const sel = document.createElement('select');
+          sel.className = 'ghost-selected';
+          const need = document.createElement('option');
+          need.value = '';
+          need.textContent = slot === 'common' ? 'Common folder needed' : 'None in your library';
+          need.dataset.ghost = '1';
+          need.hidden = true;
+          sel.appendChild(need);
+          _addImportOption(sel);
+          sel.value = '';
+          sel.title = 'This config uses a shared folder called "' + slot +
+            '", but no common folder is in your library. Import one here.';
+          sel.addEventListener('change', () => {
+            sel.value = '';
+            window._sfOpenImportChooser?.();
+          });
+          content.appendChild(sel);
           return field;
         }
 
@@ -33304,24 +33397,16 @@ require(['vs/editor/editor.main'], function () {
           _slotActions.push({ value: '__rename__common', label: 'Rename to "common"' });
         }
 
-        // Exactly one pack in the library and nothing conflicting saved: a label, not
-        // a dropdown. A picker with a single possible value is a label - but once
-        // there are ACTIONS there is something to choose, so the select earns its
-        // place again and the rename stays reachable.
-        if (sorted.length === 1 && !savedButMissing && !_slotActions.length) {
-          const c = sorted[0];
-          const name = c.meta?.name || c.uuid;
-          const span = document.createElement('span');
-          span.className = 'config-common-name';
-          span.textContent = name;
-          span.title = 'Using "' + name + '" (only common folder in your library).';
-          content.appendChild(span);
-          // Passive inference, not a user action: no dirty flip. Safe against a
-          // half-typed slot because injectMetadata only writes slots the config still
-          // declares, so a transient one can never reach the file.
+        // Exactly one pack in the library and nothing conflicting saved: that pack is the
+        // one in use. Shown as a dropdown, since Import is always on its list. [B-752]
+        // Passive inference, not a user action: no dirty flip. Safe against a
+        // half-typed slot because injectMetadata only writes slots the config still
+        // declares, so a transient one can never reach the file.
+        if (sorted.length === 1 && !savedButMissing) {
+          const name = sorted[0].meta?.name || sorted[0].uuid;
+          selectedUuid = sorted[0].uuid;
           if (!window._sfSlotPacks) window._sfSlotPacks = {};
           if (!window._sfSlotPacks[slot]) window._sfSlotPacks[slot] = name;
-          return field;
         }
 
         // A saved name that is not in the library stays visible as a red ghost option
@@ -33386,8 +33471,14 @@ require(['vs/editor/editor.main'], function () {
           o.style.color = 'var(--jmt-blue)';
           sel.appendChild(o);
         }
+        _addImportOption(sel);
         sel.addEventListener('change', (e) => {
           const uuid = e.target.value;
+          if (uuid === IMPORT_VALUE) {
+            sel.value = selectedUuid;          // never leave an action selected
+            window._sfOpenImportChooser?.();
+            return;
+          }
           if (uuid && uuid.indexOf('__rename__') === 0) {
             sel.value = selectedUuid;          // never leave an action selected
             _sfRenameSlot(slot, uuid.slice('__rename__'.length));   // async: fire and forget
