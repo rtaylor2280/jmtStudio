@@ -61759,7 +61759,9 @@ require(['vs/editor/editor.main'], function () {
         // mid-export must not re-enable it. [his 11:25: "Must change button to not be clickable
         // again while opening."]
         if (_sfSdExportRunning) { b.disabled = true; b.title = 'SD Export is running'; return; }
-        b.disabled = cards.length === 0;
+        // ALWAYS CLICKABLE. [B-722] The dialog finds the cards itself and keeps looking while it is open,
+        // so the button no longer waits on this list, which missed a card shared by the board.
+        b.disabled = false;
         // With a config open it exports that config's fonts; with none, the selection. [B-765]
         const cfgOpen = typeof fileIsOpen !== 'undefined' && !!fileIsOpen;
         const to = cards.length === 1 ? window._sfCardName(cards[0]) : 'an SD card';
@@ -61768,12 +61770,10 @@ require(['vs/editor/editor.main'], function () {
           b.title = `Export the In use fonts to ${to}, with the config's common folders and shared tracks.${which}`;
         } else if (cards.length) {
           b.title = `Export the selected fonts to ${to}. Open a config to include the In use fonts.${which}`;
-        } else if (_sfCardState.boardConnected) {
-          // A board whose card is not shared is not a drive. Saying "No SD card found" beside a
-          // plugged-in board reads as wrong, so the tooltip says what is actually missing.
-          b.title = "No SD card found. The board is connected, but its SD card isn't showing as a drive.";
         } else {
-          b.title = 'No SD card found';
+          b.title = cfgOpen
+            ? "Export the In use fonts to an SD card, with the config's common folders and shared tracks."
+            : 'Export the selected fonts to an SD card. Open a config to include the In use fonts.';
         }
       }
       // Asked again on demand: on arriving at the Sound Fonts tab and when the SD Export dialog closes
@@ -61838,27 +61838,8 @@ require(['vs/editor/editor.main'], function () {
         };
         const pre = new Map(await Promise.all(cards.map(async (c) => [c.mountPath, await _refusalOf(c)])));
         hideBusy();   // the click's "Preparing SD Export…" hands over to this dialog
-        if (cards.length && !cards.some((c) => !pre.get(c.mountPath))) {
-          const one = cards.length === 1;
-          await promptConfirm({
-            title: 'No suitable card',
-            messageHtml: (one ? 'This card can’t be used for SD Export:' : 'None of these cards can be used for SD Export:')
-              + cards.map((c) => `<div style="margin-top:8px;"><strong>${esc(_sfCardName(c))}</strong>: ${esc(pre.get(c.mountPath).detail)}</div>`).join(''),
-            confirmText: 'OK', confirmKind: 'primary', hideCancel: true,
-          });
-          window._sfRecheckCards();
-          return null;
-        }
-        if (cards.length === 0) {
-          await promptConfirm({
-            title: 'No SD card found',
-            message: _sfCardState.boardConnected
-              ? "The board is connected, but its SD card isn't showing as a drive."
-              : 'Put the SD card in a card reader, or connect the board with its card showing as a drive, then try again.',
-            confirmText: 'OK', confirmKind: 'primary', hideCancel: true,
-          });
-          return null;
-        }
+        // THE DIALOG ALWAYS OPENS. [B-722] With no card, or none it can use, it says so in the card part
+        // below and keeps looking while it is open; there is no separate 'no card' box.
         const st = {
           cfg: !!o.cfg.checked, commonOn: !!o.common.optionalOn, commonUuid: o.common.optionalUuid || null,
           unresolvedUseDefault: true, tracks: !!o.tracks.checked, card: cards.length === 1 ? cards[0].mountPath : '',
@@ -61998,9 +61979,11 @@ require(['vs/editor/editor.main'], function () {
           if (!sec) return;
           st.card = list.length === 1 ? list[0].mountPath : (list.some(c => c.mountPath === st.card) ? st.card : '');
           if (list.length === 0) {
-            sec.innerHTML = `<div style="opacity:.85;">${esc(_sfCardState.boardConnected
-              ? "No SD card found. The board is connected, but its SD card isn't showing as a drive."
-              : 'No SD card found.')}</div>`;
+            sec.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><span style="opacity:.85;">${esc(_sfCardState.boardConnected
+              ? "No SD card yet. The board is connected, but its card isn't showing as a drive. Share it and it shows up here."
+              : 'No SD card yet. Put one in a card reader, or share the board’s card, and it shows up here.')}</span>`
+              + `<button class="modal-btn-cancel" id="sf-sdx-refresh" style="margin-left:auto;">Refresh</button></div>`;
+            $('sf-sdx-refresh')?.addEventListener('click', () => lookAgain());
           } else if (list.length === 1) {
             sec.innerHTML = `To <strong id="sf-sdx-cardname">${esc(_sfCardName(list[0]))}</strong><div id="sf-sdx-status" style="margin-top:6px;opacity:.8;">Checking the card…</div>`;
           } else {
@@ -62052,18 +62035,30 @@ require(['vs/editor/editor.main'], function () {
           });
         };
         renderCards(cards);
-        const _key = (l) => (l || []).map(c => c.mountPath + '|' + c.label).join(',');
-        window.electronAPI.getCardPresence({ fresh: true }).then((s) => {
-          if (!s || !open) return;
-          _sfCardState = s; _sfSyncSdExportBtn();
-          if (_key(s.cards) !== _key(cards)) {
-            // Anything a previous render put in the footer (the Eject row) belongs to a card that
-            // may be gone now.
-            try { if (window._sfRemoveEjectRow) window._sfRemoveEjectRow(); } catch {}
-            verdict.clear();
-            renderCards(s.cards || []);
-          }
-        }).catch(() => {});
+        // THE CARD LIST STAYS LIVE WHILE THE DIALOG IS OPEN: asked again every 2 s and on Refresh, and the
+        // card part redrawn when it changes, so a card put in or shared after opening shows up. [B-722]
+        const _key = (l) => (l || []).map(c => c.mountPath + '|' + c.label + '|' + (c.fileSystem || '')).join(',');
+        let shown = cards, looking = false;
+        const lookAgain = async () => {
+          if (looking || !open) return;
+          looking = true;
+          try {
+            const s = await window.electronAPI.getCardPresence({ fresh: true });
+            if (!s || !open) return;
+            _sfCardState = s;
+            if (_key(s.cards) !== _key(shown)) {
+              // Anything a previous render put in the footer (the Eject row) belongs to a card that
+              // may be gone now.
+              try { if (window._sfRemoveEjectRow) window._sfRemoveEjectRow(); } catch {}
+              verdict.clear();
+              shown = s.cards || [];
+              renderCards(shown);
+            }
+          } catch {} finally { looking = false; }
+        };
+        lookAgain();
+        const _lookTimer = setInterval(lookAgain, 2000);
+        p.then(() => clearInterval(_lookTimer), () => clearInterval(_lookTimer));
         const ok = await p;
         okBtn.disabled = false;   // the dialog is shared: never hand the next caller a dead button
         if (st.importCommon) { setTimeout(() => window._sfOpenImportChooser?.(), 0); return null; }
