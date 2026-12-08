@@ -26,7 +26,7 @@ const fn = (name) => {
   return '';
 };
 const names = ['_splitTemplateArgs', '_independentStyle', '_testStyleInEditor', '_getHelperTemplateParams', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_styleIndex', '_styleIndexed',
-  '_parseStyleMeta', '_styleCodeStart', '_extractStylePtrInner', '_findUsingExprEnd', '_foldConstArgs', '_applyStyleArgs'];
+  '_parseStyleMeta', '_styleCodeStart', '_extractStylePtrInner', '_findUsingExprEnd', '_foldConstArgs', '_applyStyleArgs', '_styleCreditLines', '_fileCopyrightLines'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
 const consts = ['_STYLE_EDITOR_URL', '_COPY_STYLE_INNER_PLACEHOLDER'].map((c) => (html.match(new RegExp(`^const ${c} = .*$`, 'm')) || [''])[0]);
@@ -78,7 +78,7 @@ check('no arguments: an empty ()', env.forEditor('StylePtr<Glow>()').style === '
 console.log('2b. where it is offered');
 check('the style window: Test Style between Paste Code (and Add Segment [B-177]) and undo, testing the code on screen',
   /id="btn-style-detail-paste-code"[^\n]*\n\s*<button class="modal-btn-cancel" id="btn-style-detail-add-segment"[^\n]*\n\s*<button class="modal-btn-cancel" id="btn-style-detail-test"[^\n]*\n\s*<button class="modal-btn-cancel" id="btn-detail-undo"/.test(html)
-  && /_testStyleInEditor\(prefix && _detailName \? _detailName : body\);/.test(html));
+  && /_testStyleInEditor\(prefix && _detailName \? _detailName : body, \{ creditFrom: _detailName \}\);/.test(html));
 check('the style window is one row: Copy ▾ (Copy Style, Copy Function) then Paste Code, Add Segment, Test Style, undo/redo',
   /id="btn-style-detail-copy-menu"[^>]*>Copy &#9662;<\/button>\s*<div id="style-detail-copy-dropdown" class="styles-tag-dropdown"[^>]*>\s*<button class="styles-tag-dropdown-item" id="btn-style-detail-copy-style"[\s\S]{0,300}id="btn-style-detail-copy"[\s\S]{0,200}<\/div>\s*<\/div>\s*<button class="modal-btn-cancel" id="btn-style-detail-paste-code"/.test(html)
   && (html.match(/_flashDetailCopied/g) || []).length >= 3);
@@ -106,7 +106,7 @@ console.log('2c. arithmetic the editor cannot read');
   check('plain numbers and negatives are left alone', fold('Stripes<5000,-1500,Red>') === 'Stripes<5000,-1500,Red>' && fold('Int<-12000>') === 'Int<-12000>');
   check('a name or a comment in it: left alone', fold('Int<START_MS*2>') === 'Int<START_MS*2>' && fold('Mix<Int<3>,/* 2 */ 5>') === 'Mix<Int<3>,/* 2 */ 5>');
   check('Test Style sends the worked-out form, comments out first',
-    html.includes("const forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\\/\\*[\\s\\S]*?\\*\\//g, ' ')")
+    html.includes("let forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\\/\\*[\\s\\S]*?\\*\\//g, ' ')")
     && /encodeURIComponent\(forEditor\)/.test(html));
 }
 

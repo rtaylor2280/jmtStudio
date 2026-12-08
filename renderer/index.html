@@ -23730,12 +23730,15 @@ function _independentStyle(style) {
   const args = argsM && /\b\w*Style\w*Ptr\w*\s*</.test(src) ? argsM[1] : '';
   const text = _stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || '');
   const lib = new Map();
+  const libEntries = new Map();   // name -> library entry, for the credits of what is written in
   // An entry named like a ProffieOS name is not written in: every other use of that name is
   // ProffieOS's own (see _styleNameOutsideClash). [B-177]
   if (text) for (const e of _parseStyleEntries(text)) {
     if (window.PROFFIE_NAMES && window.PROFFIE_NAMES.has(e.name)) continue;
     lib.set(e.name, String(e.usingCode || '').replace(/^using\s+[^=]+=\s*/, '').replace(/;\s*$/, '').trim());
+    libEntries.set(e.name, e);
   }
+  const used = [];   // library names written in, in the order first met
   // A bare name stays as it is: a library name is expanded below like any use of it.
   const at = _styleCodeStart(src);
   const using = at !== -1 ? src.slice(at).match(/^using\s+(\w+)[^=;]*=\s*/) : null;
@@ -23787,6 +23790,7 @@ function _independentStyle(style) {
         const names = params.map(p => p.name).filter(n => n in values);
         if (names.length) body = body.replace(new RegExp(`\\b(${names.join('|')})\\b`, 'g'), (x) => values[x]);
       }
+      if (!used.includes(name)) used.push(name);
       out += expr.slice(i, m.index) + expand(body, depth + 1);
       i = end;
       re.lastIndex = end;
@@ -23798,9 +23802,35 @@ function _independentStyle(style) {
     const list = [...missing];
     return { error: `It needs a value for ${list.join(', ')}, which ${list.length > 1 ? 'have' : 'has'} no default.` };
   }
-  return { expr, args, style: `StylePtr<${expr}>(${args})` };
+  return { expr, args, style: `StylePtr<${expr}>(${args})`, used: used.map(n => libEntries.get(n)).filter(Boolean) };
 }
 window._independentStyle = _independentStyle;
+
+// THE CREDIT THAT GOES WITH A STYLE TO THE EDITOR [B-714]: the copyright lines in the code itself,
+// then each Style Library style written in (and opts' named one) that has a copyright, creator,
+// source or link. Lines without comment markers; empty when nothing is credited.
+function _styleCreditLines(code, usedEntries, extraNames = []) {
+  const lines = [];
+  const add = (l) => { l = String(l || '').trim(); if (l && !lines.some(x => x.toLowerCase() === l.toLowerCase())) lines.push(l); };
+  const comments = (String(code || '').match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) || []).join('\n');
+  for (const l of _fileCopyrightLines(comments)) add(l);
+  const named = extraNames.length
+    ? _parseStyleEntries(_stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || ''))
+        .filter(e => extraNames.includes(e.name))
+    : [];
+  for (const e of [...named, ...(usedEntries || [])]) {
+    const m = e.meta || {};
+    const copyright = _fileCopyrightLines(e.headerComment || '');
+    const creator = m.userCreator || '';
+    const source = m.userSource || m.source || '';
+    const url = m.userUrl || m.url || '';
+    if (copyright.length) copyright.forEach(add);
+    else if (source) add(`source: ${source}`);
+    if (creator) add(`creator: ${creator}`);
+    if (url && (copyright.length || source || creator)) add(url);
+  }
+  return lines;
+}
 
 // THE EDITOR READS NUMBERS, NOT ARITHMETIC. A helper can pass a constant expression the compiler
 // works out, `(32768 * 100) / DURATION_MS`, and once written in it reads `(32768 * 100) / 10000`.
@@ -23886,13 +23916,18 @@ function _applyStyleArgs(expr, args) {
 }
 
 // The editor takes the expression alone, so the StylePtr's arguments are written into it first.
-async function _testStyleInEditor(style) {
+async function _testStyleInEditor(style, opts) {
+  opts = opts || {};
   const r = _independentStyle(style);
   if (r.error) { promptError('Cannot test this style', r.error); return false; }
   // Comments come out first: a labelled argument puts one inside the arithmetic, `(32768 * 100) /
   // /* START_MS*/ 10000`, which would keep it from being worked out, and the editor lays the style
   // out afresh anyway.
-  const forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/\s+/g, ' ').trim());
+  let forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/\s+/g, ' ').trim());
+  // The credit goes on top as one comment, which the editor keeps through its own edits. Comments
+  // inside the style still come out. [B-714]
+  const credit = _styleCreditLines(style, r.used, opts.creditFrom ? [opts.creditFrom] : []);
+  if (credit.length) forEditor = `/* ${credit.map(l => l.replace(/\*\//g, '* /')).join('\n')} */\n${forEditor}`;
   try { await window.electronAPI.openExternal(_STYLE_EDITOR_URL + encodeURIComponent(forEditor)); }
   catch (e) { promptError('Cannot open the style editor', (e && e.message) || String(e)); return false; }
   return true;
@@ -28377,7 +28412,7 @@ document.getElementById('btn-style-detail-test').addEventListener('click', () =>
   const { prefix, code } = _splitTemplatePrefix(_stylesDetailEditor.getValue().trim());
   // The body alone: a `using` line naming a library style would be read from the library, not the screen.
   const body = code.replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
-  _testStyleInEditor(prefix && _detailName ? _detailName : body);
+  _testStyleInEditor(prefix && _detailName ? _detailName : body, { creditFrom: _detailName });
 });
 document.getElementById('btn-styles-view-code').addEventListener('click',   () => _switchStylesView('code'));
 // Visual has no Save, so Code view's unsaved edits are settled before leaving it. [B-574]
