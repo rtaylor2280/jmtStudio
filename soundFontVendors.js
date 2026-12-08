@@ -630,6 +630,38 @@ function _extractCreatorLineFromText(text) {
   return null;
 }
 
+// "<Title> by <Name>" on the first non-blank line, e.g. "FALLEN MASTER by Evil Otto Jr".
+// Same name body and capital-start rule as _CREATOR_LINE_RX. Only the first line is
+// read, and a hit is only ever a suggestion, because "Inspired by Darth Vader" has
+// the same shape.
+const _TITLE_BY_RX = /^\s*\S.{0,79}?\s+[Bb][Yy]\s+([A-Z][^(),;<>\n]{1,59}?)\s*(?:\(([^)]+)\))?\s*\.?\s*$/;
+// A line opening with a lead-in in any capitals ("CREATED BY ...") is not a title line.
+const _LEAD_IN_ANY_CASE_RX = /^\s*(?:by|created\s+by|author|font\s+by|designed\s+by|made\s+by|sound\s+font\s+by)\b/i;
+
+function _extractTitleByFromText(text) {
+  const first = text.split(/\r?\n/).find(l => l.trim());
+  if (!first || _LEAD_IN_ANY_CASE_RX.test(first)) return null;
+  const m = first.match(_TITLE_BY_RX);
+  if (!m) return null;
+  // The name ends at a dash with a space before it ("- 4/7/2023", "- Created: ...") or a sentence break.
+  const name = m[1].split(/\s+[-–—]|\.\s+/)[0].replace(/\.$/, '').trim();
+  if (name.length < 2) return null;
+  const cand = m[2] && m[2].trim();
+  return { name, url: cand && /^https?:\/\/|^www\./i.test(cand) ? cand : null };
+}
+
+// Readme-shape files read for the title-line suggestion, in entry order.
+async function _extractTitleByCreator(source, entries) {
+  for (const e of entries) {
+    if (e.isDir || !_README_SHAPE_RX.test(e.fileName)) continue;
+    let content;
+    try { content = _decodeText(await source.readFile(e.fileName)); } catch { continue; }
+    const hit = _extractTitleByFromText(content);
+    if (hit) return { ...hit, matchedFile: e.fileName };
+  }
+  return null;
+}
+
 async function _extractGenericCreator(source, entries) {
   for (const e of entries) {
     if (e.isDir) continue;
@@ -944,6 +976,24 @@ async function _detectCreator(source, entries, opts = {}) {
       return {
         vendorId: null, vendor: null, vendorAutoDetected: false,
         matchType: 'learnedVendorAmbiguous', ambiguousVendors: hit.ambiguous,
+      };
+    }
+  } catch {}
+
+  // A readme whose first line is "<Title> by <Name>": suggested, never filled.
+  try {
+    const t = await _extractTitleByCreator(source, entries);
+    if (t) {
+      return {
+        vendorId: null,
+        vendor: t.name,
+        vendorWebsite: t.url || null,
+        vendorAutoDetected: true,
+        confidence: 'structural',
+        purchasedDefault: undefined,
+        matchedFile: t.matchedFile,
+        matchedAt: t.matchedFile,
+        matchType: 'titleBy',
       };
     }
   } catch {}

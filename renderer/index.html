@@ -39463,7 +39463,9 @@ require(['vs/editor/editor.main'], function () {
             // Two suggestions, two sentences; `matchType` is what separates them.
             const learned = v.matchType === 'learnedVendor';
             const fromCatalogue = v.matchType === 'catalogue';
+            const titleBy = v.matchType === 'titleBy';
             const where = fromCatalogue ? `, ${v.matched} of ${v.total} sounds match one of their fonts`
+              : titleBy ? (v.matchedAt ? `, from the first line of ${v.matchedAt}` : ', from the first line of the readme')
               : learned
               ? (v.matchedAt ? `, named in ${v.matchedAt}` : '')
               : (v.matchedAt ? ` based on file structure at ${v.matchedAt}` : ' based on file structure');
