@@ -8085,7 +8085,7 @@
     <div id="dl-releases-body"   style="display:none;">
       <div class="import-field">
         <label>ProffieOS Release</label>
-        <select id="dl-release-select" style="width:100%;padding:5px 7px;background:var(--c-bg-inset);border:1px solid var(--c-border);border-radius:4px;color:var(--c-text);font-size:0.85rem;"></select>
+        <select id="dl-release-select" style="width:100%;padding:5px 7px;background:var(--c-bg-inset);border:1px solid var(--c-border);border-radius:4px;color:var(--c-text);font-size:0.82rem;"></select>
       </div>
       <div class="import-field">
         <label>ProffieOS Version</label>
@@ -8638,6 +8638,9 @@ function promptConfirm(opts) {
       checkbox2   = null,
       dropdown    = null,
       closeX      = false,
+      // keepOpen: the confirm button leaves the dialog up, with its buttons retired, for the caller to
+      // close in the same task it opens the next window in. Cancel still closes it.
+      keepOpen    = false,
       // Which buttons are remembered (Always / Never on a remembered choice). A dialog with a Never
       // (leadText) is one, so its Never and its confirm (Always) get the tooltip by default.
       rememberedButtons = leadText ? ['lead', 'confirm'] : [],
@@ -8656,6 +8659,7 @@ function promptConfirm(opts) {
     // place it after this runs — both the export summary and the import close-out do, and both
     // render into this same dialog, which is why the guard belongs here rather than on either.
     try { if (window._sfRemoveEjectRow) window._sfRemoveEjectRow(); } catch {}
+    window._sfSdxHeld = false;   // a held SD Export dialog is replaced in place by this one
     document.getElementById('modal-confirm-title').textContent = title;
     const msgEl = document.getElementById('modal-confirm-msg');
     // messageHtml takes precedence when present — caller controls
@@ -8898,7 +8902,12 @@ function promptConfirm(opts) {
     // { confirmed, ... } object, now also { choice, ... } in multi mode.
     // No controls: the bare boolean or the bare string, exactly as before.
     const cleanup = (result) => {
-      overlay.classList.remove('active');
+      if (keepOpen && (result === true || result === 'confirm')) {
+        [okBtn, cancelBtn, middleBtn, altBtn, leadBtn, document.getElementById('modal-confirm-x')]
+          .forEach(b => { if (b) b.onclick = null; });
+      } else {
+        overlay.classList.remove('active');
+      }
       const answer = multi ? result : (result === true);
       if (!dropdown && !checkbox && !checkbox2) { resolve(answer); return; }
       const out = multi ? { choice: answer } : { confirmed: answer };
@@ -14285,6 +14294,11 @@ function _gestureIdleSoon() {
 }
 function _gestureStart(e) {
   if (e.target && e.target.closest && e.target.closest('#app-busy-overlay')) return;   // the wait's own Cancel
+  // A click on a dropdown arrives AFTER its change, so whatever the choice started is already running and
+  // showing its own surface; a gesture here would put the wait over it.
+  if (e.target && e.target.closest && e.target.closest('select')) return;
+  // A window takes precedence over the wait: a click inside an open window is shown by that window.
+  if (e.target && e.target.closest && e.target.closest('.modal-overlay.active')) return;
   _gestureEnd();
   _gesture = { pending: new Set(), idle: null };
   _gestureIdleSoon();
@@ -54513,11 +54527,13 @@ require(['vs/editor/editor.main'], function () {
           // The app's own unsaved-changes question: Cancel / Save. No Save As here: a file dialog in
           // the middle of an export confuses which file the card gets. CANCEL MEANS CANCEL: Cancel
           // here, or canceling the name for a first save, stops the export. So does a failed save.
-          const _choice = await promptUnsaved(
+          const _unsavedP = promptUnsaved(
             currentFilePath
               ? `Unsaved changes in "${_cfgLabel}". Save before exporting?`
               : 'This config has not been saved yet. Give it a name before exporting.',
             { saveAs: false, discard: false });
+          window._sfSdxHandOff();
+          const _choice = await _unsavedP;
           if (_choice === 'cancel') return false;
           if (!(await doSave())) return false;
         }
@@ -54615,6 +54631,7 @@ require(['vs/editor/editor.main'], function () {
         {
           const _tb = _sfDeleteProgress.barEl();
           _sfDeleteProgress.show('Checking the destination…', 'Identifying the destination…');
+          window._sfSdxHandOff();
           if (_tb) _tb.classList.add('indeterminate');
           // THE WORST CASE, KNOWN BEFORE ANYTHING IS READ. A folder the card's record holds is
           // compared off that record, which is cheap. Every other selected folder has to be read
@@ -61858,6 +61875,14 @@ require(['vs/editor/editor.main'], function () {
       // DISABLED, NOT HIDDEN, so the tooltip can say why. Main pushes the card list on every change.
       let _sfCardState = { cards: [], boardConnected: false, known: false };
       let _sfSdExportRunning = false;
+      // The SD Export dialog stays up after Export until the next window replaces it. The next window
+      // calls this in the same task it opens in; every exit of the export calls it too.
+      window._sfSdxHeld = false;
+      window._sfSdxHandOff = () => {
+        if (!window._sfSdxHeld) return;
+        window._sfSdxHeld = false;
+        document.getElementById('modal-confirm')?.classList.remove('active');
+      };
       window._sfSyncSdExportBtn = _sfSyncSdExportBtn;
       function _sfSyncSdExportBtn() {
         const b = document.getElementById('btn-sf-bulk-save');
@@ -61931,6 +61956,81 @@ require(['vs/editor/editor.main'], function () {
       // config box greyed because no config is open: a box the user could not touch saves nothing.
       // IT OPENS AT ONCE, from facts the caller already holds and the card list main keeps current.
       // The card checks run inside it with Export held until they answer.
+      // ENABLE SD VIA PROFFIEBOARD [B-088]: a small window over SD Export with an indeterminate bar and no
+      // Cancel, for sharing the board's card (sd 1) and for ejecting it again. step() changes the line,
+      // finish() swaps the bar for a closing line and an OK, hide() takes it down.
+      const _sdBoardCardModal = (title) => {
+        let m = document.getElementById('modal-sd-board-card');
+        if (!m) {
+          m = document.createElement('div');
+          m.className = 'modal-overlay';
+          m.id = 'modal-sd-board-card';
+          m.style.zIndex = '10016';   // over SD Export (#modal-confirm, 10015)
+          m.innerHTML = '<div class="modal" style="min-width:380px;max-width:460px;">'
+            + '<h2 id="sdbc-title"></h2>'
+            + '<p id="sdbc-label" class="sf-import-progress-label"></p>'
+            + '<div class="sf-import-progress-track" id="sdbc-track"><div class="sf-import-progress-bar indeterminate"></div></div>'
+            + '<p id="sdbc-detail" class="sf-import-progress-detail" style="display:none;white-space:normal;text-wrap:wrap;overflow:visible;font-size:0.82rem;"></p>'
+            + '<div class="modal-btns" id="sdbc-btns" style="display:none;"><button class="modal-btn-primary" id="sdbc-ok">OK</button></div>'
+            + '</div>';
+          document.body.appendChild(m);
+        }
+        const $ = (id) => document.getElementById(id);
+        $('sdbc-title').textContent = title;
+        $('sdbc-track').style.display = '';
+        $('sdbc-detail').style.display = 'none';
+        $('sdbc-btns').style.display = 'none';
+        m.classList.add('active');
+        return {
+          step(text) { $('sdbc-label').textContent = text; },
+          finish(text, detail) {
+            $('sdbc-label').textContent = text;
+            $('sdbc-track').style.display = 'none';
+            const d = $('sdbc-detail');
+            d.textContent = detail || '';
+            d.style.display = detail ? '' : 'none';
+            $('sdbc-btns').style.display = '';
+            return new Promise((res) => { $('sdbc-ok').onclick = () => { m.classList.remove('active'); res(); }; });
+          },
+          hide() { m.classList.remove('active'); },
+        };
+      };
+      // Safely ejects the board's card shown in that window, then restarts the board, with the same lines the
+      // end of an export shows. [B-088]
+      const _sfEjectBoardCardShown = async (mountPath) => {
+        const box = _sdBoardCardModal('Ejecting the card');
+        box.step('Ejecting…');
+        const boardP = Promise.resolve(window._sfBoardOfMount?.(mountPath)).catch(() => null);
+        const board = await boardP;
+        let inApp = false;
+        try {
+          const port = board && board.portP ? await board.portP : null;
+          const r = port ? await window.electronAPI.boardSdSharedInApp(port) : null;
+          inApp = !!(r && r.shared);
+        } catch {}
+        let res = null;
+        try {
+          window._sfDestIdentity?.forget?.();
+          const r = await window.electronAPI.ejectMedia({ destDir: mountPath, ...(inApp ? { stableMs: 0 } : {}) });
+          res = (r && r.ok && r.result) || null;
+        } catch {}
+        if (!res || res.status !== 'ejected') {
+          await box.finish("The card wasn't ejected.", res && res.status === 'returned'
+            ? 'It is still mounted. Try again from SD Export, or eject it from the taskbar.'
+            : 'Ejecting is not available here. Eject it from the taskbar before unplugging.');
+          return;
+        }
+        if (res.alreadyGone) { await box.finish('Already removed.'); return; }
+        box.step(inApp ? 'Ejected. Board restarting…' : 'Ejected.');
+        const said = await window._sfRestartBoardAfterEject(boardP, inApp);
+        await box.finish(said);
+      };
+      // The app's dropdown look (ui-components.md, Selects), so SD Export's dropdowns match the rest.
+      const SDX_SELECT = 'padding:6px 8px;background:var(--c-bg-inset);color:var(--c-text);border:1px solid var(--c-border-strong);border-radius:3px;font-size:0.82rem;';
+      const SD_ENABLE_ROW = '__enable_sd_via_board__';
+      const SD_ENABLE_TIP = "Has the Proffieboard share its SD card with this computer over USB mass storage, so SD Export "
+        + "can write to it without taking the card out. This is much slower than a card reader, so it's best when only "
+        + 'a few things changed. Needs the flashed config to have Mass Storage and MOUNT_SD_SETTING.';
       window._sfSdExportDialog = async (o) => {
         const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
         const fmt = (n) => (typeof _sfFmtBytes === 'function' ? _sfFmtBytes(n || 0) : `${Math.round((n || 0) / 1e6)} MB`);
@@ -61984,7 +62084,7 @@ require(['vs/editor/editor.main'], function () {
         let html = `<div id="sf-sdx-what" style="line-height:1.5;"></div><div style="margin-top:10px;">`;
         if (cm.optional) {
           const pick = cm.choices.length > 1
-            ? ` <select id="sf-sdx-common-pick">${cm.choices.map(c => `<option value="${esc(c.uuid)}"${c.uuid === st.commonUuid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
+            ? ` <select id="sf-sdx-common-pick" style="${SDX_SELECT}">${cm.choices.map(c => `<option value="${esc(c.uuid)}"${c.uuid === st.commonUuid ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
             : ` ${esc(cm.choices[0].name)}`;
           html += opt('sf-sdx-common', st.commonOn, false, `Common folder${pick} ${dim(`<span id="sf-sdx-common-size"></span>`)}`, TIP.commonOptional);
         } else if (cm.auto.length) {
@@ -61996,11 +62096,11 @@ require(['vs/editor/editor.main'], function () {
         // Blue: importing the folder is the path we want taken, over sending fonts without it.
         const importBtn = `<button class="btn-blue sf-common-import-btn" id="sf-sdx-import" title="Cancel SD Export and import a common folder" style="margin-left:6px;">+ Import</button>`;
         if (cm.unresolved.length) {
-          html += `<div title="${esc(TIP.commonMissing)}" style="margin-top:6px;">Missing common folder: <select id="sf-sdx-unresolved"><option value="default">use the default instead</option><option value="none">fonts only</option></select>${importBtn}</div>`;
+          html += `<div title="${esc(TIP.commonMissing)}" style="margin-top:6px;">Missing common folder: <select id="sf-sdx-unresolved" style="${SDX_SELECT}"><option value="default">use the default instead</option><option value="none">fonts only</option></select>${importBtn}</div>`;
         }
         // The library has no common folder: Export waits until Fonts only is chosen, or Import brings one in.
         if (cm.missing) {
-          html += `<div style="margin-top:6px;">Common folder: <select id="sf-sdx-missing"><option value="">No common folder</option><option value="none">Fonts only</option></select>${importBtn}</div>`;
+          html += `<div style="margin-top:6px;">Common folder: <select id="sf-sdx-missing" style="${SDX_SELECT}"><option value="">No common folder</option><option value="none">Fonts only</option></select>${importBtn}</div>`;
         }
         if (tr.forced || tr.available) {
           html += opt('sf-sdx-tracks', tr.forced || st.tracks, tr.forced, `Tracks ${dim(`${tr.files}, ${fmt(tr.bytes)}`)}`,
@@ -62012,11 +62112,13 @@ require(['vs/editor/editor.main'], function () {
         html += `</div>`;
         // The card. Drawn by renderCards() below, because the list can change while the dialog is open.
         html += `<div id="sf-sdx-cardsec" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--c-border);"></div>`;
-        const p = promptConfirm({ title: 'SD Export', messageHtml: html, confirmText: 'Export', confirmKind: 'primary', cancelText: 'Cancel' });
+        const p = promptConfirm({ title: 'SD Export', messageHtml: html, confirmText: 'Export', confirmKind: 'primary', cancelText: 'Cancel', keepOpen: true });
         // promptConfirm builds its DOM synchronously, so its controls are ours from here.
         const $ = (id) => document.getElementById(id);
         const okBtn = $('modal-confirm-ok');
         const verdict = new Map();   // mountPath -> null (fine) | { short, detail }
+        // Enable SD via Proffieboard [B-088]: offered while the board qualifies and its card is not already listed.
+        let enableAvail = null, enabledHere = null, boardCardShown = false;
         let open = true;
         p.then(() => { open = false; });
         const commonBytes = () => (cm.choices.find(c => c.uuid === st.commonUuid) || cm.choices[0] || {}).bytes || 0;
@@ -62086,20 +62188,28 @@ require(['vs/editor/editor.main'], function () {
           const sec = $('sf-sdx-cardsec');
           if (!sec) return;
           st.card = list.length === 1 ? list[0].mountPath : (list.some(c => c.mountPath === st.card) ? st.card : '');
+          const offerEnable = !!enableAvail && !boardCardShown;
           if (list.length === 0) {
             sec.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><span style="opacity:.85;">${esc(_sfCardState.boardConnected
               ? "No SD card yet. The board is connected, but its card isn't showing as a drive. Share it and it shows up here."
               : 'No SD card yet. Put one in a card reader, or share the board’s card, and it shows up here.')}</span>`
-              + `<button class="modal-btn-cancel" id="sf-sdx-refresh" style="margin-left:auto;">Refresh</button></div>`;
+              + (offerEnable ? `<button class="btn-blue" id="sf-sdx-enable" title="${esc(SD_ENABLE_TIP)}" style="margin-left:auto;white-space:nowrap;">Enable SD via Proffieboard</button>` : '')
+              + `<button class="modal-btn-cancel" id="sf-sdx-refresh" style="${offerEnable ? '' : 'margin-left:auto;'}">Refresh</button></div>`;
             $('sf-sdx-refresh')?.addEventListener('click', () => lookAgain());
-          } else if (list.length === 1) {
+            $('sf-sdx-enable')?.addEventListener('click', () => runEnable());
+          } else if (list.length === 1 && !offerEnable) {
             sec.innerHTML = `To <strong id="sf-sdx-cardname">${esc(_sfCardName(list[0]))}</strong><div id="sf-sdx-status" style="margin-top:6px;opacity:.8;">Checking the card…</div>`;
           } else {
-            sec.innerHTML = `To <select id="sf-sdx-card" style="min-width:55%;">`
-              + `<option value="" disabled${st.card ? '' : ' selected'}>Choose a card</option>`
+            sec.innerHTML = `To <select id="sf-sdx-card" style="${SDX_SELECT}min-width:55%;">`
+              + `<option value="" disabled hidden${st.card ? '' : ' selected'}>Choose a card</option>`
               + list.map(c => `<option value="${esc(c.mountPath)}"${c.mountPath === st.card ? ' selected' : ''}>${esc(_sfCardName(c))}: checking…</option>`).join('')
+              + (offerEnable ? `<option value="${SD_ENABLE_ROW}" title="${esc(SD_ENABLE_TIP)}" style="color:var(--jmt-blue);">Enable SD via Proffieboard</option>` : '')
               + `</select><div id="sf-sdx-status" style="margin-top:8px;display:none;"></div>`;
-            $('sf-sdx-card')?.addEventListener('change', (e) => { st.card = e.target.value; sync(); });
+            $('sf-sdx-card')?.addEventListener('change', (e) => {
+              // An action wearing a row: put the selection back, then run it.
+              if (e.target.value === SD_ENABLE_ROW) { e.target.value = st.card || ''; runEnable(); return; }
+              st.card = e.target.value; sync();
+            });
           }
           sync();
           list.forEach(c => checkCard(c, seq));
@@ -62115,6 +62225,12 @@ require(['vs/editor/editor.main'], function () {
             const cname = _sfCardName(c) + (onBoard ? ', via Proffieboard' : '');
             const boardTip = onBoard ? 'The card in the Proffieboard, shared with this computer over USB mass storage.' : '';
             if (!open || seq !== renderSeq) return;
+            // The board's card is already here, so there is nothing to enable.
+            if (onBoard && !boardCardShown) {
+              boardCardShown = true;
+              $('sf-sdx-card')?.querySelector(`option[value="${SD_ENABLE_ROW}"]`)?.remove();
+              $('sf-sdx-enable')?.remove();
+            }
             const status = $('sf-sdx-status');
             const sel = $('sf-sdx-card');
             const one = $('sf-sdx-cardname');
@@ -62167,11 +62283,90 @@ require(['vs/editor/editor.main'], function () {
         lookAgain();
         const _lookTimer = setInterval(lookAgain, 2000);
         p.then(() => clearInterval(_lookTimer), () => clearInterval(_lookTimer));
+        // Whether to offer Enable SD via Proffieboard is asked once as the dialog opens. [B-088]
+        Promise.resolve(window._bpEnableSdReadiness?.()).then((r) => {
+          if (!open || !r) return;
+          enableAvail = r;
+          renderCards(shown);
+        }).catch(() => {});
+        // sd 1 through the Serial Monitor, then wait for the board's card to show up and select it. No Cancel:
+        // each step is short and ends on its own.
+        const runEnable = async () => {
+          if (!enableAvail) return;
+          const { port, sn } = enableAvail;
+          const box = _sdBoardCardModal('Enable SD via Proffieboard');
+          box.step('Asking the board to share its card…');
+          let r = { status: 'unavailable' };
+          // Whether Windows has this board's card mounted, asked fresh. sd 0 under a mounted card cuts it off
+          // like pulling it out, so the board's sharing is only turned off and on when this says no.
+          const cardMounted = async () => {
+            const s = await window.electronAPI.getCardPresence({ fresh: true });
+            for (const c of ((s && s.cards) || [])) {
+              const d = await window._sfBoardOfMount?.(c.mountPath);
+              if (d && d.transport === 'proffieboard' && (!d.boardSerial || d.boardSerial === sn)) return true;
+            }
+            return false;
+          };
+          try { r = (await window._bpEnableSdViaMonitor?.(port, { cardMounted })) || r; } catch {}
+          if (r.status !== 'on') {
+            await box.finish("The board didn't share its card.", r.status === 'no-answer'
+              ? "The board didn't answer. Try again, and if it still doesn't, unplug the board and plug it back in."
+              : 'Another program is using the board’s serial port. Close it and try again.');
+            return;
+          }
+          box.step('Waiting for the card to show up…');
+          const t0 = Date.now();
+          let found = null;
+          while (open && !found && Date.now() - t0 < 60000) {
+            try {
+              const s = await window.electronAPI.getCardPresence({ fresh: true });
+              if (s) {
+                _sfCardState = s;
+                for (const c of (s.cards || [])) {
+                  const d = await window._sfBoardOfMount?.(c.mountPath);
+                  if (d && d.transport === 'proffieboard' && (!d.boardSerial || d.boardSerial === sn)) { found = c; break; }
+                }
+              }
+            } catch {}
+            if (!found) await new Promise((res) => setTimeout(res, 1000));
+          }
+          if (!found) {
+            await box.finish("The card hasn't shown up yet.", 'The board shared it, but it is not showing as a drive. It may still appear in the list in a moment; if it does not, check the cable and try again.');
+            return;
+          }
+          enabledHere = { mountPath: found.mountPath, port, sn };
+          try { if (window._sfRemoveEjectRow) window._sfRemoveEjectRow(); } catch {}
+          verdict.clear();
+          shown = _sfCardState.cards || [];
+          st.card = found.mountPath;
+          renderCards(shown);
+          box.hide();
+        };
         const ok = await p;
         okBtn.disabled = false;   // the dialog is shared: never hand the next caller a dead button
+        // Leaving SD Export after enabling the board's card here: offer to safely eject it, which also restarts
+        // the board so the saber has its card back. [B-088]
+        if (ok !== true && !st.importCommon && enabledHere) {
+          let still = false;
+          try {
+            const s = await window.electronAPI.getCardPresence({ fresh: true });
+            still = !!(s && (s.cards || []).some(c => c.mountPath === enabledHere.mountPath));
+          } catch {}
+          if (still && await promptConfirm({
+            title: 'Eject the card first?',
+            message: 'The Proffieboard is still sharing its card with this computer. Eject it safely, and the board '
+              + 'restarts with its card back.',
+            confirmText: 'Eject', confirmKind: 'primary', cancelText: 'Leave it shared',
+          }) === true) {
+            await _sfEjectBoardCardShown(enabledHere.mountPath);
+          }
+        }
         if (st.importCommon) { setTimeout(() => window._sfOpenImportChooser?.(), 0); return null; }
         if (ok !== true) window._sfRecheckCards();   // closed without exporting: refresh the button
+        if (ok === true && !st.card) document.getElementById('modal-confirm').classList.remove('active');
         if (ok !== true || !st.card) return null;
+        // Export leaves this dialog up: the next window the export opens takes it down (_sfSdxHandOff).
+        window._sfSdxHeld = true;
         return st;
       };
       const _sfBulkSaveOnce = jmtOneAtATime(_sfBulkSave);
@@ -62185,7 +62380,7 @@ require(['vs/editor/editor.main'], function () {
         // down as it opens.
         showBusy('Preparing SD Export…');
         try { await _sfBulkSaveOnce(); }
-        finally { _sfSdExportRunning = false; _sfSyncSdExportBtn(); hideBusy(); }
+        finally { _sfSdExportRunning = false; _sfSyncSdExportBtn(); hideBusy(); window._sfSdxHandOff(); }
       });
       // Bulk duplicate — the only surface that duplicates the whole selection
       // (the card right-click stays single). Each copy shares its original's

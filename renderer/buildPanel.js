@@ -4253,6 +4253,119 @@ async function restartBoardViaMonitor(portPath) {
 }
 window._bpRestartBoardViaMonitor = restartBoardViaMonitor;
 
+// A plugin whose USB mass storage is safe past 4 GiB: any JMT build ("4.6.0-jmt"), or a standard plugin newer
+// than 4.6 ("4.7.0"). Unknown is not safe.
+function _mscSafeCore(core) {
+  const v = String(core || '').trim().toLowerCase();
+  if (!v) return false;
+  if (/-jmt$/.test(v)) return true;
+  const m = v.match(/^(\d+)\.(\d+)/);
+  if (!m) return false;
+  const major = +m[1], minor = +m[2];
+  return major > 4 || (major === 4 && minor > 6);
+}
+
+// Whether SD Export can offer "Enable SD via Proffieboard" [B-088]: a Proffieboard on the selected port, nothing
+// building or flashing, the open config set to a Mass Storage USB type with an active MOUNT_SD_SETTING, and that
+// config is what is flashed on this board: this session's flash, or the board's last recorded flash holding
+// the same config text. Resolves { port, sn } or null.
+async function enableSdReadiness() {
+  if (!selectedPort || !selectedPortIsProffieboard || !selectedPortSN) return null;
+  if (isBusy || isDfuMode || window._isFlashing) return null;
+  if (!/msc/i.test(selectedUsb || '')) return null;
+  let text = '';
+  try { text = window.getEditorContent() || ''; } catch {}
+  if (!(typeof window._configHasMountSdSetting === 'function' && window._configHasMountSdSetting(text))) return null;
+  let flashed = !!(_flashedBuildKey && _lastKnownConfigHash && _flashedBuildKey.configHash === _lastKnownConfigHash
+    && (!_flashedBuildKey.sn || _flashedBuildKey.sn === selectedPortSN));
+  let last = null;
+  try {
+    const r = await window.electronAPI.forensicsRecords(selectedPortSN);
+    last = ((r && r.recordings) || []).filter(x => x.kind === 'flash').pop() || null;
+  } catch {}
+  if (!flashed && last && last.configSha256) {
+    try {
+      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      const hex = Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
+      flashed = hex === last.configSha256;
+    } catch {}
+  }
+  if (!flashed) return null;
+  // The firmware on the board has to be built with the JMT plugin, or a standard plugin newer than 4.6: up to
+  // 4.6 the plugin's USB mass storage wraps every address past 4 GiB and can damage the card (B-668).
+  if (!_mscSafeCore(last && last.detail && last.detail.coreVersion)) return null;
+  return { port: selectedPort, sn: selectedPortSN };
+}
+window._bpEnableSdReadiness = enableSdReadiness;
+
+// Sends `sd 1` through this Serial Monitor, echoed in the log like anything typed there, and waits for the
+// board's "SD Access ON" (main records it, board:sdSharedInApp). Waits for a quiet line first and sends once
+// more on "Whut?", since the first command after the monitor connects can arrive damaged (B-649).
+// Resolves { status: 'on' | 'no-answer' | 'unavailable' }.
+async function enableSdViaMonitor(portPath, { cardMounted = null } = {}) {
+  const up = s => String(s || '').toUpperCase();
+  if (!portPath || up(selectedPort) !== up(portPath) || isBusy || isDfuMode || window._isFlashing) return { status: 'unavailable' };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const shared = async () => {
+    try { const r = await window.electronAPI.boardSdSharedInApp(portPath); return !!(r && r.shared); }
+    catch { return false; }
+  };
+  // Already sharing, but Enable is only offered while the card is not showing: the card was ejected and the
+  // board kept sharing it. Windows does not bring an ejected card back on its own; `sd 0` then `sd 1` does.
+  // sd 0 under a MOUNTED card cuts it off like pulling it out, so it goes only when Windows is asked fresh
+  // and has no card from this board; a card that is mounted is simply 'on'. Unknown counts as mounted.
+  const wasShared = await shared();
+  // Always a fresh connection: one left open across a board restart can take writes that never reach the
+  // board. The port can be held for a moment (the on-connect version probe after a reload or a reconnect),
+  // so the monitor gets a few tries over about 5 s before the port counts as unavailable.
+  await window.electronAPI.closeSerial();
+  _serialOpen = false;
+  for (let i = 0; i < 7 && !_serialOpen; i++) { await openSerialMonitor(); if (!_serialOpen) await sleep(700); }
+  if (!_serialOpen) return { status: 'unavailable' };
+  await sleep(500);
+  const tSettle = Date.now();
+  if (!_serialLastRxAt) _serialLastRxAt = tSettle;
+  while (Date.now() - _serialLastRxAt < 1500 && Date.now() - tSettle < 15000) await sleep(100);
+  const send = async () => {
+    _serialAppend('> sd 1\n');
+    const log = el('bp-serial-log');
+    if (log) log.scrollTop = log.scrollHeight;
+    _serialRxSinceReset = '';
+    const w = await window.electronAPI.writeSerial('sd 1\n');
+    return !!(w && w.ok);
+  };
+  try {
+    if (wasShared) {
+      // Asked right before sd 0, so nothing can mount in between.
+      let mounted = true;
+      try { mounted = typeof cardMounted === 'function' ? await cardMounted() : true; } catch { mounted = true; }
+      if (mounted) return { status: 'on' };
+      _serialAppend('> sd 0\n');
+      const w = await window.electronAPI.writeSerial('sd 0\n');
+      if (!(w && w.ok)) return { status: 'no-answer' };
+      const t0 = Date.now();
+      while (Date.now() - t0 < 4000 && (await shared())) await sleep(100);
+      if (await shared()) return { status: 'no-answer' };
+      await sleep(500);
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!(await send())) return { status: 'no-answer' };   // the port opened; the board did not take the write
+      const t0 = Date.now();
+      let garbled = false;
+      while (Date.now() - t0 < 4000) {
+        if (await shared()) return { status: 'on' };
+        if (/Whut\?/.test(_serialRxSinceReset || '')) { garbled = true; break; }
+        await sleep(100);
+      }
+      if (!garbled) break;
+    }
+  } finally {
+    _serialRxSinceReset = null;
+  }
+  return { status: 'no-answer' };
+}
+window._bpEnableSdViaMonitor = enableSdViaMonitor;
+
 // Why Flash is unavailable, in plain terms. Deliberately does NOT restructure the
 // enable logic the way compileBlockedReason() does: setFlashEnabled() takes an
 // explicit `enabled` flag that ten call sites pass on purpose, and collapsing that

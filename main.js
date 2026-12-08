@@ -7714,7 +7714,7 @@ ipcMain.handle('board:forgetSdShared', (_, { portPath } = {}) => {
 async function _serialOpenHandler(_, { port, baudRate }) {
   if (!port) return { ok: false, error: 'No port specified' };
   await _abortVersionProbe?.();  // the monitor owns the port; a probe must not block it
-  _closeSerialMonitor();
+  await new Promise(res => { const t = setTimeout(res, 2000); _closeSerialMonitor(() => { clearTimeout(t); res(); }); });
   try {
     const { SerialPort } = require('serialport');
     const sp = new SerialPort({
@@ -7760,8 +7760,12 @@ ipcMain.handle('serial:open', async (...a) => {
   return r;
 });
 
+// Answers once the port is really closed, so a reopen straight after is not refused ("Access denied").
 ipcMain.handle('serial:close', async () => {
-  _closeSerialMonitor();
+  await new Promise(res => {
+    const t = setTimeout(res, 2000);   // a close that never calls back does not hang the caller
+    _closeSerialMonitor(() => { clearTimeout(t); res(); });
+  });
   return { ok: true };
 });
 
@@ -7770,17 +7774,21 @@ ipcMain.handle('serial:write', async (_, { text }) => {
     return { ok: false, error: 'Port not open' };
   }
   return await new Promise(resolve => {
+    // A write that has not finished in 2 s fails: a connection left open across a board restart can
+    // accept a write and never complete it, and nothing waiting on it may hang.
+    const timer = setTimeout(() => resolve({ ok: false, error: 'The board did not take the write' }), 2000);
+    const done = (r) => { clearTimeout(timer); resolve(r); };
     // write() can THROW synchronously when the port went away between the isOpen check
     // above and this line - a board unplugged mid-command is exactly that window. Without
     // this, the throw escapes the Promise executor and becomes another uncaught exception
     // in the main process, which is the same fatal shape as the aborted-write event.
     try {
       _serialMonitorPort.write(text, err => {
-        if (err) return resolve({ ok: false, error: err.message });
-        resolve({ ok: true });
+        if (err) return done({ ok: false, error: err.message });
+        done({ ok: true });
       });
     } catch (e) {
-      resolve({ ok: false, error: String((e && e.message) || e) });
+      done({ ok: false, error: String((e && e.message) || e) });
     }
   });
 });

@@ -27,13 +27,14 @@ function ok(name, cond, extra) {
   else { console.log(`  FAIL ${name}${extra ? '\n       ' + extra : ''}`); fail++; }
 }
 
-// ── 1. ONLY TWO PLACES MAY PERFORM AN EJECT ──────────────────────────────────
-// A THIRD IS THE FINDING, not a number to update. Both of these sit inside a button's click
-// handler; a new one almost certainly does not, which is exactly the shape being banned.
-//   · `_sfOfferEjectInToast` -> run()  - reached only by the toast's own action button
-//   · `_sfWireEjectRow`      -> the eject row's button click handler
+// ── 1. ONLY THREE PLACES MAY PERFORM AN EJECT ────────────────────────────────
+// A FOURTH IS THE FINDING, not a number to update. Each of these is reached only by a button;
+// a new one almost certainly is not, which is exactly the shape being banned.
+//   · `_sfOfferEjectInToast`   -> run()  - reached only by the toast's own action button
+//   · `_sfWireEjectRow`        -> the eject row's button click handler
+//   · `_sfEjectBoardCardShown` -> only after the Eject button of "Eject the card first?" (B-088)
 const sites = [...code.matchAll(/electronAPI\.ejectMedia\s*\(/g)];
-ok('exactly two call sites perform an eject', sites.length === 2,
+ok('exactly three call sites perform an eject', sites.length === 3,
    `found ${sites.length}. A new one must press a button, not be called from a checkbox. `
    + 'If it is legitimate, say which button reaches it and then move this number.');
 

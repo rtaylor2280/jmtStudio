@@ -218,8 +218,9 @@ const PORTS = [{ path: 'COM4', serialNumber: '' }, { path: 'COM18', serialNumber
   for (const c of ['sd 1\nSD Acc', 'ess ON\n']) { tail = (tail + c).slice(-64); const m = tail.match(re); if (m) { seen = m[1]; tail = ''; } }
   check('an answer split across chunks is still seen', seen === 'ON');
   check('the last answer wins', ('SD Access ON\nSD Access OFF\n'.match(re) || [])[1] === 'OFF');
-  check('both eject surfaces skip the watch only when shared in app',
-    (html.match(/\.\.\.\(inApp \? \{ stableMs: 0 \} : \{\}\)/g) || []).length === 2);
+  // The summary's eject row, the toast, and SD Export's board-card eject (B-088).
+  check('every eject surface skips the watch only when shared in app',
+    (html.match(/\.\.\.\(inApp \? \{ stableMs: 0 \} : \{\}\)/g) || []).length === 3);
   check('the board and its port are looked up before the eject', /boardPortForSerial\(d\.boardSerial/.test(html));
   check('preload exposes the share answer', /boardSdSharedInApp:/.test(pre));
 
