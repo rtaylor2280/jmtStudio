@@ -4012,7 +4012,9 @@
   /* Text viewer modal */
   #modal-sf-doc-viewer .modal { width: 720px; max-width: 96vw; height: min(80vh, 600px); display: flex; flex-direction: column; position: relative; padding-bottom: 16px; }
   .sf-doc-viewer-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding-right: 28px; }
-  .sf-doc-viewer-name { font-weight: 600; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .sf-doc-viewer-name { font-weight: 600; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+  .sf-doc-viewer-rename { flex: 1; min-width: 0; font-weight: 600; }
+  .sf-doc-viewer-size { margin-left: auto; }
   .sf-doc-viewer-size { font-size: 0.72rem; color: var(--c-text-dim); flex-shrink: 0; }
   .sf-doc-viewer-body { flex: 1; min-height: 0; overflow: auto; background: var(--c-bg-inset); border: 1px solid var(--c-border-faint); border-radius: 4px; padding: 10px 12px; font-family: ui-monospace, Consolas, "Cascadia Code", monospace; font-size: 0.78rem; line-height: 1.5; color: var(--c-text); white-space: pre-wrap; word-break: break-word; }
   .sf-doc-viewer-body::-webkit-scrollbar { width: 6px; }
@@ -4059,6 +4061,7 @@
   /* The source picker inside the add modal is a bounded scroll box, not a
      full-height list (that was the old fan-out modal's sizing bug). */
   #modal-sf-pop-add .sf-pop-add-list { flex: none; max-height: 220px; }
+  .sf-pop-add-group { position: sticky; top: 0; z-index: 1; padding: 5px 12px; font-size: 0.74rem; font-weight: 600; color: var(--c-text); background: var(--c-bg-inset); border-bottom: 1px solid var(--c-border-faint); }
   /* Bulk save conflict modal: list of rows, each with a per-entry choice. */
   /* Wider than the default dialog: rows carry a name plus up to two detail
      lines (the selected voice pack and the one being replaced), and pack names
@@ -7136,6 +7139,9 @@
     <button class="modal-btn-close" id="sf-doc-viewer-close" title="Close">&#10005;</button>
     <div class="sf-doc-viewer-header">
       <span class="sf-doc-viewer-name" id="sf-doc-viewer-name"></span>
+      <input type="text" class="sf-edit-input sf-doc-viewer-rename" id="sf-doc-viewer-rename" maxlength="80" autocomplete="off" hidden>
+      <button class="detail-pencil" id="sf-doc-viewer-rename-btn" type="button" title="Edit name" style="display:none">&#9998;</button>
+      <button class="detail-confirm" id="sf-doc-viewer-rename-ok" type="button" title="Confirm" style="display:none">&#10003;</button>
       <span class="sf-doc-viewer-size" id="sf-doc-viewer-size"></span>
     </div>
     <div class="sf-doc-viewer-body" id="sf-doc-viewer-body"></div>
@@ -43207,6 +43213,15 @@ require(['vs/editor/editor.main'], function () {
         box.classList.add('has-picture');
         img.onclick = () => _sfOpenDocViewer({ kind: pic.kind, id: pic.id, subPath: pic.subPath });
       };
+      // A proof of purchase shows its display name followed by the file's extension, or the file
+      // name when it has no display name, so the type always shows the same way. [B-730]
+      const _sfPopDisplayName = (a) => {
+        const name = (a && a.name) || '';
+        const label = ((a && a.label) || '').trim();
+        if (!label) return name;
+        const ext = (name.match(/\.[A-Za-z0-9]{1,8}$/) || [''])[0];
+        return ext && !label.toLowerCase().endsWith(ext.toLowerCase()) ? label + ext : label;
+      };
       const _sfRenderSourcePop = async () => {
         const chips = _sfSourceDetailEls.popChips;
         if (!chips) return;
@@ -43218,7 +43233,7 @@ require(['vs/editor/editor.main'], function () {
         if (_sfSourceOriginalUuid !== uuid) return; // source changed while loading
         if (!items.length) { chips.innerHTML = ''; return; }
         chips.innerHTML = items.map(a => {
-          const disp = a.label || a.name;
+          const disp = _sfPopDisplayName(a);
           const sizeHint = a.size ? ` (${_sfFmtSize(a.size)})` : '';
           const sizeAttr = a.size ? ` data-doc-size="${a.size}"` : '';
           const labelAttr = a.label ? ` data-att-label="${_sfEscape(a.label)}"` : '';
@@ -43396,7 +43411,7 @@ require(['vs/editor/editor.main'], function () {
         // 2026-09-03: "no way to delete one you already added without
         // opening which is counter intuitive for this form."
         chips.innerHTML = items.map(a => {
-          const disp = a.label || a.name;
+          const disp = _sfPopDisplayName(a);
           const sizeHint = a.size ? ` (${_sfFmtSize(a.size)})` : '';
           const sizeAttr = a.size ? ` data-doc-size="${a.size}"` : '';
           const labelAttr = a.label ? ` data-att-label="${_sfEscape(a.label)}"` : '';
@@ -43610,7 +43625,7 @@ require(['vs/editor/editor.main'], function () {
         }
         _sfPopLinkEls.list.innerHTML = avail.map(a =>
           `<label class="sf-pop-link-row"><input type="checkbox" value="${_sfEscape(a.id)}">`
-          + `<span class="sf-pop-link-name">${_sfEscape(a.name)}</span>`
+          + `<span class="sf-pop-link-name" title="${_sfEscape(a.name)}">${_sfEscape(_sfPopDisplayName(a))}</span>`
           + `<span class="sf-pop-link-meta">${_sfFmtSize(a.size)} · used by ${a.usedBy || 0}</span></label>`
         ).join('');
         if (_sfPopLinkEls.confirm) _sfPopLinkEls.confirm.disabled = true;
@@ -43675,15 +43690,22 @@ require(['vs/editor/editor.main'], function () {
       const _sfRenderPopAddList = (filter) => {
         if (!_sfPopAddEls.list) return;
         const q = (filter || '').trim().toLowerCase();
-        const rows = _sfPopAddSources
-          .filter(s => !q || s.name.toLowerCase().includes(q))
-          .map(s => {
-            const isCurrent = s.uuid === _sfPopAddCurrentUuid;
-            const checked = isCurrent || _sfPopAddSelected.has(s.uuid);
-            const meta = isCurrent ? '<span class="sf-pop-link-meta">this source</span>' : '';
-            return `<label class="sf-pop-link-row"><input type="checkbox" value="${_sfEscape(s.uuid)}"${checked ? ' checked' : ''}${isCurrent ? ' disabled' : ''}><span class="sf-pop-link-name">${_sfEscape(s.name)}</span>${meta}</label>`;
-          }).join('');
-        _sfPopAddEls.list.innerHTML = rows || '<div class="sf-pop-link-empty">No sources match.</div>';
+        const row = (s) => {
+          const isCurrent = s.uuid === _sfPopAddCurrentUuid;
+          const checked = isCurrent || _sfPopAddSelected.has(s.uuid);
+          const meta = isCurrent ? '<span class="sf-pop-link-meta">this source</span>' : '';
+          return `<label class="sf-pop-link-row"><input type="checkbox" value="${_sfEscape(s.uuid)}"${checked ? ' checked' : ''}${isCurrent ? ' disabled' : ''}><span class="sf-pop-link-name">${_sfEscape(s.name)}</span>${meta}</label>`;
+        };
+        // [B-730] The ticked sources stay pinned at the top whatever the search, so what is chosen
+        // is always in sight; the search filters only the rest.
+        const isPicked = (s) => s.uuid === _sfPopAddCurrentUuid || _sfPopAddSelected.has(s.uuid);
+        const picked = _sfPopAddSources.filter(isPicked);
+        const rest = _sfPopAddSources.filter(s => !isPicked(s) && (!q || s.name.toLowerCase().includes(q)));
+        const head = (text, id) => `<div class="sf-pop-add-group"${id ? ` id="${id}"` : ''}>${text}</div>`;
+        _sfPopAddEls.list.innerHTML =
+          head(`Selected (<span id="sf-pop-add-sel-count">${picked.length}</span>)`) + picked.map(row).join('')
+          + head(q ? 'Matching sources' : 'All sources')
+          + (rest.map(row).join('') || `<div class="sf-pop-link-empty">${q ? 'No other sources match.' : 'No other sources.'}</div>`);
       };
       // Which chips to refresh once a file lands. Set by the opener, because the
       // same picker now serves two surfaces: the source detail and the import
@@ -43732,6 +43754,10 @@ require(['vs/editor/editor.main'], function () {
         const cb = e.target;
         if (!cb || cb.disabled || cb.type !== 'checkbox') return;
         if (cb.checked) _sfPopAddSelected.add(cb.value); else _sfPopAddSelected.delete(cb.value);
+        // Rows stay where they are under the pointer; the count updates now and the
+        // pinned list is redrawn on the next search.
+        const cnt = document.getElementById('sf-pop-add-sel-count');
+        if (cnt) cnt.textContent = String(_sfPopAddSelected.size);
         _sfUpdatePopAddConfirm();
       });
       _sfPopAddEls.confirm?.addEventListener('click', async () => {
@@ -56474,6 +56500,9 @@ require(['vs/editor/editor.main'], function () {
         actions:  document.getElementById('sf-doc-viewer-actions'),
         openExt:  document.getElementById('sf-doc-viewer-open-ext'),
         remove:   document.getElementById('sf-doc-viewer-remove'),
+        renameBtn:   document.getElementById('sf-doc-viewer-rename-btn'),
+        renameInput: document.getElementById('sf-doc-viewer-rename'),
+        renameOk:    document.getElementById('sf-doc-viewer-rename-ok'),
         styleActions: document.getElementById('sf-doc-viewer-style-actions'),
         stylePick:    document.getElementById('sf-doc-viewer-style-pick'),
         copyStyle:    document.getElementById('sf-doc-viewer-copy-style'),
@@ -56538,6 +56567,8 @@ require(['vs/editor/editor.main'], function () {
         _sfDocViewerRemove = opts.remove || null;
         if (_sfDocViewerEls.actions) _sfDocViewerEls.actions.style.display = (_sfDocViewerPop || _sfDocViewerRemove) ? '' : 'none';
         if (_sfDocViewerEls.openExt) _sfDocViewerEls.openExt.style.display = _sfDocViewerPop ? '' : 'none';
+        _sfDocViewerRenaming = false;
+        _sfDocViewerShowRenameControls(false);
         if (_sfDocViewerEls.remove) {
           _sfDocViewerEls.remove.textContent = _sfDocViewerRemove ? _sfDocViewerRemove.label : 'Remove from source';
           _sfDocViewerEls.remove.title = _sfDocViewerRemove ? 'Remove this image' : 'Remove this file from this source';
@@ -56567,6 +56598,7 @@ require(['vs/editor/editor.main'], function () {
       };
       const _sfHideDocViewer = () => {
         _sfDocViewerShowToken++;   // an image still decoding does not open after this
+        _sfDocViewerEndRename(true);   // a name being typed is kept when the viewer closes
         _sfDocViewerEls.modal?.classList.remove('active');
         if (_sfDocViewerBlobUrl) { URL.revokeObjectURL(_sfDocViewerBlobUrl); _sfDocViewerBlobUrl = null; }
         if (_sfDocViewerEls.body) { _sfDocViewerEls.body.innerHTML = ''; _sfDocViewerEls.body.classList.remove('sf-doc-viewer-media'); }
@@ -56584,6 +56616,62 @@ require(['vs/editor/editor.main'], function () {
         _sfDocViewerStashedModalIds = [];
       };
       _sfDocViewerEls.closeBtn?.addEventListener('click', _sfHideDocViewer);
+      // ── Rename a proof of purchase in place [B-730] ──
+      // Rename swaps the header name for a field. Enter or leaving the field saves, Escape puts the
+      // name back. An empty name shows the file name again. Only the display name changes, and it
+      // is the same on every source the file is attached to.
+      let _sfDocViewerRenaming = false;
+      // The name as it is edited: the display name (or the file name), less the file's extension.
+      function _sfDocViewerEditName(pop) {
+        const shown = (pop && (pop.label || pop.fileName)) || '';
+        const ext = ((pop && pop.fileName) || '').match(/\.[A-Za-z0-9]{1,8}$/);
+        return ext && shown.toLowerCase().endsWith(ext[0].toLowerCase()) ? shown.slice(0, -ext[0].length) : shown;
+      }
+      // Pencil or a click on the name opens the field; the check mark or Enter saves, Escape puts the
+      // name back. The same pattern as a font's name in its window.
+      function _sfDocViewerShowRenameControls(editing) {
+        const { name, renameInput, renameBtn, renameOk } = _sfDocViewerEls;
+        const can = !!_sfDocViewerPop;
+        if (name) { name.hidden = editing; name.classList.toggle('sf-click-to-edit', can); }
+        if (renameInput) renameInput.hidden = !editing;
+        if (renameBtn) renameBtn.style.display = can && !editing ? '' : 'none';
+        if (renameOk) renameOk.style.display = can && editing ? '' : 'none';
+      }
+      function _sfDocViewerEndRename(save) {
+        const { name, renameInput } = _sfDocViewerEls;
+        if (!_sfDocViewerRenaming) { _sfDocViewerShowRenameControls(false); return; }
+        _sfDocViewerRenaming = false;
+        const pop = _sfDocViewerPop;
+        const typed = (renameInput ? renameInput.value : '').trim();
+        _sfDocViewerShowRenameControls(false);
+        if (!save || !pop || typed === _sfDocViewerEditName(pop)) return;
+        window.electronAPI.setAttachmentLabel({ id: pop.id, label: typed }).then((r) => {
+          if (!r || !r.ok) { promptError('Rename failed', (r && r.error) || 'unknown error'); return; }
+          pop.label = r.label || '';
+          if (_sfDocViewerPop === pop && name) name.textContent = _sfPopDisplayName({ name: pop.fileName, label: pop.label });
+          _sfRenderSourcePop();
+          if (_sfImport && _sfImport.uuid) _sfRenderReviewPop();
+        }).catch((err) => promptError('Rename failed', (err && err.message) || err));
+      }
+      const _sfDocViewerStartRename = () => {
+        const { renameInput } = _sfDocViewerEls;
+        if (!_sfDocViewerPop || !renameInput || _sfDocViewerRenaming) return;
+        _sfDocViewerRenaming = true;
+        // Starts from the name on screen, without the file's extension, so it can be adjusted
+        // rather than retyped. The stored file keeps its own name and extension.
+        renameInput.value = _sfDocViewerEditName(_sfDocViewerPop);
+        renameInput.placeholder = _sfDocViewerEditName({ fileName: _sfDocViewerPop.fileName });
+        _sfDocViewerShowRenameControls(true);
+        renameInput.focus();
+        renameInput.select();
+      };
+      _sfDocViewerEls.renameBtn?.addEventListener('click', _sfDocViewerStartRename);
+      _sfDocViewerEls.name?.addEventListener('click', _sfDocViewerStartRename);
+      _sfDocViewerEls.renameOk?.addEventListener('click', () => _sfDocViewerEndRename(true));
+      _sfDocViewerEls.renameInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); _sfDocViewerEndRename(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _sfDocViewerEndRename(false); }
+      });
       _sfDocViewerEls.openExt?.addEventListener('click', () => {
         if (_sfDocViewerPop && _sfDocViewerPop.id) window.electronAPI.openAttachment({ id: _sfDocViewerPop.id });
       });
@@ -56831,12 +56919,12 @@ require(['vs/editor/editor.main'], function () {
       const _sfHandlePopChipClick = async (chip, container) => {
         const id = chip.getAttribute('data-att-id');
         const fileName = chip.getAttribute('data-doc-path') || '';   // real name → drives type detection
-        const title = chip.getAttribute('data-att-label') || fileName; // display name in the viewer header
+        const title = _sfPopDisplayName({ name: fileName, label: chip.getAttribute('data-att-label') }); // viewer header
         const uuid = container?.getAttribute('data-doc-key') || _sfSourceOriginalUuid || '';
         if (!id) return;
         const size = parseInt(chip.getAttribute('data-doc-size') || '0', 10) || 0;
         const kind = _sfPopKind(fileName);
-        const pop = { id, uuid };
+        const pop = { id, uuid, fileName, label: chip.getAttribute('data-att-label') || '' };
         if (kind === 'none') { _sfShowDocViewer(title, size, '', { kind: 'none', pop }); return; }
         let res;
         try { res = await window.electronAPI.readAttachment({ id }); }

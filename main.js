@@ -2751,6 +2751,10 @@ ipcMain.handle('attachments:read', (_, { id } = {}) => {
   try { return soundFontAttachments.readAttachment(app.getPath('userData'), id); }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
+ipcMain.handle('attachments:setLabel', (_, { id, label } = {}) => {
+  try { return soundFontAttachments.setAttachmentLabel(app.getPath('userData'), id, label); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 ipcMain.handle('attachments:sourcesFor', (_, { id } = {}) => {
   try { return { ok: true, uuids: soundFontAttachments.sourcesForAttachment(app.getPath('userData'), id) }; }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }

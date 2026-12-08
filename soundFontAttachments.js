@@ -418,6 +418,20 @@ function addAttachmentToSources(userData, { filePath, label, uuids } = {}) {
   return { ok: true, id };
 }
 
+// Set an attachment's display name; an empty label shows the file name again. Only the
+// sidecar's `label` changes: the stored file, its id and every source's link stay as they are.
+// [B-730]
+function setAttachmentLabel(userData, id, label) {
+  if (!id || typeof id !== 'string' || /[\\/]/.test(id)) return { ok: false, error: 'attachment not found' };
+  const jp = path.join(attachmentsRoot(userData), id, 'attachment.json');
+  const info = attachmentInfo(userData, id);
+  if (!info) return { ok: false, error: 'attachment not found' };
+  info.label = String(label == null ? '' : label).trim().slice(0, 80);
+  try { fs.writeFileSync(jp, JSON.stringify(info, null, 2)); }
+  catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  return { ok: true, id, label: info.label, name: info.name };
+}
+
 // Read an attachment's bytes for in-app preview. Returns the raw Buffer so the
 // renderer can build a Blob (image / PDF / text) without touching disk itself.
 function readAttachment(userData, id) {
@@ -552,5 +566,5 @@ module.exports = {
   listAllAttachments, linkAttachments, readAttachment,
   sourcesForAttachment, linkAttachmentToSources, addAttachmentToSources,
   storeFileStreaming, addAttachmentToSourcesStreaming,
-  removeAttachmentEverywhere,
+  removeAttachmentEverywhere, setAttachmentLabel,
 };

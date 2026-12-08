@@ -469,6 +469,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   linkAttachments:       (params)     => invoke('attachments:link', params),
   readAttachment:        (params)     => invoke('attachments:read', params),
   sourcesForAttachment:  (params)     => invoke('attachments:sourcesFor', params),
+  setAttachmentLabel:    (params)     => invoke('attachments:setLabel', params),
   linkAttachmentToSources: (params)   => invoke('attachments:linkToSources', params),
   pickAttachmentFile:    ()           => invoke('attachments:pickFile'),
   addAttachmentToSources: (params)    => invoke('attachments:addToSources', params),
