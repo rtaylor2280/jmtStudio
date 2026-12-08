@@ -301,7 +301,7 @@ const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   const preSrc = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
   check('IPC: entries:addImportAliases handled in main and exposed in preload',
     /ipcMain\.handle\('entries:addImportAliases'[\s\S]{0,200}soundFontEntries\.addImportAliases\(/.test(mainSrc)
-    && /addImportAliases:\s*\(params\)\s*=> ipcRenderer\.invoke\('entries:addImportAliases', params\)/.test(preSrc));
+    && /addImportAliases:\s*\(params\)\s*=> invoke\('entries:addImportAliases', params\)/.test(preSrc));
   check('renderer helper records, then re-runs the open config\'s lookup only when something was added',
     /window\._sfRecordImportAliases = async \(pairs, \{ recheck = false \} = \{\}\) => \{[\s\S]{0,400}addImportAliases\(\{ pairs: list \}\)[\s\S]{0,120}\(recheck \|\| \(r && r\.ok && r\.added > 0\)\) _sfQueueConfigNameCheck\(\)/.test(html));
   // [B-705] The queued check runs only on the Config Manager with no dialog open, and switching

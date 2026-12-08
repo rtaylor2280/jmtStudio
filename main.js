@@ -111,6 +111,21 @@ const WINDOW_ICON =
   : {};
 
 let win;
+// Every Windows file or folder picker tells the window when it opens and when it closes, so the window
+// can cover the app while Windows is slow to show it, and clicks cannot reach the app behind it. [B-663]
+for (const fn of ['showOpenDialog', 'showSaveDialog']) {
+  const orig = dialog[fn].bind(dialog);
+  dialog[fn] = async (...args) => {
+    const send = (state) => { try { if (win && !win.isDestroyed()) win.webContents.send('picker:state', state); } catch {} };
+    send({ open: true });
+    // A picker owned by the window disables it while it is on screen: that is the moment it has
+    // appeared, and the cover can come off (Windows itself now blocks the app behind it).
+    const watch = setInterval(() => {
+      try { if (win && !win.isDestroyed() && !win.isEnabled()) { clearInterval(watch); send({ open: true, shown: true }); } } catch {}
+    }, 50);
+    try { return await orig(...args); } finally { clearInterval(watch); send({ open: false }); }
+  };
+}
 let _splashDismissed = false; // tracked so the renderer can defer
                               // build-panel-open until splash is gone
 

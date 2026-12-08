@@ -176,7 +176,7 @@ const PORTS = [{ path: 'COM4', serialNumber: '' }, { path: 'COM18', serialNumber
   console.log('2. the eject surfaces');
   const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   const pre  = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
-  check('preload exposes it', /restartBoardAfterEject:\s*\(boardSerial, portPath\)\s*=>\s*ipcRenderer\.invoke\('board:restartAfterEject', \{ boardSerial, portPath \}\)/.test(pre));
+  check('preload exposes it', /restartBoardAfterEject:\s*\(boardSerial, portPath\)\s*=>\s*invoke\('board:restartAfterEject', \{ boardSerial, portPath \}\)/.test(pre));
   const row = html.slice(html.indexOf('const _sfWireEjectRow = '), html.indexOf('const _sfWireEjectRow = ') + 6000);
   check('the row looks the board up when it is wired, before any eject',
     row.indexOf('const boardP = _sfBoardOfMount(target.mountPath);') > -1

@@ -3014,33 +3014,47 @@
   .sf-import-modal { max-width: 600px; width: 92vw; max-height: 86vh; display: flex; flex-direction: column; }
 
   /* ── The app's busy overlay ───────────────────────────────────────────────
-     MINI (no cancel): a bar and a label, centred, only as wide as it needs to be. Nothing to
-     press, so nothing to lay out.
-     STANDARD (a cancel): wide enough for a sentence and a button row, with the button
-     bottom-right where every modal in the app keeps it. The cancel is what makes it standard —
-     a button centred under a narrow label looks like a card that was not finished.
-     NOT the 600px of .sf-import-modal, which is sized for a form; one short label across that
-     width is mostly empty space.
-     A third size exists and is not this component: a long process with its own modal runs the
-     wait as a PHASE in that modal, so the user stays in one surface. */
+     A long process with its own modal runs the wait as a PHASE in that modal instead, so the user
+     stays in one surface. */
+  /* THE WAIT, IN TIERS [B-779]: a clear cover from the click (blocks clicks, busy cursor); .dim at 0.4 s
+     shows the JMT-blue light ring; .talk at 2 s adds the words, the seconds and Cancel, sitting on the dim
+     with no box, a deeper blurred patch behind them. */
   #app-busy-overlay { position: fixed; inset: 0; z-index: 11000; display: flex;
                       align-items: center; justify-content: center;
-                      background: rgba(0, 0, 0, 0.55); }
-  #app-busy-card { background: var(--c-bg-raised); border: 1px solid var(--c-border);
-                   border-radius: 8px; padding: 22px 28px; color: var(--c-text);
-                   min-width: 250px; text-align: center; }
-  #app-busy-card .sf-import-progress-track { margin: 0 0 12px 0; }
-  #app-busy-text { font-size: 0.9rem; }
-  #app-busy-cancel-wrap { display: none; margin-top: 18px; justify-content: flex-end; }
-  /* Standard reverses the stack: the label leads and the bar sits under it, which is how every
-     modal with a progress bar in this app reads. Mini has no room to lead with anything, so
-     there the bar comes first and the label hangs below it. Ordered rather than re-templated,
-     so both sizes are one DOM and the sizes cannot drift apart. */
-  #app-busy-card.standard { max-width: 440px; width: 92vw; text-align: left;
-                            display: flex; flex-direction: column; }
-  #app-busy-card.standard #app-busy-text { order: 1; font-size: 0.95rem; }
-  #app-busy-card.standard .sf-import-progress-track { order: 2; margin: 12px 0 0 0; }
-  #app-busy-card.standard #app-busy-cancel-wrap { order: 3; display: flex; }
+                      background: rgba(0, 0, 0, 0); transition: background .25s ease; cursor: progress; }
+  #app-busy-overlay.dim { background: rgba(0, 0, 0, 0.38); }
+  #app-busy-overlay.dim.talk { background: radial-gradient(ellipse 60% 40% at 50% 58%, rgba(0,0,0,.78), rgba(0,0,0,.45) 75%);
+                               -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  html.app-waiting, html.app-waiting * { cursor: progress !important; }
+  /* The ring's center is pinned to the window's center; the words grow downward under it, so the
+     ring stays put when they appear. */
+  #app-busy-card { position: absolute; top: calc(50% - 22.5px); left: 50%; width: max-content; max-width: min(420px, 100vw);
+                   box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 12px;
+                   padding: 0 16px; text-align: center; opacity: 0; transform: translateX(-50%) scale(.96);
+                   transform-origin: 50% 22.5px; transition: opacity .2s ease, transform .2s ease; }
+  #app-busy-overlay.dim #app-busy-card { opacity: 1; transform: translateX(-50%); }
+  #app-busy-text, #app-busy-secs, #app-busy-cancel-wrap { display: none; }
+  #app-busy-overlay.talk #app-busy-text { display: block; font-size: 0.95rem; color: #eee; line-height: 1.5;
+                   text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.7); }
+  #app-busy-overlay.talk #app-busy-secs { display: block; margin-top: -6px; font-size: 0.75rem; color: #aaa;
+                   font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.9); }
+  #app-busy-overlay.talk.can-cancel #app-busy-cancel-wrap { display: flex; justify-content: center; }
+  /* The ring: light running round a 9 px band, like a pixel blade's color chase; the front end rounded,
+     the tail fading out. Track and light turn together. */
+  .jmt-wait-ring { --w: 7px; width: 45px; height: 45px; position: relative; flex-shrink: 0; }
+  .jmt-wait-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(58,160,240,.10);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 1px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 1px)); }
+  .jmt-wait-ring .spin { position: absolute; inset: 0; animation: jmt-wait-spin 1.2s linear infinite;
+    filter: drop-shadow(0 0 6px rgba(58,160,240,.55)); }
+  .jmt-wait-ring .arc { position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(2,81,146,0) 0deg, rgba(2,81,146,.25) 90deg, var(--jmt-blue) 200deg, #2f8ee0 300deg, #5fb0f2 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 1px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) + 1px)); }
+  .jmt-wait-ring .cap { position: absolute; top: 0; left: 50%; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2);
+    border-radius: 50%; background: #5fb0f2; clip-path: inset(0 0 0 50%); }
+  @keyframes jmt-wait-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .jmt-wait-ring .spin { animation-duration: 3s; } }
   .sf-import-phase { overflow-y: auto; max-height: calc(86vh - 130px); }
   .sf-import-phase::-webkit-scrollbar { width: 6px; }
   .sf-import-phase::-webkit-scrollbar-track { background: transparent; }
@@ -14159,9 +14173,8 @@ document.getElementById('btn-sf-import-sd-empty')?.addEventListener('click', (e)
 // Path-2 on-ramp: read a Proffie SD card, then (next increments) populate the Sound Font
 // Library from it and surface any configs to open. Entry point only for now — the card
 // detection + import + config-surfacing steps are built out next.
-// THE APP'S BUSY OVERLAY: a small centred card over a dimmed screen, carrying the knight rider
-// bar, one line saying what is happening, and an optional Cancel. Reuses the global
-// indeterminate-bar CSS.
+// THE APP'S WAIT: a cover over the app with the JMT-blue light ring, one line saying what is
+// happening, and an optional Cancel.
 //
 // Raise it with `showBusy(text, { onCancel })` and take it down with `hideBusy()`. Those two are
 // the API; this is the implementation and callers do not use it directly.
@@ -14169,67 +14182,147 @@ document.getElementById('btn-sf-import-sd-empty')?.addEventListener('click', (e)
 // It is NOT self-closing. Per the modal handoff rule, the next surface closes this one and
 // only a final state (a cancel, an error with nowhere to go) closes it itself. Hiding it the
 // moment the work finishes leaves a frame of nothing before its successor paints.
-// TWO SIZES, AND THE CANCEL DECIDES WHICH. A mini card is a bar and a label with nothing to
-// press, so it can be small and centred. The moment it carries a button that button belongs
-// bottom-right, where every modal in the app puts it, and a button row needs the room: standard
-// is the width of the font import modal. Centring a lone Cancel under a narrow label is what
-// the one-size version did, and it reads as unfinished.
+// IN TIERS BY TIME. [B-779] From the call, a clear cover blocks clicks and right-clicks and the cursor
+// shows busy; at 0.4 s the screen dims and the JMT-blue light ring turns; at 2 s the words appear
+// under it with the seconds, and Cancel when the caller passed one. A wait that ends sooner shows
+// nothing to read.
+const BUSY_DIM_MS = 400;     // the ring appears [B-779]
+const BUSY_WORDS_MS = 2000;  // the words, the seconds and Cancel appear
+let _busyTimers = [];
+let _busyOn = false;
 function _busyOverlay(show, text, opts) {
   let el = document.getElementById('app-busy-overlay');
   if (!el && show) {
     el = document.createElement('div');
     el.id = 'app-busy-overlay';
     el.innerHTML = '<div id="app-busy-card">'
-      + '<div class="sf-import-progress-track"><div class="sf-import-progress-bar indeterminate"></div></div>'
-      + '<div id="app-busy-text"></div>'
+      + '<div class="jmt-wait-ring" aria-hidden="true"><div class="spin"><div class="arc"></div><div class="cap"></div></div></div>'
+      + '<div id="app-busy-text" role="status" aria-live="polite"></div>'
+      + '<div id="app-busy-secs"></div>'
       + '<div id="app-busy-cancel-wrap"><button class="btn-neutral" id="app-busy-cancel">Cancel</button></div></div>';
+    // The cover takes right-clicks too, so no context menu opens behind a wait.
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
     document.body.appendChild(el);
   }
   if (!el) return;
-  if (show) {
-    const onCancel = opts && opts.onCancel;
-    const t = document.getElementById('app-busy-text');
-    if (t) t.textContent = text || 'Working...';
-    // Every open starts indeterminate; a caller with real numbers switches the bar over.
-    const bar = el.querySelector('.sf-import-progress-bar');
-    if (bar) { bar.classList.add('indeterminate'); bar.style.width = ''; }
-    // A guaranteed exit wherever the wait can outlast the user's patience or fail to end at
-    // all. [B-348] Its presence is also what selects the standard size.
-    const card = document.getElementById('app-busy-card');
-    if (card) card.classList.toggle('standard', !!onCancel);
-    const btn = document.getElementById('app-busy-cancel');
-    if (btn) btn.onclick = onCancel || null;
-    el.style.display = 'flex';
-  } else {
+  const t = document.getElementById('app-busy-text');
+  if (t) t.textContent = (show && text) || 'Working...';
+  if (!show) {
+    _busyTimers.forEach((h) => { clearTimeout(h); clearInterval(h); });
+    _busyTimers = [];
+    _busyOn = false;
     el.style.display = 'none';
+    el.classList.remove('dim', 'talk', 'can-cancel');
+    document.documentElement.classList.remove('app-waiting');
+    return;
   }
+  const onCancel = opts && opts.onCancel;
+  const btn = document.getElementById('app-busy-cancel');
+  if (btn) btn.onclick = onCancel || null;
+  el.classList.toggle('can-cancel', !!onCancel);
+  // Already up: only the words change; the tiers keep their clock.
+  if (_busyOn) return;
+  _busyOn = true;
+  el.classList.remove('dim', 'talk');
+  el.style.display = 'flex';
+  document.documentElement.classList.add('app-waiting');
+  const t0 = Date.now();
+  const secs = document.getElementById('app-busy-secs');
+  if (secs) secs.textContent = '';
+  _busyTimers.push(setTimeout(() => el.classList.add('dim'), BUSY_DIM_MS));
+  _busyTimers.push(setTimeout(() => {
+    el.classList.add('talk');
+    const tick = () => { if (secs) secs.textContent = Math.floor((Date.now() - t0) / 1000) + ' s'; };
+    tick();
+    _busyTimers.push(setInterval(tick, 500));
+  }, BUSY_WORDS_MS));
 }
-
-// The named pair every caller uses. `onCancel` is offered wherever the wait can outlast the
-// user's patience or fail to end at all; without a guaranteed exit the only way out is killing
-// the app. [B-348]
-function showBusy(text, opts) { _busyOverlay(true, text, opts); }
-function hideBusy()           { _busyOverlay(false); }
+// Who raised the wait: 'explicit' (a showBusy call), 'gesture' (a click left Studio waiting on its
+// back end) or 'picker' (a Windows picker is opening). Each takes down only its own.
+let _busyOwner = null;
+function showBusy(text, opts) { _busyOverlay(true, text, opts); _busyOwner = 'explicit'; }
+function hideBusy()           { _busyOverlay(false); _busyOwner = null; }
 window.showBusy = showBusy;
 window.hideBusy = hideBusy;
+// Every Windows file or folder picker covers the app while it is opening and open, so clicks and
+// right-clicks cannot reach the app behind a picker Windows is slow to show. A wait already up keeps
+// its own words and is not taken down when the picker closes. [B-663]
+// The cover comes off as soon as the picker is on screen (shown): from then Windows blocks the app.
+// A click's wait hands over to the picker, so the picker's showing takes it down.
+window.electronAPI?.onPickerState?.(({ open, shown } = {}) => {
+  if (open && !shown) {
+    if (_busyOwner === 'gesture') { _gesture && _gestureEnd(true); _busyOverlay(true, 'Waiting for the Windows file picker.'); _busyOwner = 'picker'; }
+    else if (!_busyOn) { _busyOverlay(true, 'Waiting for the Windows file picker.'); _busyOwner = 'picker'; }
+  } else if (_busyOwner === 'picker') { hideBusy(); }
+});
 
-// Wait for everything a modal shows before it appears. Under 400 ms nothing is drawn; past it the
-// busy card answers the click. (Was 180 ms, the progress modal's delay: a source window that opened
-// in a little over that flashed the card for a moment.) No minimum display:
-// the modal replaces the card at once, and a hold at a handover is the documented flash bug
-// (ui-conventions, "A minimum-display floor ... becomes a bug at this seam").
+// A CLICK THAT LEAVES STUDIO WAITING ON ITS BACK END GETS THE WAIT. [B-779, B-775]
+// A click, right-click, double-click, Enter or Space on a control, or a Ctrl shortcut starts a gesture.
+// The first back-end call the gesture makes puts the cover up (the tiers then decide what shows), and
+// the next thing takes it down: a window opening (.modal-overlay.active), a tab showing, a picker, or the work
+// finishing (no call in flight for GESTURE_IDLE_MS). Calls that run on their own or show their own
+// progress (compile, flash, serial, port and card watching) never raise it.
+const GESTURE_IDLE_MS = 250;
+const GESTURE_IGNORE = /^(toolchain|serial|ports|cards|dfu|webusb|dataRail|forensics|clipboard):|^cache:check$|^proffieOS:addonsVersionFor$|^app:(checkForUpdate|downloadUpdate|installUpdate|isSplashDismissed)$|^linkCapture:|^linkImport:browser$/;
+const GESTURE_WORDS = [
+  [/^(entries|sources|attachments|common|sharedTracks|soundFonts|sfFile|sfBackup|bulkImport|reorganize|hash):/, 'Working in your sound font library.'],
+  [/^(sdcard|media|board):/, 'Waiting on the card.'],
+  [/^(exportDest|path|fileOps|fs):/, 'Checking the destination.'],
+  [/^(versions|proffieOS|core):/, 'Reading your ProffieOS versions.'],
+  [/^(styles|favorites|template):/, 'Reading your Style Library.'],
+];
+const _gestureWords = (ch) => (GESTURE_WORDS.find(([re]) => re.test(ch)) || [, 'Getting this ready.'])[1];
+let _gesture = null;   // { pending: Set of call ids, idle: timer }
+function _gestureEnd(keepCover) {
+  if (!_gesture) return;
+  clearTimeout(_gesture.idle);
+  _gesture = null;
+  if (!keepCover && _busyOwner === 'gesture') hideBusy();
+}
+function _gestureIdleSoon() {
+  clearTimeout(_gesture.idle);
+  _gesture.idle = setTimeout(() => _gestureEnd(), GESTURE_IDLE_MS);
+}
+function _gestureStart(e) {
+  if (e.target && e.target.closest && e.target.closest('#app-busy-overlay')) return;   // the wait's own Cancel
+  _gestureEnd();
+  _gesture = { pending: new Set(), idle: null };
+  _gestureIdleSoon();
+}
+for (const type of ['click', 'contextmenu', 'dblclick']) window.addEventListener(type, _gestureStart, true);
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const onControl = (e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest
+    && e.target.closest('button, [role=button], [role=menuitem], a, input[type=checkbox], input[type=radio], select');
+  if (onControl || ((e.ctrlKey || e.metaKey) && e.key.length === 1)) _gestureStart(e);
+}, true);
+window.electronAPI?.onIpcActivity?.(({ id, channel, phase }) => {
+  if (!_gesture) return;
+  if (phase === 'start') {
+    if (GESTURE_IGNORE.test(channel)) return;
+    _gesture.pending.add(id);
+    clearTimeout(_gesture.idle);
+    if (!_busyOn) { _busyOverlay(true, _gestureWords(channel)); _busyOwner = 'gesture'; }
+    else if (_busyOwner === 'gesture') _busyOverlay(true, _gestureWords(channel));
+  } else if (_gesture.pending.delete(id) && _gesture.pending.size === 0) {
+    _gestureIdleSoon();
+  }
+});
+// The next thing Studio shows ends the gesture: a window, or a main tab (its own refreshes run after it shows).
+new MutationObserver((records) => {
+  if (!_gesture) return;
+  if (records.some((r) => { const c = r.target.classList; return c && c.contains('active') && (c.contains('modal-overlay') || (c.contains('tab') && r.target.dataset.tab)); })) _gestureEnd();
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+// Wait for everything a modal shows before it appears. The busy card goes up at once, so clicks are
+// blocked from the start, and its own tiers decide when anything is drawn (nothing under 0.4 s).
+// No minimum display: the modal replaces the card at once. [B-779]
 // Resolves { canceled } - true when the card's Cancel was pressed.
-const BUSY_DELAY_MS = 400;
 async function waitWithBusy(promises, text) {
   let canceled = false;
-  let shown = false;
-  const timer = setTimeout(() => {
-    shown = true;
-    showBusy(text, { onCancel: () => { canceled = true; hideBusy(); } });
-  }, BUSY_DELAY_MS);
+  showBusy(text, { onCancel: () => { canceled = true; hideBusy(); } });
   try { await Promise.all(promises); } catch {}
-  clearTimeout(timer);
-  if (shown && !canceled) hideBusy();
+  if (!canceled) hideBusy();
   return { canceled };
 }
 window.waitWithBusy = waitWithBusy;

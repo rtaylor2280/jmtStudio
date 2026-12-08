@@ -40,7 +40,7 @@ ok('main.js exposes soundFonts:size',
 ok('the handler calls BOTH read and refresh',
    /soundFontLibrarySize\.read\(/.test(main) && /soundFontLibrarySize\.refresh\(/.test(main),
    'read is what goes on screen now; refresh is what makes it true');
-ok('preload bridges it', /soundFontsSize:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('soundFonts:size'\)/.test(pre));
+ok('preload bridges it', /soundFontsSize:\s*\(\)\s*=>\s*invoke\('soundFonts:size'\)/.test(pre));
 ok('preload bridges the push channel too',
    /onSoundFontsSizeUpdated:/.test(pre) && /ipcRenderer\.on\('soundFonts:sizeUpdated'/.test(pre),
    'without this the first figure a user sees is never replaced by the fresh one');
