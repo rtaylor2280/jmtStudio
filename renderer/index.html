@@ -46180,11 +46180,17 @@ require(['vs/editor/editor.main'], function () {
         //
         // Suppressed entirely when the source has no attachments - B-002's rule,
         // the words: "why would we ask if there's none to choose from?"
+        // Getting the export ready reads every source's proofs of purchase and customized fonts, which
+        // takes a while on a large library, so it has its own wait and a way out. [B-775]
+        let _prepCanceled = false;
+        showBusy(many ? `Getting ${list.length} sources ready to export.` : `Getting "${label}" ready to export.`,
+          { onCancel: () => { _prepCanceled = true; hideBusy(); } });
         let _att = [];
         try {
           // Across EVERY source in the list, not just the first. The checkbox speaks for the
           // whole export, so it has to count the whole export.
           for (const s of list) {
+            if (_prepCanceled) break;
             const ar = await window.electronAPI.listAttachments({ uuid: s.uuid });
             if (ar && ar.ok) _att = _att.concat(ar.attachments || []);
           }
@@ -46232,6 +46238,7 @@ require(['vs/editor/editor.main'], function () {
             const _uuids = new Set(list.map((s) => s.uuid));
             const _cl = await window.electronAPI.listCommons();
             for (const _c of ((_cl && _cl.ok && _cl.commons) || [])) {
+              if (_prepCanceled) break;
               if (!_c || !_c.meta || !_uuids.has(_c.meta.sourceUuid)) continue;
               try {
                 const _cr = await window.electronAPI.commonCustomization({ uuid: _c.uuid });
@@ -46242,9 +46249,11 @@ require(['vs/editor/editor.main'], function () {
             }
           } else {
             for (const s of list) {
+              if (_prepCanceled) break;
               const _er = await window.electronAPI.listEntriesBySource({ sourceUuid: s.uuid });
               for (const _e of ((_er && _er.ok && _er.entries) || [])) {
                 try {
+                  if (_prepCanceled) break;
                   const _cr = await window.electronAPI.entryCustomization({ name: _e.name });
                   if (_cr && _cr.ok && _cr.known && _cr.customized) _custNames.push(_e.name);
                 } catch {}
@@ -46252,6 +46261,8 @@ require(['vs/editor/editor.main'], function () {
             }
           }
         } catch {}
+        if (_prepCanceled) return false;
+        hideBusy();
         const _custNoun = _isCommonDoor
           ? (_custNames.length === 1 ? 'customized common folder' : 'customized common folders')
           : (_custNames.length === 1 ? 'customized font' : 'customized fonts');
@@ -51105,9 +51116,13 @@ require(['vs/editor/editor.main'], function () {
           // SIZE THE WHOLE JOB. Main sizes it again for its own preflight, and that is not a
           // duplicate measurement of the same thing - this one feeds the BAR and the runner's
           // destination check, main's is the backstop for callers that never pre-flight.
-          plan: async () => {
+          // Each source is named as it is measured, which also offers the check's Cancel. [B-777]
+          plan: async (check) => {
             let bytes = 0, files = 0;
-            for (const s of list) {
+            for (let i = 0; i < list.length; i++) {
+              const s = list[i];
+              if (check && check.canceled) return null;
+              if (check) check.at(`Measuring the export · ${i + 1} of ${list.length}`, i / list.length, s.label || '');
               try {
                 const sz = await _sfSourceExportSize({ uuid: s.uuid, customizedKind });
                 if (sz && sz.ok) { bytes += (sz.bytes || 0); files += (sz.files || 0); }
