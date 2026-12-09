@@ -251,7 +251,7 @@ async function addFiles(userData, sourceFilePaths, onFileProgress, onBytes, shou
       // `ingest` ALONE — NOT storeInPool FIRST, and the difference is the whole point.
       // The model, 2026-09-17: "I just assumed that tracks was its own pool because it's the only
       // dynamic source. so when I add a track, that is its home." That is right, and it is the
-      // ORIGINAL design: [B-315] and [B-316] both say the content pool was MODELLED on
+      // ORIGINAL design: [B-315] and [B-316] both say the content pool was MODELED on
       // sharedTracksHash — "exactly like sharedTracks, which is already this pattern and proves it
       // works." Tracks was always a pool. Routing it through storeInPool layered a second pool on
       // top of the first and gave every novel track a redundant name.
@@ -450,7 +450,7 @@ function existsAt(destDir) {
 //
 // THE POINT, AND IT IS THE RIGHT ONE: *"why would it need to do anything if all it was doing was
 // analyzing? there's not a copy being made... so it should just stop."* Nothing is written here, so
-// there is nothing to protect and nothing to finish - the only honest behaviour is to stop.
+// there is nothing to protect and nothing to finish - the only honest behavior is to stop.
 async function planExport(userData, destDir, onFile = null, shouldStop = null) {
   if (!destDir) return { ok: false, error: 'Missing destDir' };
   const srcDir = sharedTracksRoot(userData);

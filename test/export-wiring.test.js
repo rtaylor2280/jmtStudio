@@ -10,7 +10,7 @@
 // consumer passes every test you write for it, because the tests are written by the same person
 // who believed it was wired.
 //
-// So these assertions are about WIRING, not behaviour. They fail when something is defined and
+// So these assertions are about WIRING, not behavior. They fail when something is defined and
 // not used - the one condition a normal unit test cannot see.
 'use strict';
 
@@ -272,7 +272,7 @@ ok('and the module READS it to choose rename-vs-delete',
 // THIS ASSERTED A VARIABLE NAME (`boardCard: _fontBoardCard`) AND THE NAME WAS THE WRONG
 // THING TO HOLD ON TO. When door 1 moved onto the shared runner the local disappeared - the
 // runner runs the one preflight now and hands `boardCard` to `produce` - so the check failed
-// while the behaviour it guards was not merely intact but better. A test pinned to an
+// while the behavior it guards was not merely intact but better. A test pinned to an
 // identifier fails on a rename and passes on a deletion elsewhere.
 //
 // The intent is what to assert: NO caller may invoke exportEntryToFolder without sending
@@ -329,7 +329,7 @@ ok('a door threads the tally in', /wrote: token\.wrote/.test(main));
   // ALREADY WRITTEN DOWN AND THEN LEFT THIS COPY PINNED TO A NAME. It asserted the literal
   // `boardCard: _bulkBoardCard`, and when the primary export moved onto the shared runner that
   // local disappeared - the runner runs the one preflight and hands `boardCard` into `produce`,
-  // so the value arrives destructured and is passed by shorthand. The behaviour got better and
+  // so the value arrives destructured and is passed by shorthand. The behavior got better and
   // the test went red.
   //
   // ASSERT THE INTENT: every renderer call to `exportCommonToFolder` sends boardCard, whatever
@@ -448,7 +448,7 @@ ok('no synchronous whole-buffer export writes remain',
 // preflights before it produces.
 ok('the backup door goes through the shared export runner',
    /const _sfRunExportBackup = async \([^)]*\) => \{[\s\S]{0,2000}?await _sfRunExport\(\{/.test(H),
-   'a truncated backup is the artefact someone reaches for when everything else went wrong');
+   'a truncated backup is the artifact someone reaches for when everything else went wrong');
 {
   const i = H.indexOf('const _sfRunExport = async (door');
   const j = H.indexOf('// Convenience for the export+delete sequence', i);
@@ -518,7 +518,7 @@ ok('the offer requires removable === true',
    'null means cannot tell - offering on unknown would prompt about internal disks');
 // THIS USED TO REQUIRE THE WINDOWS SENTENCE IN THE RENDERER, and that is now the wrong
 // shape. The explanation moved into the platform table as `lingerNote`, which is a FUNCTION on
-// Windows and NULL on macOS/Linux — because the lingering drive letter is a Windows BEHAVIOUR,
+// Windows and NULL on macOS/Linux — because the lingering drive letter is a Windows BEHAVIOR,
 // not a phrasing. A test demanding the literal string would have pushed the code back toward
 // shipping a Windows explanation on every platform.
 {
@@ -533,11 +533,11 @@ ok('the offer requires removable === true',
   // it is genuinely worth saying.
   // The post-eject linger sentence was removed 2026-10-06. A door ends in one surface and the
   // eject reports inline on it; Windows raises its own notification, so the app does not add a
-  // second explanation. `lingersAfterEject` remains as a behaviour flag.
+  // second explanation. `lingersAfterEject` remains as a behavior flag.
   ok('no platform ships a post-eject linger sentence',
      !/lingerNote/.test(eject),
      'the eject status is inline on the ending surface and says nothing further');
-  ok('the per-OS linger BEHAVIOUR flag is still declared',
+  ok('the per-OS linger BEHAVIOR flag is still declared',
      /lingersAfterEject: true/.test(eject) && /lingersAfterEject: false/.test(eject),
      'whether the letter stays behind differs by OS and main.js still reports it');
   ok('no eject message in the renderer names an operating system',
@@ -598,33 +598,33 @@ ok('its synchronous recursive copy is gone',
 // FOUND BY THE USER ON THE FIRST CANCEL OF THE FIRST MIGRATED DOOR, 2026-09-21. The backup IPC
 // returns `{canceled:true, ok:false}` and produce mapped `ok` straight across. The convention
 // was already written down and I broke it anyway while migrating door one — which is precisely
-// why it is normalised in the RUNNER now and not left to each door to remember.
+// why it is normalized in the RUNNER now and not left to each door to remember.
 {
   const i = H.indexOf('const _sfRunExport = async (door');
   const j = H.indexOf('// Convenience for the export+delete sequence', i);
   const body = (i > 0 && j > i) ? H.slice(i, j) : '';
-  // Matched on the NORMALISATION, not on one spelling of the line around it. The original
+  // Matched on the NORMALIZATION, not on one spelling of the line around it. The original
   // pinned `if (res && res.canceled) res.ok = true;` and went stale the moment the nullish
-  // guard moved out into an enclosing `typeof res === 'object'` check - the behaviour never
+  // guard moved out into an enclosing `typeof res === 'object'` check - the behavior never
   // changed. It sat red and unseen because the exit above it cut this whole region off.
   ok('the runner forces ok:true when a door reports a cancel',
      /res\.canceled\)\s*res\.ok = true;/.test(body),
      'otherwise the outcome handler shows "Export failed" for a deliberate cancel');
-  ok('a runner that never normalises IS caught',
+  ok('a runner that never normalizes IS caught',
      !/res\.canceled\)\s*res\.ok = true;/.test(body.replace(/res\.ok = true;/g, 'noop;')),
      'the pattern is too loose to distinguish a runner that does this from one that does not');
   const norm = body.indexOf('res.ok = true');
   const read = body.indexOf('out.ok = !!(res && res.ok)');
   ok('and it does so BEFORE reading ok',
      norm > 0 && read > norm,
-     'normalising after the read would leave out.ok false and still report a failure');
+     'normalizing after the read would leave out.ok false and still report a failure');
 }
 
 // ── EVERY "EXPORT COMPLETE" DIALOG MUST BE ABLE TO EJECT ────────
 //
 // THIS HAS NOW BEEN THE SAME BUG TWICE, WHICH IS WHY IT IS A CHECK AND NOT A NOTE.
 // The during-export eject CHECKBOX is rendered by the progress modal, from a completely different
-// code path to the summary that has to honour it. So a door can lose the eject BUTTON entirely and
+// code path to the summary that has to honor it. So a door can lose the eject BUTTON entirely and
 // still look correct all the way through the export - the checkbox is right there, ticked.
 //   • Backup lost it when it migrated to the shared runner. The note left beside that fix said
 //     "nobody noticed, because the during-export checkbox still appeared."

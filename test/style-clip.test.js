@@ -62,7 +62,7 @@ ok('the bar offers Add Style beside Cancel, and it closes the window', /act: \{ 
 ok('on that bar Cancel is the secondary button and the action the primary one', /b\.className = act \? 'undo secondary' : 'undo';/.test(strip)
    && /a\.addEventListener\('click', \(\) => window\.linkPicks\.act\(key\)\);/.test(strip));
 
-// A Fett263 style copied without its using line gets the name his page builds.
+// A Fett263 style copied without its using line gets the name the library page builds.
 const fnStart = html.indexOf('function _fettStyleName(parsed) {');
 let depth = 0, fnEnd = -1;
 for (let i = html.indexOf('{', fnStart); i < html.length; i++) {
@@ -83,7 +83,7 @@ ok('on Fett263\'s site the page\'s name is read at the copy', /fett263\\\.com\$\
    && /getElementById\('usingNameF'\)/.test(main)
    && /name: caught \? caught\.name : ''/.test(main));
 
-// On Fett263's library a floating button of ours scrolls to his Get Style Code; it never presses it.
+// On Fett263's library a floating button of ours scrolls to the Get Style Code button; it never presses it.
 const pillHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'scroll-pill.html'), 'utf8');
 const pillSeg = main.slice(main.indexOf("const GET_CODE = 'a[onclick*=\"copyAgreement\"]';"), main.indexOf('const pillTimer = setInterval'));
 ok('the scroll button code was found', pillSeg.length > 500, `length ${pillSeg.length}`);

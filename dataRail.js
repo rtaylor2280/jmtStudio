@@ -25,7 +25,7 @@ const MAX_SIGNATURES = 2000;
 const MAX_TEXT = 1000;
 const PATTERN_BUDGET_MS = 50;
 // About shows SCHEMA.n, where n is the dataset versions added together less this base, so the data 1.8
-// shipped with (error messages 4, locked catalogue 8) reads 1.0 and each dataset publish adds one.
+// shipped with (error messages 4, locked catalog 8) reads 1.0 and each dataset publish adds one.
 const RELEASE_BASE = 12;
 
 const SAMPLES = ['a'.repeat(2000), `'${'a'.repeat(1000)}' was not declared in this scope`, ' '.repeat(2000),
@@ -66,7 +66,7 @@ const _sha256 = text => crypto.createHash('sha256').update(text, 'utf8').digest(
 
 class DataRail {
   // opts: userData, appVersion, bundled (the locked shipped copy), unlock(locked) -> Promise<data>,
-  //       apply(data), get(url) -> Promise<string>, isAtLeast(have, want), catalogue (optional)
+  //       apply(data), get(url) -> Promise<string>, isAtLeast(have, want), catalog (optional)
   constructor(opts) {
     this.opts = opts;
     this.current = { version: opts.bundled.version, updated: opts.bundled.updated };

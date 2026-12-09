@@ -108,7 +108,7 @@ function record(dest, item, entries) {
 // ── refusing to clobber what we could not read ─────────────────────────────
 //
 // Failing toward reading is only half of it. The other half is that a failed
-// READ must never authorise a WRITE. Collapsing "unreadable" into "absent" let
+// READ must never authorize a WRITE. Collapsing "unreadable" into "absent" let
 // mergeItem rebuild from an empty object, so one bad read of a manifest holding
 // sixty items left a manifest holding one — and every export afterwards paid to
 // re-hash a destination that had already been recorded. (2026-08-01: observed on
@@ -138,7 +138,7 @@ function record(dest, item, entries) {
 }
 
 {
-  // The distinction that makes the refusal safe rather than paralysing: a
+  // The distinction that makes the refusal safe rather than paralyzing: a
   // destination with no manifest is still a normal first export.
   const dest = mkDest();
   check('an absent manifest is absent, not unreadable', sync.readState(dest).state, 'absent');

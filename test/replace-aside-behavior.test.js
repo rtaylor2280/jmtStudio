@@ -12,7 +12,7 @@
 // recovery model underneath it and two greps went red. A test that names a hazard it does not
 // execute reads as coverage while providing none.
 //
-// So there are now two layers, and the order matters: the BEHAVIOURAL block runs the real export
+// So there are now two layers, and the order matters: the BEHAVIORAL block runs the real export
 // against real files and is what actually protects the rule; the STRUCTURAL block below it pins
 // the specific lines whose absence would be silent.
 //
@@ -74,7 +74,7 @@ const LIB = {
 };
 
 (async () => {
-  // ══ BEHAVIOURAL ══════════════════════════════════════════════════════
+  // ══ BEHAVIORAL ══════════════════════════════════════════════════════
   {
     // MAKE IT MATCH, and the whole of [B-005 item 7b] in one case: one file differs, one
     // extra is on the card, one file is already correct.
@@ -97,7 +97,7 @@ const LIB = {
     ok('and the file that already matched was NOT rewritten',
        fs.statSync(path.join(font, 'swing1.wav')).mtimeMs === untouchedBefore,
        'this is the entire point of 7b. A rewritten file gets a new mtime; measured cost of the '
-       + 'old behaviour was 44.6 MB moved to restore 2.1 MB, and 64.3 MB moved to write nothing');
+       + 'old behavior was 44.6 MB moved to restore 2.1 MB, and 64.3 MB moved to write nothing');
     ok('no ORIGINAL. or DELETE. folder is left behind',
        !fs.existsSync(path.join(dest, 'ORIGINAL.Ahsoka')) && !fs.existsSync(path.join(dest, 'DELETE.Ahsoka')),
        'the parked copies are disposed of once the replacement is whole');
@@ -179,7 +179,7 @@ const LIB = {
     // `plan:` hook so the bar can be sized before it is drawn, then hand that plan to the export.
     // If the export ever quietly plans again, every number stays correct, every test stays green,
     // and the cost silently doubles on the one destination where it hurts. Nothing else can see
-    // that, so it is asserted behaviourally here.
+    // that, so it is asserted behaviorally here.
     //
     // THE PROBE IS A DOCTORED PLAN: one differing file is removed from `toWrite`. Obeyed, that
     // file keeps its tampered content. Recomputed, the export finds the difference itself and
@@ -240,7 +240,7 @@ const LIB = {
        `the compare already paid for these reads. hashed=${reuse.hashed}, reused=${reuse.reused}`);
 
     // AND IT MUST NOT HAVE CHANGED THE ANSWER. A faster plan that decides something different
-    // is not an optimisation, it is a second opinion - and the one that skipped the reading is
+    // is not an optimization, it is a second opinion - and the one that skipped the reading is
     // the one that would be believed.
     ok('and the plan it produces is identical to the one that read the card',
        JSON.stringify([...reuse.toWrite].sort()) === JSON.stringify([...control.toWrite].sort())

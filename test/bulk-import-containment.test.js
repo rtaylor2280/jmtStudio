@@ -53,7 +53,7 @@ const H = (n, p) => Array.from({ length: n }, (_, i) => (p || 'h') + i);
                         { idx: 1, hashes: ['c', 'd', 'e', 'f'] }]).size === 0,
      'sharing some files is how fonts from one creator normally look');
 
-  // A must not be held back in favour of a source that is itself being discarded.
+  // A must not be held back in favor of a source that is itself being discarded.
   const chain = rankByContainment([{ idx: 2, hashes: H(50) }, { idx: 1, hashes: H(20) }, { idx: 0, hashes: H(5) }]);
   ok('a chain re-points at the surviving container',
      chain.get(0).container === 2 && chain.get(1).container === 2, JSON.stringify([...chain]));

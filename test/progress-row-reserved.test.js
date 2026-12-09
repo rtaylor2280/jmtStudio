@@ -2,7 +2,7 @@
 //
 // WHY THIS FILE EXISTS, and it is a specific failure rather than a principle. Retiring the
 // Cancel button used `display:none`, which takes it out of the layout. The modal lost a button's
-// height mid-operation, shrank, and re-centred - and a box that changes size and position is a
+// height mid-operation, shrank, and re-centered - and a box that changes size and position is a
 // NEW BOX as far as the eye is concerned.
 //
 // THE COST OF NOT HAVING THIS WAS AN EVENING. Reported "an extra modal just before the

@@ -1,6 +1,6 @@
 // `_selectFolderFiles` must STOP when asked, not merely yield.
 //
-// WHY THIS IS A BEHAVIOURAL TEST AND NOT A SOURCE SCAN. The defect was "cancel does nothing
+// WHY THIS IS A BEHAVIORAL TEST AND NOT A SOURCE SCAN. The defect was "cancel does nothing
 // for six minutes", and the thing that made it invisible is that the pass already looked correct:
 // [B-398] made it `await breathe()` per file so the window stays responsive through it, and a
 // source scan for "does this loop yield" would have come back green. A responsive window that

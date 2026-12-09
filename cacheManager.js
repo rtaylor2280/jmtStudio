@@ -23,7 +23,7 @@ const path    = require('path');
 const fs      = require('fs');
 const { app } = require('electron');
 // Safe to import: coreVersions pulls in nothing from this module, so there is no cycle, and reusing
-// its version normalisation beats a second copy of the two-part / three-part rule living here.
+// its version normalization beats a second copy of the two-part / three-part rule living here.
 const coreVersions = require('./coreVersions');
 
 // The core version is NOT a constant here any more, and deliberately not
@@ -53,7 +53,7 @@ const MAX_ENTRIES_PER_LINEAGE = 5;
 // pushes them out, which is the exact condition this field exists to end.
 //
 //   1 — pre-1.8: raw text with only `// @jmt:` lines removed
-//   2 — 1.8: comments stripped and whitespace normalised, on both config and styles
+//   2 — 1.8: comments stripped and whitespace normalized, on both config and styles
 //
 // This is also why legacy-hash MIGRATION was deliberately not built. Migrating meant renaming
 // directories on the cache LOOKUP path — a write inside the one function that decides whether to

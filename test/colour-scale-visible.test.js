@@ -90,16 +90,16 @@ const codeOnly = s => s.replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\
      'a swatch needs values; only the text needed the label');
 }
 
-// ── the behaviour the entry actually settled, which is unchanged ───────────
+// ── the behavior the entry actually settled, which is unchanged ───────────
 {
   const code = codeOnly(html);
   // Matched on the MECHANISM, not the August spelling. The entry cites
   // "index.html:38477 does split(match).join(token)"; that exact text no longer exists and
-  // the line number is five weeks stale. The behaviour it describes does - a targeted
+  // the line number is five weeks stale. The behavior it describes does - a targeted
   // split/join on the matched color string rather than a rewrite of the slot.
   ok('the picker still replaces only the color it resolved',
      /\.split\(_matchStr2\)\.join\(_tok\)/.test(code),
-     'normalising the whole slot would churn a config in lines the user never edited');
+     'normalizing the whole slot would churn a config in lines the user never edited');
   ok('and the app still never emits Rgb16',
      !/createTextNode\(`Rgb16</.test(code) && !/= `Rgb16<\$\{/.test(code),
      'every Rgb16 in the codebase is a read path; every write is 8-bit or a named color');

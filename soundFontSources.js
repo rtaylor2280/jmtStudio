@@ -652,7 +652,7 @@ async function zipFolderToFile(srcDir, destZipPath, onProgress, opts = {}) {
   } catch (err) {
     // THE REJECTING PATH SKIPS THE CLEANUP BELOW, so it does its own. Without this a
     // canceled zip export left the half-built archive sitting at the destination - the one
-    // artefact most likely to be mistaken for a finished export. [B-005 item 4]
+    // artifact most likely to be mistaken for a finished export. [B-005 item 4]
     // Any failure, cancel or not, leaves only the .partial, and it goes. [B-419]
     try { fs.unlinkSync(partialPath); } catch {}
     throw err;
@@ -993,7 +993,7 @@ function findByHash(userData, hash) {
 //
 // A SIDECAR IS USER-EDITABLE, so this is a CLAIM, not proof. It is used only
 // to say "you already have this" — a recognition, never a permission and never
-// a licence to overwrite the source it points at.
+// a license to overwrite the source it points at.
 function findByProvenance(userData, provenance) {
   if (!provenance) return null;
   const { archiveHash, contentHash } = provenance;
@@ -1202,7 +1202,7 @@ async function _linkAgainstLibrary(userData, destDir, records, onProgress) {
     if (_isCompositePath(r.relPath)) continue;
     const abs = path.join(destDir, r.relPath.replace(/\//g, path.sep));
     // findExisting re-hashes the candidate: the index narrows the search, it
-    // never authorises the link.
+    // never authorizes the link.
     // Never a copy inside this same tree: once the source is in the index (linking at commit),
     // its own file is a candidate, and linking to it changes nothing.
     const existing = CI.findExisting(index, r.fileHash, { notUnder: destDir });
@@ -1412,7 +1412,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
   let hash;
   // [B-415] The digest of what the font CONTAINS, as opposed to `hash` which identifies the
   // source artifact. Equal for a folder; different for a zip. The intra-batch twin check reads
-  // this one, so a zip and its extracted copy can recognise each other.
+  // this one, so a zip and its extracted copy can recognize each other.
   let contentHash;
   // [B-415] Unique per-file digests of the staged tree, for the batch containment check.
   let fileHashes = [];
@@ -1495,7 +1495,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // a separate strip-and-repack that extracted everything, re-zipped it, and left this call to
       // extract it all over again.
       // `shouldStop` IS WIRED AS OF 2026-10-04. It used to be a deliberate `null` with a note
-      // saying an import staging pass was not yet cancellable - which is why the renderer greyed its
+      // saying an import staging pass was not yet cancellable - which is why the renderer grayed its
       // Cancel button rather than offering one that lied. The checkpoint inside `_extractZipSubtree`
       // was always there; only the caller's half was missing.
       const result = await _extractZipSubtree(sourcePath, '', destDir, (p) => {
@@ -1507,7 +1507,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // Expand before measuring, so the figures describe what we actually keep
       // rather than the archives we just threw away.
       // Its OWN stage: this is a distinct operation with its own denominator, and
-      // reusing 'copying' gave the user two consecutive bars labelled identically
+      // reusing 'copying' gave the user two consecutive bars labeled identically
       // with the second appearing to restart for no reason. (Caught, 2026-09-04.)
       innerArchives = await _expandInnerArchives(destDir, (p) => emit('expanding', p));
       // AFTER the inner expand, so a program inside a nested archive is caught too,
@@ -1580,7 +1580,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       const selTotal = vendorFiles.reduce((s, f) => s + f.size, 0);
       // AWAITED COPY, NOT copyFileSync. [B-398] This loop was the single worst offender
       // measured on a real machine: 4955ms of unbroken main-thread work inside one folder source
-      // (importSource:Techno), against the ~5s at which Windows greys the window and offers to
+      // (importSource:Techno), against the ~5s at which Windows grays the window and offers to
       // kill the app mid-write. A folder of several hundred wavs copied with no yield anywhere.
       // The ZIP route never had this problem because _extractZipSubtree already awaited —
       // which is why the bug looked intermittent: it depended on whether the source was a folder.
@@ -1796,7 +1796,7 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
   //    originContentHash. IT DOES NOT OVERWRITE `hash`. `hash` is the
   //    sha256 of the source.zip we actually hold, and a great deal downstream
   //    verifies against it — a meta that lies about its own file is worse than
-  //    one that cannot recognise a re-import. These are separate fields
+  //    one that cannot recognize a re-import. These are separate fields
   //    precisely so both statements stay true: this IS the same content, and
   //    this is NOT the same file.
   const _prov = (curation && curation.provenance) || null;
@@ -1814,7 +1814,7 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
     if (_prov.vendorAutoDetected) meta.vendorAutoDetected = true;
     if (_prov.archiveHash) meta.originArchiveHash = _prov.archiveHash;
     if (_prov.contentHash) meta.originContentHash = _prov.contentHash;
-    // originalName IS PROVENANCE, and not carrying it made an artefact COMPOUND.
+    // originalName IS PROVENANCE, and not carrying it made an artifact COMPOUND.
     // It is normally taken from the FILENAME OF THE FILE PICKED (:653). An export
     // written beside an existing one gets auto-numbered, so importing
     // "Outcast_Knight (1).zip" bakes that suffix into the library permanently -
@@ -1861,7 +1861,7 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
       // DEFERRAL IS KIND-SPECIFIC. [B-493, 2026-10-18]
       // A customized FONT is a row in the candidate review, chosen like every other row.
       // A customized COMMON FOLDER is not offered and does not wait: whatever was in the
-      // common before the export comes back on arrival. The font behaviour is unchanged -
+      // common before the export comes back on arrival. The font behavior is unchanged -
       // the auto-restore is specific to commons, not a new rule for both.
       // Indices are indices into `curation.customized`, so both halves here keep the
       // ORIGINAL position: the renderer sends them back as picks, and a renumbered list
@@ -2303,7 +2303,7 @@ const INNER_ARCHIVE_MAX_DEPTH = 4;
 // Proffie/ and Proffie.zip is telling us something we cannot read, and merging one
 // over the other silently picks a winner between two things that may differ. The
 // cost of leaving it is only that this source keeps the old deferred-candidate
-// behaviour, which is the honest outcome, and `left` reports it so the case stops
+// behavior, which is the honest outcome, and `left` reports it so the case stops
 // being hypothetical if it ever occurs.
 async function _expandInnerArchives(rootDir, onProgress) {
   const expanded = [], left = [];
@@ -2512,7 +2512,7 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
       // the filename user-overridable by the back door, which is the one thing he
       // ruled out. The suffix-compounding it was meant to solve is already fixed
       // upstream: a restore now takes originalName from the sidecar, so the
-      // artefact never enters the library to be re-emitted.
+      // artifact never enters the library to be re-emitted.
       const baseName = String(meta.originalName || uuid).replace(/\.zip$/i, '');
       const files = (await this.listAll()).filter(e => !e.isDir);
       const folders = _topFolders(files.map(e => ({ relPath: e.fileName })));
@@ -3334,7 +3334,7 @@ function _pickCanonical(paths) {
 
 
 // §13 for a source stored as a TREE rather than an archive. Same rule as the zip path — one
-// canonical copy per unique file, Proffie preferred, verify before commit — realised in the
+// canonical copy per unique file, Proffie preferred, verify before commit — realized in the
 // filesystem instead of in a manifest.
 //
 // THE DUPLICATES BECOME HARDLINKS, AND THAT IS WHY THIS IS SMALLER THAN THE ZIP PATH.

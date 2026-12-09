@@ -125,7 +125,7 @@ ok('garbage reads as not slow',              !D.isSlowWriteJob(null, undefined))
 // measurement; the cleanup OFFER is about how long a DELETE takes, which is per-file round
 // trips across a board's USB bridge. Sharing one function would have turned the offer into an
 // unconditional delete for its founding case: a canceled export leaving a few hundred small
-// files on a card. This preserves dev-tested export behaviour EXACTLY - it is not a new
+// files on a card. This preserves dev-tested export behavior EXACTLY - it is not a new
 // rule, and the delete cost has never actually been measured (see exportDestination.js).
 eq('SLOW_CLEANUP_MIN_FILES is 150', D.SLOW_CLEANUP_MIN_FILES, 150);
 ok('cleanup still trips on count alone',   D.isSlowCleanupJob(150, 0));

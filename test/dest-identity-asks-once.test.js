@@ -12,7 +12,7 @@
 // order, so the spawn ran twice on every warned import. Found 2026-10-07 when The ask was "just
 // make sure you don't call to find out again since we already know."
 //
-// THIS IS A BEHAVIOURAL TEST, NOT A SOURCE SCAN, and it has to be. The broken and the fixed
+// THIS IS A BEHAVIORAL TEST, NOT A SOURCE SCAN, and it has to be. The broken and the fixed
 // code both read as a reasonable cache; the difference is only visible by counting calls. It
 // evaluates the real object literal out of the page with the two lookups stubbed.
 

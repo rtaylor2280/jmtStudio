@@ -173,7 +173,7 @@ for (const [name, fn] of [['_sfCheckFit', 'checkExportDest'],
 // made the board-card call, it did them in order - describing a function the last door stopped
 // calling on 2026-09-22. A test can keep a corpse warm, and green over dead code is
 // indistinguishable from green over working code. The function is deleted; the RULE it was
-// protecting is real and now asserted where the behaviour actually lives.
+// protecting is real and now asserted where the behavior actually lives.
 //
 // The rule: a job under the limits must not trigger the ~1.9s device lookup at all, so the
 // threshold has to be computed before `classify` is requested, not after.

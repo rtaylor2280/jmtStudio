@@ -93,7 +93,7 @@ function ok(name, cond, extra) {
 
   // BOUNDED BY THE BRANCH, NOT BY A CHARACTER COUNT. The first cut of this sliced a
   // fixed 400 chars and the check below PASSED over code that contradicted it — the
-  // comment explaining the new behaviour pushed the behaviour itself past the window.
+  // comment explaining the new behavior pushed the behavior itself past the window.
   // A window measured in characters silently shrinks its own coverage every time someone
   // writes a sentence.
   const _s = html.indexOf('if (src._sameInBatch) {');
@@ -125,7 +125,7 @@ function ok(name, cond, extra) {
 
   // THE FIRST CUT OF THIS CHECKED THAT `_isLater` AND `checked = false` BOTH APPEAR,
   // and a mutation walked straight through it: changing the guard to `if (false && ...)`
-  // leaves both strings present and the behaviour dead. Presence is not execution. So the
+  // leaves both strings present and the behavior dead. Presence is not execution. So the
   // untick must be pinned INSIDE a branch the flag actually gates.
   ok('the LATER twin starts unticked',
      /if \(_isLater[^)]*\)\s*\{[\s\S]{0,600}?row\.checkbox\.checked = false;/.test(rowNote),
@@ -149,8 +149,8 @@ function ok(name, cond, extra) {
 
     // AND THE EARLIER ROW CAN NOW LOSE, which is the entire change. Under the old predicate
     // this case was unreachable: idx 2 vs idx 5 meant idx 2 always survived, so a fuller copy
-    // sitting later in the walk was discarded in favour of a trimmed one that happened to be
-    // named first. Pinned as its own case because it is the behaviour nobody would notice.
+    // sitting later in the walk was discarded in favor of a trimmed one that happened to be
+    // named first. Pinned as its own case because it is the behavior nobody would notice.
     ok('a LOWER index loses when it is not the fuller source',
        decide({ _idx: 2, _sameInBatch: { idx: 5, keeps: false } }) === true,
        'if this is false the ranking is being overridden by walk order again');
@@ -172,7 +172,7 @@ function ok(name, cond, extra) {
   ok('walk order no longer decides anything',
      !!_expr && !/_idx\s*>\s*s\._sameInBatch\.idx/.test(_expr),
      'the ranking is upstream now; comparing indices here re-introduces the bug');
-  // QUICK IMPORT HONOURS IT TOO — the door that was missed.
+  // QUICK IMPORT HONORS IT TOO — the door that was missed.
   //
   // A dev test of the untick, 2026-09-16: "correctly unchecked and would have been
   // skipped on review but went al and did quick import am both came in." Review showed

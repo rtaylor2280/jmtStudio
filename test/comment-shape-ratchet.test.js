@@ -3,7 +3,7 @@
 // WHY A RATCHET AND NOT A SWEEP. The other two tells in this family had exact signatures, so they
 // were swept to zero and pinned there. This one does not: a comment narrating how something was
 // found rather than why the code is as it is has no reliable grep. Sweeping 45,000 comment lines
-// by reading them is a project with a poor return, and the judgement is per comment.
+// by reading them is a project with a poor return, and the judgment is per comment.
 //
 // So this does the opposite. It freezes what exists, file by file, and refuses to let any file
 // get worse. Touch a file, improve its comments, and the count drops and the baseline is lowered
@@ -11,7 +11,7 @@
 //
 // ── WHY PER FILE AND NOT A TOTAL ─────────────────────────────────────────────
 // A single total lets a tell added in one file hide behind a tell removed in another. Per file
-// makes the file you touched the unit, which is exactly the behaviour wanted: leave it better
+// makes the file you touched the unit, which is exactly the behavior wanted: leave it better
 // than you found it, and nothing demands you fix anything you did not touch.
 //
 // ── WHY AN IMPERFECT SIGNAL IS FINE HERE ─────────────────────────────────────
@@ -189,7 +189,7 @@ ok(`no file got worse: ${worse.length}`, worse.length === 0,
    + worse.join('\n       '));
 
 // ── the nudge ────────────────────────────────────────────────────────────────
-// Not a failure. Improving a file is the behaviour this exists to encourage, and the only thing
+// Not a failure. Improving a file is the behavior this exists to encourage, and the only thing
 // asked in return is that the gain is written down so it cannot drift back.
 const better = [];
 for (const f of Object.keys(baseline)) {

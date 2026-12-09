@@ -29,7 +29,7 @@ ok('it starts only when a door reports, so a door that paints itself is left alo
 ok('done() retires the clock, the subscription and the Cancel',
   /done\(\) \{[\s\S]{0,200}clearInterval\(clock\)[\s\S]{0,120}off\(\)[\s\S]{0,120}clearCancel\(\)/.test(cp));
 
-// The runner hands it to plan and compare and honours a cancel from either.
+// The runner hands it to plan and compare and honors a cancel from either.
 const rStart = H.indexOf('const _sfRunExport = async (door = {}) => {');
 const runner = rStart > 0 ? H.slice(rStart, H.indexOf('out.decisions = decisions;', rStart)) : '';
 ok('the runner was located', runner.length > 0);

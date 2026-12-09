@@ -116,7 +116,7 @@ function _proffieVariantName(destDir, srcName) {
 // folder points at something with a home.
 //
 // NOTHING IS HASHED ON THIS PATH, and that is the point rather than an
-// optimisation. The content is ALREADY in the library with a home — a source, a
+// optimization. The content is ALREADY in the library with a home — a source, a
 // pool file, another font's name for one of those. Copying from it is not a
 // dedup question ("do we hold these bytes?"), it is simply another name for a
 // file we are looking straight at. Linking is exact and free; hashing would be
@@ -162,7 +162,7 @@ async function _pointAtSourceFile(userData, sourceUuid, subPath, destDir, finalN
       }
     } catch { /* fall through to the extract route */ }
   }
-  // No file to name: materialise the bytes, give them a home, point at it.
+  // No file to name: materialize the bytes, give them a home, point at it.
   const CI = require('./soundFontContentIndex');
   const buf = await soundFontSources.readSourceFileBytes(userData, sourceUuid, subPath);
   const staging = path.join(os.tmpdir(), `jmt-pointat-${process.pid}-${Date.now()}`);

@@ -266,7 +266,7 @@ const cands   = (...names)        => names.map(n => ({ name: n, path: `/p/${n}` 
   //
   // THIS CHECK USED TO BE THREE SUBSTRING GREPS AND WAS VACUOUS: a mutant that
   // hard-wired the name comparison to false still contained every one of those
-  // strings, so this passed while the behaviour it names was gone. Caught by
+  // strings, so this passed while the behavior it names was gone. Caught by
   // mutation-testing the suite on 2026-09-14 — the same "passes for the wrong
   // reason" shape that cost seven instruments that day. It now asserts the GATE,
   // which is the thing that can actually break.

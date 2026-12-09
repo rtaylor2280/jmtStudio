@@ -311,7 +311,7 @@ async function resolveLocalFile(filePath, opts = {}) {
 // A folder downloaded from a cloud drive is zipped under the drive's name, not the folder's:
 // OneDrive_1_11-6-2026.zip, drive-download-20261106T120000Z-001.zip. The importer names a source from
 // its file, so every one of these arrived called OneDrive. The page the download started from has the
-// real name in its title. Anything not recognisably a drive's own name is left as it came.
+// real name in its title. Anything not recognizably a drive's own name is left as it came.
 const DRIVE_FILE_NAME = /^(OneDrive[_\s-]|SharePoint[_\s-]|drive-download-)/i;
 const DRIVE_TITLE_SUFFIX = /\s+[-–—|]\s+(Microsoft\s+)?(OneDrive|SharePoint|Google Drive|Dropbox)\b.*$/i;
 const TITLE_NOT_A_NAME = /^(my files|files|shared|shared with me|shared with you|home|recent|sign in|log in|microsoft onedrive|onedrive|sharepoint|google drive|dropbox)$/i;
@@ -337,7 +337,7 @@ function archiveNameFromPage(fileName, pageTitle) {
 //   2. otherwise the latest link before it that is not a login page or a checkout record;
 //   3. otherwise a known creator's own download page (KNOWN_DOWNLOAD_PAGES);
 //   4. otherwise nothing.
-// Creators whose behaviour has been MEASURED get a rule of their own; everyone else gets the
+// Creators whose behavior has been MEASURED get a rule of their own; everyone else gets the
 // general one as a best guess.
 const FILE_HOSTS = /(^|\.)(dropbox\.com|drive\.google\.com|docs\.google\.com|onedrive\.live\.com|1drv\.ms|sharepoint\.com|mega\.nz|mega\.co\.nz|mediafire\.com|box\.com|we\.tl|wetransfer\.com)$/i;
 function _host(u) { try { return new URL(u).hostname; } catch { return ''; } }

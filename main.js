@@ -273,7 +273,7 @@ app.whenReady().then(() => {
     if (stallProbe.init(app.getPath('userData'))) {
       console.log('[stall-probe] armed ->', stallProbe.logPath(app.getPath('userData')));
       // [B-398] Record the STACK of a main-process crash, then re-raise the same visible
-      // failure so behaviour is unchanged - the diagnostic must not turn a crash into a
+      // failure so behavior is unchanged - the diagnostic must not turn a crash into a
       // non-crash.
       stallProbe.captureCrashes((err) => {
         try { dialog.showErrorBox('A JavaScript error occurred in the main process',
@@ -291,7 +291,7 @@ app.whenReady().then(() => {
   // Evict stale cache entries before window opens
   try { cacheManager.startupEviction(); } catch {}
 
-  // Newer error messages and font catalogue, kept from an earlier run and checked for in the background.
+  // Newer error messages and font catalog, kept from an earlier run and checked for in the background.
   try {
     const get = url => _httpsGet(url, { 'User-Agent': 'JMT-Studio' });
     const catalogue = new CatalogueRail({
@@ -338,7 +338,7 @@ app.whenReady().then(() => {
 
   // Clear sound-font sources that were staged by an import that never finished.
   // At startup nothing can be in flight BY DEFINITION, so this needs no age test
-  // and no judgement — a staged source cannot be adopted by a later session, so
+  // and no judgment — a staged source cannot be adopted by a later session, so
   // it is garbage the moment its own session ends. ([B-298])
   //
   // Deliberately here rather than on the Sound Fonts tab's own sweep: this app
@@ -361,7 +361,7 @@ app.whenReady().then(() => {
   // it, so abandoned staging folders had no way to leave. Same omission as the
   // streaming store itself, which this handler was also not pointed at.
   // Here for the reason the block above gives: at startup nothing can be in
-  // flight by definition, so it needs no age test and no judgement.
+  // flight by definition, so it needs no age test and no judgment.
   try {
     // `swept`, not `removed`. The first version of this line read `sw.removed`,
     // which is undefined, so the sweep would have run and never reported - a
@@ -567,7 +567,7 @@ async function _recoverInterruptedInstall() {
   // Deliberately no removal. Nothing here is destroyed on the app's own initiative.
   // The console warning is the ONLY record of this today. Surfacing it in the OS
   // Versions panel is [B-380] — deliberately not done here, because adding UI was not
-  // what was asked for and the destructive behaviour is what had to go tonight.
+  // what was asked for and the destructive behavior is what had to go tonight.
   console.warn(`[core] plugin ${pending} was marked as installing and is not fully present. `
              + 'Leaving it in place — reinstall it from OS Versions if builds fail.');
 }
@@ -585,7 +585,7 @@ _recoverInterruptedInstall();
 
 // One-time backfill. The record starts empty, so every plugin already on this
 // machine was invisible to it - and a plugin installed before the record existed
-// could never be recognised as dormant, which is the exact case it was built
+// could never be recognized as dormant, which is the exact case it was built
 // for. Anything present at first run was put there deliberately, by this app or
 // by Arduino IDE, so recording it is a statement of fact rather than a guess.
 //
@@ -814,7 +814,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 
 // Same sweep on the way out, so a clean exit reclaims the space NOW instead of
-// at the next launch. This is the optimisation, not the fix — the startup sweep
+// at the next launch. This is the optimization, not the fix — the startup sweep
 // is what guarantees the space comes back, because a force-quit, a crash or a
 // power cut never reaches this handler. ([B-298])
 //
@@ -887,8 +887,8 @@ function liveDir(dir) {
 //   <downloads>\probe.zip                D:\Downloads     ✓ (control - the mechanism works)
 //
 // SO IT IS THIS PC *OR* A SUGGESTED FILENAME, NEVER BOTH. Electron takes one string for both
-// and Windows only honours the shell path when it stands alone; add a filename and it silently
-// falls back to its own MRU - the exact behaviour this whole helper exists to escape. And with
+// and Windows only honors the shell path when it stands alone; add a filename and it silently
+// falls back to its own MRU - the exact behavior this whole helper exists to escape. And with
 // the bare shell path, the CLSID itself lands in the File name box, which reads as broken.
 // There is no separate name option on Windows (`nameFieldLabel` is macOS only).
 //
@@ -1652,7 +1652,7 @@ async function _surveyBuildSpace() {
     const treePath = treeFor.get(coreVersions.normalizeVersion(v));
     if (!treePath) continue;
     // The directory is named whatever arduino-cli called it, which is not always
-    // our normalised form: 3.6 lives in `3.6`, not `3.6.0`. Sizing the normalised
+    // our normalized form: 3.6 lives in `3.6`, not `3.6.0`. Sizing the normalized
     // path measured a directory that does not exist, so the confirm dialog offered
     // to reclaim "0 B" of a core that was about 198 MB.
     const onDisk = coreVersions.installedVersionString(treePath, v);
@@ -2451,7 +2451,7 @@ ipcMain.handle('sources:detectVendor', async (_, { uuid } = {}) => {
     const ud = app.getPath('userData');
     const source = soundFontSources.openSource(ud, uuid);
     if (!source) return { ok: false, error: `Source not found: ${uuid}` };
-    // Creators the user has already labelled are the growth on top of the
+    // Creators the user has already labeled are the growth on top of the
     // curated table. Harvested here rather than inside detectVendor so the
     // detector stays a pure function of the source plus what it is told.
     let learned = [];
@@ -3636,7 +3636,7 @@ ipcMain.handle('common:folderExistsAt', (_, { destDir, targetName } = {}) => {
 // Reads content; the marker is not consulted.
 // ASYNC SINCE [B-398]. This used to be sync "because the cheap file-count/byte pre-check
 // short-circuits the expensive path" — but the case that does NOT short-circuit is a genuinely
-// different folder, which is exactly when it hashes 200+ files off the card and greys the window.
+// different folder, which is exactly when it hashes 200+ files off the card and grays the window.
 // THE `await` IS LOAD-BEARING, not cosmetic: without it the promise escapes this try/catch and
 // a rejection becomes an unhandled one instead of the { ok:false } contract the renderer expects.
 // GATED 2026-09-24 [B-420], same as its twin above.
@@ -3683,7 +3683,7 @@ ipcMain.handle('common:pickExportZipPath', async (event, { uuid } = {}) => {
     const c = list.find(x => x.uuid === uuid);
     if (!c) return { ok: false, error: 'Common folder not found' };
     const packName = (c.meta && c.meta.name) || 'common';
-    // Sanitise for a FILENAME only. The name inside the zip keeps the real
+    // Sanitize for a FILENAME only. The name inside the zip keeps the real
     // pack name; only the file on disk has to survive the filesystem.
     const safeFile = String(packName).replace(/[\/:*?"<>|]/g, '_').trim() || 'common';
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -4664,7 +4664,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
     //   - A CLICK MUST REACT INSTANTLY. Any work between the click and the dialog is
     //     perceptible as nothing-happening, and users respond by clicking again. No
     //     amount of correctness downstream pays for that.
-    //   - A program in the library is vanishingly rare. Optimising the click for the
+    //   - A program in the library is vanishingly rare. Optimizing the click for the
     //     case that essentially never fires, at the cost of every ordinary export,
     //     is backwards.
     // So the near-certain path stays instant and the rare one pays an extra dialog.
@@ -4707,7 +4707,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       // A CANCEL IS NOT A FAILURE, AND THIS BRANCH WAS THE ONE PLACE THAT SAID IT WAS.
       // [B-420, 2026-09-23 — the screenshots, same door, two endings]
       //
-      // Seven other catches in this file normalise a stop to `{ ok: true, canceled: true }`;
+      // Seven other catches in this file normalize a stop to `{ ok: true, canceled: true }`;
       // this one returned `ok:false` with the cancellation as the error TEXT, so the funnel's
       // error path rendered "Export failed / Export canceled" with a blue primary button -
       // an error dialog naming the user's own click as the fault. Cancel the SAME door with
@@ -5057,7 +5057,7 @@ ipcMain.handle('sfProgram:delete', async (_, { kind, id, relPath } = {}) =>
 
 // Quarantine asks WHERE, every time — the rule: "if they choose quarantine, they
 // have to tell us where to put it." No default location and no silent destination:
-// the user is choosing where to keep a file they may want to analyse, and that is
+// the user is choosing where to keep a file they may want to analyze, and that is
 // not a choice the app should make on their behalf.
 // destDir is optional: the renderer asks ONCE for a batch and passes it in, so
 // quarantining four findings does not open four folder pickers. Called without one
@@ -6716,7 +6716,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
         // We have the raw file (or a failure). Close the browser window now so a
         // follow-on download (peeling a captured .txt/.rtf pointer) runs clean.
         try { if (bw && !bw.isDestroyed()) bw.close(); } catch {}
-        // A CANCEL IS HONOURED EVEN WHEN THE DOWNLOAD COMPLETED. [B-424] This is the case
+        // A CANCEL IS HONORED EVEN WHEN THE DOWNLOAD COMPLETED. [B-424] This is the case
         // that produced the 23 MB orphan: a small font finishes in the gap between the click and
         // the cancel taking effect, so `state` is 'completed' and every success path runs as if
         // nothing happened. The bytes arriving does not un-ask the question - a stop was asked for, so
@@ -6778,7 +6778,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
     // and at a maximized size it was a small box in a large empty one. The
     // fraction gives breathing room at normal sizes, the floor keeps it close to
     // full at the app's minimum, and the cap stops it sprawling on a large
-    // display. Centred on the app so it reads as belonging to it.
+    // display. Centered on the app so it reads as belonging to it.
     const geom = (() => {
       const FALLBACK = { x: undefined, y: undefined, width: 1040, height: 780 };
       try {
@@ -7076,8 +7076,8 @@ ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
   };
   const hideStrip = () => { try { if (strip && !strip.isDestroyed()) strip.hide(); } catch {} placePill(); };
 
-  // On Fett263's library his Get Style Code button sits at the foot of a panel that scrolls. While
-  // it is out of view a floating button of ours scrolls to it; it never presses his button.
+  // On Fett263's library the Get Style Code button sits at the foot of a panel that scrolls. While
+  // it is out of view a floating button of ours scrolls to it; it never presses that button.
   const GET_CODE = 'a[onclick*="copyAgreement"]';
   let pill = null, pillReady = false, pillWanted = false;
   const PILL = { width: 156, height: 32 };
@@ -7104,7 +7104,7 @@ ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
     pill.on('closed', () => { pill = null; pillReady = false; });
   };
   const hidePill = () => { try { if (pill && !pill.isDestroyed()) pill.hide(); } catch {} };
-  // 'off' when his button is shown but scrolled out of its panel or the window; 'none' when his
+  // 'off' when the button is shown but scrolled out of its panel or the window; 'none' when the
   // Enhancements screen is closed.
   const GET_CODE_SEEN = `(() => {
     const a = document.querySelector('${GET_CODE}');
@@ -7435,9 +7435,9 @@ ipcMain.handle('sources:discardCustomized', (_event, { curationTmp } = {}) => {
 // offer and no threshold.
 //
 // NOTHING NEW WAS BUILT FOR THIS. `_cancelErr()`, the checkpoint inside `_extractZipSubtree`
-// and `cleanupPartialSource` in `importSource`'s catch were all already there; the renderer greyed
+// and `cleanupPartialSource` in `importSource`'s catch were all already there; the renderer grayed
 // its Cancel button because this wiring was missing, not because a cancel was unsafe. The comment
-// that justified the greying - "an in-flight IPC that can't be torn down cleanly" - was wrong.
+// that justified the graying - "an in-flight IPC that can't be torn down cleanly" - was wrong.
 //
 // `exclusive: false`, like `_exportGate`: a cancel flags whatever is live at that instant,
 // and two imports running at once is a state the app already permits.
@@ -7843,7 +7843,7 @@ ipcMain.handle('ports:getRecommended', async () => {
 // One open SerialPort instance at a time, exposed to the renderer's serial
 // monitor pane. Renderer drives open / close / write; main forwards 'data'
 // chunks and unexpected 'close' / 'error' events. Flash auto-pauses by calling
-// `serial:close` (renderer owns the policy — main just honours requests).
+// `serial:close` (renderer owns the policy — main just honors requests).
 let _serialMonitorPort = null;
 
 function _broadcastSerial(channel, payload) {
@@ -8070,7 +8070,7 @@ async function _boardPortCameBack(portPath, { resend = null } = {}) {
   const { SerialPort } = require('serialport');
   // A Mac lists every port as /dev/tty.* while the app holds the /dev/cu.* name for the same port,
   // so a plain comparison never sees the board come back and the summary falls back to "turn the
-  // saber off and on" after a restart that worked (seen 2026-11-07). Same normalisation as
+  // saber off and on" after a restart that worked (seen 2026-11-07). Same normalization as
   // ports:listRaw.
   const norm = s => String(s).toUpperCase().replace(/^\/DEV\/TTY\./, '/DEV/CU.');
   const want = norm(portPath);
@@ -8184,7 +8184,7 @@ function parseBoardVersion(buf) {
 }
 
 // True when the buffer holds ProffieOS's answer to `version`, WHATEVER the first
-// line says. The reply has a recognisable shape even when the version string
+// line says. The reply has a recognizable shape even when the version string
 // itself is unreadable: CONFIG_FILE, then `prop:`, then `buttons:`, then
 // `installed:`. Ordinary board chatter does not emit `prop:` and `buttons:` on
 // their own lines, so requiring both keeps this as narrow as parseBoardVersion.
@@ -8205,7 +8205,7 @@ function parseBoardVersion(buf) {
 // board did not answer" about a board that had answered immediately. That sent
 // the user to close the Serial Monitor and re-plug a working board.
 //
-// SCOPE: recognises the 7.x/8.x reply shape, which is the one observed. A
+// SCOPE: recognizes the 7.x/8.x reply shape, which is the one observed. A
 // 6.9-shaped reply (version + `Installed:` only, no prop/buttons) with an
 // unreadable version has never been seen and is deliberately not guessed at.
 function parseBoardReplied(buf) {
@@ -8213,7 +8213,7 @@ function parseBoardReplied(buf) {
 }
 
 // The line the board gave where a version belongs - the one immediately before
-// CONFIG_FILE. Shown to the user so "not recognised" names what was actually
+// CONFIG_FILE. Shown to the user so "not recognized" names what was actually
 // received instead of asking them to go and look themselves.
 function parseBoardVersionRaw(buf) {
   const m = buf.match(/^[ \t]*(\S[^\r\n]*?)[ \t]*\r?\n[ \t]*\S*\.h[ \t]*\r?$/mi);
@@ -8799,7 +8799,7 @@ ipcMain.handle('core:jmtOfferAnswered', async (_, { base }) => { _jmtOfferRecord
 // pinned, so clearing would just mean picking a different pin.
 ipcMain.handle('core:setForVersion', async (_, { name, coreVersion }) => {
   if (!coreVersion) return { ok: false, error: 'A Proffieboard Plugin version is required.' };
-  // Stored normalised, so "4.6 JMT" from anywhere is the one pin "4.6.0-jmt" [B-668].
+  // Stored normalized, so "4.6 JMT" from anywhere is the one pin "4.6.0-jmt" [B-668].
   coreVersion = coreVersions.normalizeVersion(coreVersion);
   const res = proffie.setVersionCore(name, coreVersion);
   if (!res.ok) return res;
@@ -9053,7 +9053,7 @@ ipcMain.handle('versions:listDetails', async () => {
   // state it can render.
   //
   // Routed through _effectiveCoreFor rather than defaulting here, so the rule
-  // lives in one place and the value arrives normalised - `3.6` and `3.6.0`
+  // lives in one place and the value arrives normalized - `3.6` and `3.6.0`
   // otherwise reach the renderer as different strings and compare unequal.
   // Free: it does no I/O beyond the meta read and never touches the network.
   // (2026-08-15)
@@ -9638,7 +9638,7 @@ ipcMain.handle('sdcard:scanPath', (_, p) => sdCardDetect.assessPicked(p));
 ipcMain.handle('sdcard:listDir', (_, p) => sdCardDetect.listDir(p));
 // The volume a path sits on, for naming it on screen. A bare drive root reads as
 // "K:\\" in a sentence, which is the shortest and least identifiable thing we could
-// print about a card the user physically holds and has probably labelled. [B-403]
+// print about a card the user physically holds and has probably labeled. [B-403]
 // Read-only. Windows and macOS answer; anything else returns null.
 ipcMain.handle('sdcard:volumeInfo', async (_, p) => {
   try {

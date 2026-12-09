@@ -155,7 +155,7 @@ function _statQuiet(p) {
 // `parses` holding at 1 while `reuses` climbs is the whole assertion.
 //
 // The per-item compare is one IPC call each (the loop is in the renderer), so there is no
-// operation boundary here to summarise at - hence running totals rather than a final line.
+// operation boundary here to summarize at - hence running totals rather than a final line.
 //
 // No flag to arm, unlike the stall probe: an instrument you have to switch on is one you
 // find switched off on the day it matters. Cost is one line per compare.
@@ -239,7 +239,7 @@ function report(label) {
 // every test green because the in-place mutation was keeping the cache accidentally fresh.
 //
 // A clone per call is memory work. The thing it replaces is a 505 KB read and parse off a card
-// over USB, so this is cheap by several orders of magnitude and not worth optimising until
+// over USB, so this is cheap by several orders of magnitude and not worth optimizing until
 // measured. Points 2-4 of [B-173] are where the remaining cost actually is.
 function _copyOut(result) {
   if (!result || !result.manifest) return result;
@@ -455,8 +455,8 @@ function mergeItem(destDir, itemName, observed) {
   // already there. On a destination reached through the board's mass storage that is a write
   // cycle bought with no information.
   //
-  // The comparison is on the SERIALISED form because that is exactly what write() would
-  // put on disk. `files` is rebuilt sorted on every merge, so an unchanged item serialises
+  // The comparison is on the SERIALIZED form because that is exactly what write() would
+  // put on disk. `files` is rebuilt sorted on every merge, so an unchanged item serializes
   // identically - key order cannot drift and produce a false difference.
   // Returns TRUE when it skips: the caller asked for the manifest to say this, and it does.
   // Reporting false would read as a failure to record.

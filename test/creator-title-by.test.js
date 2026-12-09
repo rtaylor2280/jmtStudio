@@ -108,7 +108,7 @@ const FALLEN = [
        `got ${JSON.stringify(s.vendor)}`);
   }
 
-  // A creator the user already labelled, named in the readme, wins over the title line.
+  // A creator the user already labeled, named in the readme, wins over the title line.
   const learned = V.learnedVendorsFrom([{ uuid: 'a', meta: { vendor: OTHER } }]);
   const l = await detect({ 'README.txt': `FALLEN MASTER by ${NAME}\nThanks to ${OTHER} for the hum.` }, { learned });
   ok('a learned creator named in the readme wins over the title line', l.vendor === OTHER && l.matchType === 'learnedVendor',

@@ -131,7 +131,7 @@ ok('the file ends with a newline', out.text.endsWith('\n'));
 // ── Material the parser does not see as an entry ─────────────────────────────
 //
 // THIS IS THE CASE THAT BROKE THE FIRST IMPLEMENTATION, and it broke it invisibly.
-// `_parseStyleEntries` only recognises `using NAME =` at the start of a line. A library can
+// `_parseStyleEntries` only recognizes `using NAME =` at the start of a line. A library can
 // hold things that are NOT entries and that entries depend on — an alias template, a #define,
 // a mid-file include. The first cut built the output by collecting the kept blocks, so every
 // one of those was dropped... except when it happened to sit before the first entry, where it

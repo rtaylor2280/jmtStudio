@@ -16,7 +16,7 @@
 // one handle. On Windows a dismount needs an EXCLUSIVE VOLUME LOCK, so a single open handle
 // anywhere on the volume is the difference between a safe eject and a false "in use".
 //
-// NO BEHAVIOURAL TEST CAN REPLACE THIS ONE, WHICH IS THE WHOLE REASON IT IS A SOURCE GUARD.
+// NO BEHAVIORAL TEST CAN REPLACE THIS ONE, WHICH IS THE WHOLE REASON IT IS A SOURCE GUARD.
 // The race is decided by how fast the destination releases a handle. Every suite in this folder
 // copies to a local temp dir, where 'close' follows 'finish' fast enough that the wrong code
 // passes every time - which is exactly how the success side survived the cancel-side fix. The

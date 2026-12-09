@@ -96,7 +96,7 @@ check('notes end with where it came from', /From the Astral-Projection font's bl
 const fg = e.form(g[0].parsed, font('Skotos', 'Greyscale Fonts', 'proffie_blade_style.txt', { website: '' }));
 check('no Fett263 header: Source is the creator', fg.source === 'Greyscale Fonts' && fg.name === 'Skotos', JSON.stringify(fg));
 const jc = e.copyright(JAY);
-check('copyright lines are kept, the ProffieOS licence is not', jc.length === 1 && jc[0] === 'Copyright: Jerome Tremblay (JayDaloRian)', JSON.stringify(jc));
+check('copyright lines are kept, the ProffieOS license is not', jc.length === 1 && jc[0] === 'Copyright: Jerome Tremblay (JayDaloRian)', JSON.stringify(jc));
 const fj = e.form(j[0].parsed, font('Energy', 'JayDalorian', 'Energy style-2.txt', { copyright: jc }));
 check('a variant in the file name joins the name', fj.name === 'Energy2', fj.name);
 check("a readme's name is not a variant", e.form(b[0].parsed, font('OldGlory', 'X', 'README.txt')).name === 'OldGlory');
@@ -125,7 +125,7 @@ check('adding offers the Last used style', /_openAddFontStyle\(form, \(name\) =>
   && /updateEntryMeta\(\{ currentName: name, updates \}\)/.test(html) && /_sfDetailEdit\.lastUsedStyleName = styleName;/.test(html));
 check('the choice is in Settings with the other remembered choices',
   /\['setting-font-style-use', 'fontStyleAlwaysUse', 'ask'\],/.test(html) && /id="setting-font-style-use"/.test(html));
-check('already in the library: Add greyed with the reason on hover, and Use as Last used style only while a font lacks it',
+check('already in the library: Add grayed with the reason on hover, and Use as Last used style only while a font lacks it',
   /`Already in your Style Library as \$\{have\}\.`/.test(html) && !/sf-doc-viewer-style-status/.test(html) && /use\.style\.display = have && unpaired\.length \? '' : 'none';/.test(html)
   && /if \(_libraryStyleWithCode\(s\.parsed\.expr\)\) \{ _sfSyncDocAddLabel\(\); return; \}/.test(html)
   && /await _sfPairFontsWithStyle\(todo, have\);\s*_sfSyncDocAddLabel\(\);/.test(html)

@@ -70,7 +70,7 @@ ok('the export helper was found', caller.length > 0);
   // renderer could not know directory-from-file without a probe, and probing before a dialog is
   // the delay the click-acts-instantly rule forbids. The premise was false: the CALL SITES knew
   // all along - "Export folder…" passes a directory and says so in its own label. The fact just
-  // was not travelling.
+  // was not traveling.
   // So the click is still instant AND the renderer owns the picker: no probe, one property.
   ok('a single item needs no probe to choose its picker',
      /const _wantFolder = !!isDir && !asFile;/.test(caller)
@@ -79,7 +79,7 @@ ok('the export helper was found', caller.length > 0);
      'the caller supplies isDir, so no work happens between the click and the dialog');
 }
 
-// ── the backend honours a pre-picked destination ───────────────────────────
+// ── the backend honors a pre-picked destination ───────────────────────────
 {
   const handler = (() => {
     const i = mainJs.indexOf("ipcMain.handle('sfFile:export'");

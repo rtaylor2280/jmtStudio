@@ -7,7 +7,7 @@
 // returned ok and nothing could ever reclaim the manifest.
 //
 // MEASURED RATHER THAN IMAGINED, dev library 2026-10-16: 29 source folders, 30 manifests. The
-// orphan was two days old, so this was live behaviour and not historical debris.
+// orphan was two days old, so this was live behavior and not historical debris.
 //
 // Everything here runs against a temporary tree. Nothing reads or writes a real library.
 'use strict';

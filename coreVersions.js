@@ -15,7 +15,7 @@
  *
  *   1. Versions are published WITHOUT a patch component ("4.6", "3.6"), while
  *      arduino-cli installs them into directories named "4.6.0". Comparing the
- *      two as strings fails. Everything here normalises before comparing.
+ *      two as strings fails. Everything here normalizes before comparing.
  *
  *   2. The archive filename does not track the version. Version 4.6 downloads
  *      "v4.4.tar.gz" - both the url and archiveFileName say v4.4. So the
@@ -51,7 +51,7 @@ const PRE_1_8_CORE_VERSION = '4.6.0';
 //
 // The index publishes nine versions: 0.1, 0.1.1, 0.1.2, 0.1.3, 0.1.7, 1.0, 2.2, 3.6, 4.6. Listing
 // all of them would put six traps in a dropdown, so there is a floor, and where it sits is a
-// judgement rather than a fact.
+// judgment rather than a fact.
 //
 // 3.6 is the oldest core profezzorn names as a legitimate option - "3.6 has more bugs. If it works
 // for you, then feel free to use it." Everything below it predates ProffieOS 7 by a wide margin, and
@@ -85,9 +85,9 @@ const FETCH_TIMEOUT_MS = 8000;
 // stock one. It is the SAME version with a mark, never a new number: "4.6.0-jmt" is 4.6.0 plus the
 // fix, and 4.6.1 stays upstream's next release.
 //
-// The mark has to survive normalising. Parsing each part with parseInt alone turns "4.6.0-jmt"
-// into "4.6.0" with no error, and nearly every path in the app normalises first: a JMT pin would
-// read as stock everywhere, and canceling a JMT install would delete the stock 4.6.0 tree. So the mark is split off, the number normalised, and the mark put
+// The mark has to survive normalizing. Parsing each part with parseInt alone turns "4.6.0-jmt"
+// into "4.6.0" with no error, and nearly every path in the app normalizes first: a JMT pin would
+// read as stock everywhere, and canceling a JMT install would delete the stock 4.6.0 tree. So the mark is split off, the number normalized, and the mark put
 // back; every spelling ("4.6-jmt", "4.6.0-jmt.1", "4.6.0 JMT") lands on one form.
 const JMT_SUFFIX = '-jmt';
 const _JMT_RE    = /[\s-]+jmt(?:\.\d+)?\s*$/i;
@@ -164,7 +164,7 @@ function writeCache(userDataPath, versions, toolDeps) {
       JSON.stringify({ fetchedAt: new Date().toISOString(), versions, toolDeps: toolDeps || {} }, null, 2),
       'utf8'
     );
-  } catch { /* cache is an optimisation; a failed write must not break startup */ }
+  } catch { /* cache is an optimization; a failed write must not break startup */ }
 }
 
 // ── Index fetch ────────────────────────────────────────
@@ -192,7 +192,7 @@ function fetchIndexRaw() {
 }
 
 /**
- * Pull the published version strings out of a parsed index. Normalised on the
+ * Pull the published version strings out of a parsed index. Normalized on the
  * way out so callers never have to think about the two-part form again.
  */
 function extractVersions(index) {
@@ -378,7 +378,7 @@ function getHardwarePath(dataPath) {
 
 /**
  * The version a platform directory holds, as we track it. The directory name says the stock number
- * (a JMT tree keeps arduino-cli's own layout, "4.6"), so a JMT plugin is recognised by its
+ * (a JMT tree keeps arduino-cli's own layout, "4.6"), so a JMT plugin is recognized by its
  * platform.txt, where it is stamped "4.6.0-jmt.1" [B-668]. Anything else is its directory name.
  */
 function _dirVersion(hw, d) {
@@ -391,16 +391,16 @@ function _dirVersion(hw, d) {
 
 /**
  * The version string arduino-cli itself uses for an installed core, given the
- * normalised version we track internally. Returns null when it is not present.
+ * normalized version we track internally. Returns null when it is not present.
  *
  * These are NOT always the same string, and the difference is not cosmetic. The
  * proffieboard index publishes some versions with two parts and some with three:
  * 3.6 installs into a directory named `3.6`, while 4.6.0 installs into `4.6.0`.
- * We normalise to three parts everywhere so comparisons and sorting behave, but
- * a normalised string handed back to the CLI does not match what it has, and
+ * We normalize to three parts everywhere so comparisons and sorting behave, but
+ * a normalized string handed back to the CLI does not match what it has, and
  * `core uninstall proffieboard:stm32l4@3.6.0` silently removes nothing.
  *
- * So: normalised for our own reasoning, this for anything spoken to arduino-cli.
+ * So: normalized for our own reasoning, this for anything spoken to arduino-cli.
  * The directory name is the right source because arduino-cli created it, and the
  * JMT tree's own installed.json agrees with it. (2026-08-12)
  */
@@ -418,7 +418,7 @@ function installedVersionString(dataPath, version) {
 }
 
 /**
- * Which core versions are actually on disk, normalised. Directory names are the
+ * Which core versions are actually on disk, normalized. Directory names are the
  * only source here, which is fine because arduino-cli owns that layout, but see
  * isVersionInstalled for why a name alone is not enough to trust.
  */

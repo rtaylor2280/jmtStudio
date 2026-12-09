@@ -1,5 +1,5 @@
 'use strict';
-// A build gets the published catalogue, or it stops. Runs build/fetch-catalogue.js against a small
+// A build gets the published catalog, or it stops. Runs build/fetch-catalogue.js against a small
 // repo held in memory.
 
 const fs = require('fs');
@@ -60,11 +60,11 @@ const rejects = async (fn, re) => { try { await fn(); return false; } catch (e) 
   ok('a download that does not finish stops the build', await rejects(() => ensureCatalogue({ root: root(), log,
     get: async url => { if (url.endsWith(LOCKED_PATH)) return (await broken(url)).slice(0, 500); return broken(url); } }), /stopped/));
 
-  ok('an index without a catalogue stops the build', await rejects(() => ensureCatalogue({ root: root(), log,
+  ok('an index without a catalog stops the build', await rejects(() => ensureCatalogue({ root: root(), log,
     get: async () => JSON.stringify({ datasets: {} }) }), /stopped/));
 
   ok('the build runs this step', /"beforePack": "build\/fetch-catalogue\.js"/.test(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')));
 
-  console.log(failed ? `\n${failed} failure(s)` : '\nall build catalogue tests passed');
+  console.log(failed ? `\n${failed} failure(s)` : '\nall build catalog tests passed');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -88,7 +88,7 @@ try {
   writeSrc('mine', ['c.wav'], true);
   const hs = ci.libraryHashes(ud, { excludeSourceUuids: ['mine'] });
   check('a committed source counts, and says which source', hs.has('h-a.wav') && hs.get('h-a.wav').has('src:committed'), JSON.stringify([...hs.keys()]));
-  check('a staged source (no meta.json) does not: it is the card being analysed', !hs.has('h-b.wav'));
+  check('a staged source (no meta.json) does not: it is the card being analyzed', !hs.has('h-b.wav'));
   check('an excluded source does not: the single import\'s own', !hs.has('h-c.wav'));
 } finally {
   try { fs.rmSync(ud, { recursive: true, force: true }); } catch {}

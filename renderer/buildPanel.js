@@ -180,7 +180,7 @@ let _userChosenPortPath = null;   // the path they chose
 // preference order, no change to auto-select.
 //
 // NOTHING SHOWING IS NOT A CHOICE. If no port is selected we deliberately promote
-// nothing, so a board arriving later can still be picked up - behaviour it was confirmed is
+// nothing, so a board arriving later can still be picked up - behavior it was confirmed is
 // already correct and must not regress ("if no board was available at the time of compile
 // and one shows up... we can use that / we already do").
 function lockDisplayedPort() {
@@ -350,14 +350,14 @@ function _typeFlashHint(sdFlash) {
 // Reported on the Crucible (topic 7957) by a Steam Deck user who believed the flash was wiping
 // their SOUND FONTS. It is not - a flash never touches the SD card. What was on screen was
 // dfu-util's ERASE pass drawing a progress bar to 100% before the download bar: two
-// identical-looking bars back to back, the first labelled Erase.
+// identical-looking bars back to back, the first labeled Erase.
 //
 // THE CONDITION IS WHICH dfu-util IS BUNDLED, NOT WHICH OS. Measured 2026-09-26:
 //   · 0.9  (our Windows, and the Arduino package on ALL platforms) mentions erasing only as a
 //     verbose log line, "Erasing page size %i at address ...". No bar.
 //   · 0.11 (our mac + linux) draws a full `Erase [====] 100%` bar, same treatment as Download.
 // BOTH ERASE. Erasing before writing is how flash memory works; 0.11 simply narrates it. So this
-// is not a platform behaviour and must not be described to anyone as one.
+// is not a platform behavior and must not be described to anyone as one.
 // The platform test below is therefore a STAND-IN for "does this build ship 0.11" - true as
 // written, and the thing to re-check before trusting it is the bundled version, not the OS.
 function _platformFlashHint() {
@@ -455,7 +455,7 @@ async function initBuildPanel() {
       // with a startup race in it - and the failure was silent, so a real
       // download went unshown. A `downloading` phase happens only during a
       // plugin install, so it is sufficient on its own. `index` is deliberately
-      // excluded: that step is a small catalogue fetch and it is where an
+      // excluded: that step is a small catalog fetch and it is where an
       // offline attempt dies, which is the case that should NOT open a panel.
       // (2026-08-15)
       if (phase !== 'downloading') return;
@@ -768,7 +768,7 @@ async function initBuildPanel() {
 // dirty prompts. Preflight reads and searches the OS tree over IPC, so the window is long enough
 // to read as a dead click.
 //
-// It raises the app's busy overlay - the small centred card with the knight rider bar and one
+// It raises the app's busy overlay - the small centered card with the knight rider bar and one
 // line of text. Not the build modal: that one carries a log pane and an Abort, and during the
 // gates there is nothing to log and nothing to abort, so it renders as an empty terminal.
 //
@@ -1031,9 +1031,9 @@ async function doFlash() {
     return;
   }
 
-  // NOTE: do NOT add a pre-flight guard that refuses when the selected port is not a recognised
+  // NOTE: do NOT add a pre-flight guard that refuses when the selected port is not a recognized
   // Proffieboard. One was tried on 2026-08-14 and removed the same hour: a board we do not
-  // recognise but which DOES answer the 1200-bps touch reset - a clone, a future revision, a custom
+  // recognize but which DOES answer the 1200-bps touch reset - a clone, a future revision, a custom
   // build - is precisely the case ungating exists for, and a guard here refuses it before the reset
   // is ever sent. The attempt has to happen. Anything that reads as "we know this will fail"
   // belongs AFTER the attempt, where the touch reset has actually answered. (2026-08-14)
@@ -1843,7 +1843,7 @@ async function refreshPorts() {
     //
     // This branch runs when NO Proffieboard is detected, which is exactly when a
     // user is most likely to be choosing a port by hand - and it used to blank
-    // the selection unconditionally. The multi-board branch above has honoured
+    // the selection unconditionally. The multi-board branch above has honored
     // `manualPath` all along; this one never did, so a pick made here was
     // silently discarded by the next refresh. Since flashing was ungated, an
     // unrecognised port is now a legitimate choice and has to survive.
@@ -2040,7 +2040,7 @@ function updateUsbChangedIndicator() {
 // Two things can make the port worth a second look, and they share the existing `.field-changed`
 // red rather than inventing a second warning color.
 //
-// Flashing is no longer gated on the port being a recognised Proffieboard, so this is what replaces
+// Flashing is no longer gated on the port being a recognized Proffieboard, so this is what replaces
 // the block: the control is live, and it says plainly that we did not find a board here. Marking is
 // not refusing - the user may know better, and `flash()` resolves identity by serial number anyway.
 // (2026-08-14)
@@ -2786,7 +2786,7 @@ function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sour
       // compile, watcher-triggered flash) where the target wasn't frozen.
       // Never record an UNIDENTIFIED port as this config's last-flashed port. `_flashTargetPort` is
       // the board the resolver actually settled on, so it is always trustworthy; the fallback is
-      // live state, and since flashing is no longer gated on the port being a recognised
+      // live state, and since flashing is no longer gated on the port being a recognized
       // Proffieboard that fallback can now be something like COM3. Persisting it means the config
       // reopens pointed at a port no board will ever appear on, and the next flash sits waiting for
       // a connection that cannot happen. Better to record nothing than a wrong port. (2026-08-14)
@@ -2997,7 +2997,7 @@ function showMultiBoardSelect(proffieports) {
 }
 
 /**
- * Render a terminal status: first line emphasised, the rest muted beneath it.
+ * Render a terminal status: first line emphasized, the rest muted beneath it.
  *
  * Every summary already arrives as "what happened\nwhat to do", so the split is
  * structural and needs no knowledge of the message - it improves all of them,
@@ -3060,7 +3060,7 @@ function _withUserConfigName(text) {
   if (!text) return text;
   const el = document.getElementById('input-filename');
   const base = (el && el.value.trim()) || '';
-  // No name yet means the staging basename IS the name the user would recognise, so
+  // No name yet means the staging basename IS the name the user would recognize, so
   // there is nothing to substitute — the default in the filename field is my_config.
   if (!base) return text;
   const own = base.toLowerCase().endsWith('.h') ? base : `${base}.h`;
@@ -3070,7 +3070,7 @@ function _withUserConfigName(text) {
 
 // [B-289] An interrupted flash's next step depends on one thing: whether the board still has a port.
 // With one, flashing again is the step and Bootloader Mode the fallback; without one, the Flash button
-// is greyed, so Bootloader Mode is the only step offered. Redrawn as the port list changes while the
+// is grayed, so Bootloader Mode is the only step offered. Redrawn as the port list changes while the
 // message is up, since a board can take a moment to come back on its port.
 let _interruptedFlashBase = null;
 // In Bootloader Mode there is no port; the bootloader check below is what says the board is back.
@@ -3273,7 +3273,7 @@ const SERIAL_MAX_LINES = 1000;
 // so every shipped build since has logged a line to the console on every serial packet —
 // found 2026-10-05 when the noise buried the console we were debugging an import in.
 // Left in place rather than deleted because it is genuinely useful for the collapse/pause
-// behaviour it was written for; flip it to turn it back on for that, and off again after.
+// behavior it was written for; flip it to turn it back on for that, and off again after.
 const SERIAL_DEBUG = false;
 let _serialRxBytes = 0;
 // When the board last said anything, and what it has said since a reset was sent
@@ -4019,7 +4019,7 @@ function wireSerialMonitor() {
 
 // Single source of truth for whether Compile can run, and — the part that was
 // missing — WHY it can't. Compile has six independent preconditions and only one
-// of them (no file open) is evident from looking at the screen, so a greyed-out
+// of them (no file open) is evident from looking at the screen, so a grayed-out
 // button with no explanation leaves the user guessing. That is especially true
 // for a first-timer, whose most likely blocker is an OS version they never
 // noticed they had to choose.
@@ -4080,7 +4080,7 @@ function applyCompileButtonState() {
   if (!btn) return;
   const reason = compileBlockedReason();
   btn.disabled = !!reason;
-  // A cache answer that lands while the menu is open greys Compile; the menu goes with it rather
+  // A cache answer that lands while the menu is open grays Compile; the menu goes with it rather
   // than offering a build the button no longer allows. [B-466]
   if (btn.disabled && _closeCompileMenu) _closeCompileMenu();
   // A check in flight does not disable the button (that blinks it on every config switch); the
@@ -4667,7 +4667,7 @@ async function checkCacheForConfig(missStatus, opts) {
     // the check alone would leave the old claim standing, which is how the status
     // line kept promising a ready build over an empty selection. Narrowed to this
     // reason on purpose — the other !canCheck paths (+ New with no content or no
-    // FQBN yet) must keep their existing behaviour.
+    // FQBN yet) must keep their existing behavior.
     if (!hasVer && window._configOsVersionMissing && seq === _cacheCheckSeq) {
       compileSuccess = false;
       _currentBuildDir = null;

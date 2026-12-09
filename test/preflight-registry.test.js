@@ -2,7 +2,7 @@
  * The preflight registry itself.  [B-224]
  *
  * This tests the MECHANISM, not any particular check: that every check runs, that
- * one throwing cannot take the compile down, that "I cannot tell" is honoured as
+ * one throwing cannot take the compile down, that "I cannot tell" is honored as
  * silence, and that findings come back ordered with their severity attached.
  *
  * The individual checks have their own suites.

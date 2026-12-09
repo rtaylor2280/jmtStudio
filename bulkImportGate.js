@@ -30,7 +30,7 @@
 // is not: the progress modal already prevents two at once in practice, and REFUSING an export
 // because the gate thinks something is running would turn a cancellation bug into a "nothing
 // happens when I click export" bug. So exports pass { exclusive: false } and always get a token.
-// Import's behaviour is unchanged by default, which is what keeps its tests meaningful.
+// Import's behavior is unchanged by default, which is what keeps its tests meaningful.
 'use strict';
 
 function createGate(opts = {}) {

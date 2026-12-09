@@ -543,7 +543,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
       summary.failed.push({ src: src.relPath || src.absPath, reason: String(err && err.message || err) });
     }
   }
-  // Common folders: now imported as part of bulk (previously catalogued
+  // Common folders: now imported as part of bulk (previously cataloged
   // but skipped per v1 scope). Each folder lands in the common bucket via
   // the same importCommonFromFolder API the manual common-import flow
   // uses, so dedup-by-name and wav-presence checks apply identically.
@@ -736,7 +736,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         // card — tens of seconds in which Cancel set a flag nobody read. The modal closed, the work
         // carried on, and the gate stayed held, so the NEXT import was refused with "An import is
         // already running". Hit twice in testing: *"the import doesn't really cancel... still."*
-        // `shouldStop` is export's mechanism and `importSource` already honoured it in three
+        // `shouldStop` is export's mechanism and `importSource` already honored it in three
         // places along the hash/copy path — the single-source import door passes it, which is why
         // its cancel works. Bulk called the same function and left the argument off. The memory is
         // what found it: *"pretty sure we had the exact scenario before... on export?"*
@@ -1076,7 +1076,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         if (h && !seen.has(h)) seen.set(h, path.basename(w));
         // THE COUNT SPLITS WHERE THE ROWS ALREADY DID ([B-349]). `owned`
         // lumped library hits and same-card twins into one number the UI
-        // labelled "already in your library" — against the user's 3-track library
+        // labeled "already in your library" — against the user's 3-track library
         // it claimed 42. The per-row ownedIn distinction existed ([B-246]);
         // only the counter kept telling the lie.
         if (owned) {
@@ -1122,7 +1122,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   // AND IT IS WHAT MAKES THE CHECKBOXES SAFE TO LEAVE ALONE. Reported 2026-09-16: "shouldn't
   // they trade places if you reverse the selection? should they both state this if both
   // selected? we don't want to toggle between them if we're going to allow direct
-  // duplication... but we shouldn't be quiet about it either." Labelling both, always,
+  // duplication... but we shouldn't be quiet about it either." Labeling both, always,
   // answers all of it at once — nothing moves when a box is ticked, both boxes stay
   // independent, and the note can never go quiet, because it was never conditional on a
   // selection in the first place. The alternative is logic that has to decide when to
@@ -1320,7 +1320,7 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
   return { ok: true, name: made, sourceUuid: am.sourceUuid, besideOf: anchor.name };
 }
 
-// Creators the user has already labelled. Harvested ONCE PER RUN by the
+// Creators the user has already labeled. Harvested ONCE PER RUN by the
 // orchestrators below and threaded down, never per-source: it is a directory
 // walk over the whole source store, and a bulk run has hundreds of sources.
 function _learnedVendors(userData) {
@@ -1490,7 +1490,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // Persist vendor info onto the source meta (source of truth; projected onto
   // entries at read time). For structural matches we still apply the value AND
   // mark needsReview so the user can verify.
-  // A reviewed row's own Link wins, and a row cleared of the catalogue's stays clear.
+  // A reviewed row's own Link wins, and a row cleared of the catalog's stays clear.
   const _userLink = typeof src.guidedLinkUrl === 'string' ? src.guidedLinkUrl.trim() : null;
   const _storeLink = _userLink || (_userLink === null && !_carriedSource.linkUrl
     && (src.guidedStore || (!src.guidedName && src._enrich && src._enrich.catalogueStore))) || '';
@@ -1871,7 +1871,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
           let reason = null;
           if (compare.isFullyOwned(m)) {
             reason = 'already_in_library';
-          // A font the catalogue knows is its own release, so sharing sounds with a sibling is no question.
+          // A font the catalog knows is its own release, so sharing sounds with a sibling is no question.
           // The same font by either way in (have_it or version), not a raw share of sounds: the old
           // 75% containment bar flagged stock-sound fonts (a card's ObiWan4) as close matches. [B-643]
           } else if ((m.verdict === 'have_it' || m.verdict === 'version') && !(src._enrich && src._enrich.catalogueName)) {
@@ -1974,7 +1974,7 @@ function _pickFirstEffectWav(entries, base) {
 // text docs. fontWav/humWav/textFiles carry an absPath for folder sources
 // (renderer plays/reads them by disk path directly); zip sources get
 // fileName only for now (preview needs extraction — a later slice).
-// Runs with an empty library too: a first import is when the catalogue helps most.
+// Runs with an empty library too: a first import is when the catalog helps most.
 // A staged source has no meta yet, so it has no manifest to read: its sounds are hashed from the
 // staged tree, which is what a zip has been unpacked to by now.
 async function _stagedSoundRecords(dir, prefix = '') {

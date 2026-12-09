@@ -169,7 +169,7 @@ async function setup() {
 
   {
     console.log('a link failure still lands the file rather than losing it');
-    // The fallback matters more than the optimisation: a filesystem that will
+    // The fallback matters more than the optimization: a filesystem that will
     // not hardlink must cost space, never a missing sound. Simulated by copying
     // to a destination on another volume is not possible here, so this asserts
     // the weaker but checkable half — a source file that is genuinely absent

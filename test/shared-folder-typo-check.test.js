@@ -7,7 +7,7 @@
  * most-searched pain on the Crucible — 51 threads.
  *
  * THIS CLOSES A LIVE REGRESSION. [B-326] shipped 2026-09-06 and made a shared
- * folder recognised by POSITION rather than by being spelled "common" — correct,
+ * folder recognized by POSITION rather than by being spelled "common" — correct,
  * and the point of it. But an unrecognised name used to paint the preset red, which
  * was the wrong reason and a real signal, and B-012 was never built. So a
  * misspelled shared folder has been silent since. The entry said "ship them

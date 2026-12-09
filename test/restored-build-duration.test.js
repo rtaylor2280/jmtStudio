@@ -51,7 +51,7 @@ ok('it converts ms to seconds',
 
 ok('a missing stored duration becomes null, not undefined',
    /\(typeof _ms === 'number'\) \? Math\.round\(_ms \/ 1000\) : null/.test(buildPanel),
-   'undefined would re-enter the old behaviour through the back door');
+   'undefined would re-enter the old behavior through the back door');
 
 ok('the converted value is the second argument to the setter',
    /setCompiledTimestamp\(result\.metadata\.compiledAt, _dur,/.test(buildPanel),

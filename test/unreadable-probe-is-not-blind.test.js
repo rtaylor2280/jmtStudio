@@ -2,7 +2,7 @@
  * The readability probe must SEE a file it cannot read, and the obvious API does not.  [B-478]
  *
  * THIS IS A CONTROL TEST, NOT A FEATURE TEST. The feature is covered by
- * `backup-skips-unreadable.test.js`, which feeds the exporter a path and checks it is honoured.
+ * `backup-skips-unreadable.test.js`, which feeds the exporter a path and checks it is honored.
  * That test would pass just as happily if the probe could not detect anything at all, because it
  * supplies the path itself. This one supplies a file and asks the probe to FIND it.
  *

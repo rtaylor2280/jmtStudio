@@ -10,7 +10,7 @@
 // disk after an ordinary import.
 //
 // EVERY SOURCE HERE GETS AN ENTRY, because the app does. An entry-less source
-// is swept by cleanupOrphanSources on the next import — designed behaviour, and
+// is swept by cleanupOrphanSources on the next import — designed behavior, and
 // the first draft of this file imported bare sources and watched them vanish
 // between cases.
 'use strict';
@@ -149,7 +149,7 @@ async function importFont(userData, files, entryName) {
   }
 
   {
-    console.log('re-importing the identical bundle is still recognised as a duplicate');
+    console.log('re-importing the identical bundle is still recognized as a duplicate');
     // Linking must not disturb the dedup answer the import already gives.
     const userData = tmp('ud');
     const files = { 'A/hum.wav': wav('H'), 'A/swing1.wav': wav('S') };

@@ -403,15 +403,15 @@ function detectMultiBoardSiblings(childFolders, childFiles) {
     // was then offered as its own importable Proffie font - a CFX build landing
     // in a Proffie library.
     //
-    // So: when two or more siblings ARE labelled with a board and exactly one
-    // structural sibling is labelled with none, that unlabelled one is the
+    // So: when two or more siblings ARE labeled with a board and exactly one
+    // structural sibling is labeled with none, that unlabelled one is the
     // Proffie font. Only folders and inner zips count as structural siblings -
     // loose files are ignored, which also keeps a doc like
     // "FREE Sound Font For Proffie.txt" from being mistaken for a board folder.
     //
     // EXACTLY ONE, on purpose. Two unlabelled siblings is genuinely ambiguous
     // and guessing there would be worse than declining; the group is abandoned
-    // as before and the old behaviour applies.
+    // as before and the old behavior applies.
     const structural = [
       ...childFolders,
       ...childFiles.filter(f => /\.zip$/i.test(f.name)),

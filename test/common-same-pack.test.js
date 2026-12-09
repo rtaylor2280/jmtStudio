@@ -75,7 +75,7 @@ const VOICE = Array.from({ length: 20 }, (_, i) => `v${i}`);
   r = C.forgetCommonAlias(ud, a.uuid, 'COMMON');
   check('forget removes one, any case', r.ok && r.changed && JSON.stringify(C.getCommon(ud, a.uuid).meta.aliases) === '["Ezra"]');
 
-  console.log('5b. a card common carrying OS clutter is still recognised (renamed, too)');
+  console.log('5b. a card common carrying OS clutter is still recognized (renamed, too)');
   const cardC = pack(tmp('cardc'), Array.from({ length: 20 }, (_, i) => `x${i}`), { 'desktop.ini': '[.ShellClassInfo]' });
   fs.writeFileSync(path.join(cardC, 'common', 'Thumbs.db'), 'x');
   const cls = C.classifyIncomingCommon(ud, cardC);

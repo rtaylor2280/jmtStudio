@@ -236,7 +236,7 @@ const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
     /id="modal-confirm-lead"[^>]*><\/button>\s*<button class="modal-btn-cancel" id="modal-confirm-cancel"/.test(html)
     && /leadBtn\.onclick\s*=\s*\(\) => cleanup\('lead'\)/.test(html));
   // [B-664] The SD Export dialog's config box opens as it was left: the tick is remembered, and
-  // only while a config is open (a greyed box the user could not touch saves nothing).
+  // only while a config is open (a grayed box the user could not touch saves nothing).
   check('SD Export remembers the config box as it was left, only with a config open',
     /if \(_cfgOpen\) \{ try \{ await window\._sfSdSetConfigChoice\(_dlg\.cfg \? 'always' : 'never'\); \} catch \{\} \}/.test(html));
   check('an image copied in the app keeps its name on Paste; a clipboard image is named after the item',

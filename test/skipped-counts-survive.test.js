@@ -75,7 +75,7 @@ function ok(name, cond, extra) {
   ok('the row is still rendered from it',
      /if \(_owned\)\s+rows\.push\(\['Already in your library \(skipped\)', _owned\]\);/.test(html));
 
-  // Behaviour, not shape: run the real expression against the states that occur.
+  // Behavior, not shape: run the real expression against the states that occur.
   const rowValue = (st) => Math.max(st.owned || 0, st.duplicate || 0);
   ok('ownership pass ran: owned already includes the duplicates',
      rowValue({ owned: 3, duplicate: 1 }) === 3,

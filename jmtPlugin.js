@@ -14,7 +14,7 @@
  *
  * THE TREE. "<root>/4.6.0-jmt" is a complete arduino-cli data directory of its own:
  *   - the platform directory is a real COPY (66 MB) with the fixed libraries swapped in and
- *     platform.txt stamped "4.6.0-jmt.1", which is how coreVersions recognises it;
+ *     platform.txt stamped "4.6.0-jmt.1", which is how coreVersions recognizes it;
  *   - the compiler it depends on (about 1.4 GB) is HARD-LINKED to the stock tree's files: no second
  *     copy, and if the stock tree is ever removed anyway the links keep the data, so the JMT plugin
  *     keeps building. Only a compiler verified file for file against the official release is ever
@@ -189,8 +189,8 @@ function createJmtTree({ base, baseTree, jmtTree, resourcesPath, onLog = () => {
       libs: Object.fromEntries(Object.entries(libs).map(([k, v]) => [k, v.jmt])),
     }, null, 2));
 
-    // Verify before it becomes visible: recognised as the JMT version, and carrying OUR libraries.
-    if (!coreVersions.isVersionInstalled(tmp, version)) throw new Error('the new plugin is not recognised');
+    // Verify before it becomes visible: recognized as the JMT version, and carrying OUR libraries.
+    if (!coreVersions.isVersionInstalled(tmp, version)) throw new Error('the new plugin is not recognized');
     for (const [lib, want] of Object.entries(libs)) {
       if (sha256(path.join(hwDst, 'system', 'STM32L4xx', 'Lib', lib)) !== want.jmt) throw new Error(`${lib} did not copy correctly`);
     }

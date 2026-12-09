@@ -307,7 +307,7 @@ function writeCommonReadme(userData, uuid, destDir) {
   // A rename (or the older a_<Name>.txt filename) would otherwise leave a stale
   // marker behind. Detection is by BODY, never by filename, so old-format
   // markers migrate automatically on the next export. Only ever remove a file we
-  // recognise as ours — never anything the user put here.
+  // recognize as ours — never anything the user put here.
   try {
     for (const e of fs.readdirSync(filesDir, { withFileTypes: true })) {
       if (!e.isFile() || !e.name.toLowerCase().endsWith('.txt') || e.name === fileName) continue;
@@ -450,7 +450,7 @@ async function _importCommonAsSource(userData, sourcePath, name, onProgress, sho
   // would break that, which is what test/common-import-reused-savings.test.js asserts.
   //
   // So the DOOR keeps building, and a caller that has a user to ask opts in. Only the UI
-  // passes this; every programmatic caller keeps the behaviour it had.
+  // passes this; every programmatic caller keeps the behavior it had.
   //
   // NOTHING HAS BEEN CREATED YET at this point - the dedup short-circuits before any source
   // directory is written and the working copy is built below - so there is nothing to undo.
@@ -1885,7 +1885,7 @@ function _commonLibRecords(userData, uuid, libDir, libFilter, signals) {
 }
 
 // and never past it.
-// `shouldStop` HONOURED 2026-09-24 [B-420], for the same reason as its twin in
+// `shouldStop` HONORED 2026-09-24 [B-420], for the same reason as its twin in
 // soundFontEntries: this is a pure READ that hashes 200+ files off a card, and a cancel during the
 // conflict scan used to wait for all of them.
 async function commonMatchesAt(userData, uuid, destDir, targetName = 'common', shouldStop = null) {
@@ -2035,7 +2035,7 @@ async function exportCommonAsZip(userData, uuid, destPath, onBytes = null, opts 
     // (Reported, 2026-09-19: "does this but then disappears like nothing happened".)
     //
     // Clean up the same way the archiver path does, so a failed export never leaves a
-    // .partial behind - it is the one artefact that would consume the space that just ran
+    // .partial behind - it is the one artifact that would consume the space that just ran
     // out. The backup writer already had `ws.on('error', reject)`; this writer was copied
     // from it and lost that line. [B-203]
     ws.on('error', (err) => {
@@ -2096,7 +2096,7 @@ async function exportCommonAsZip(userData, uuid, destPath, onBytes = null, opts 
       try { fs.renameSync(partialPath, destPath); }
       catch (err) {
         try { fs.unlinkSync(partialPath); } catch {}
-        return done({ ok: false, error: `Cannot finalise: ${err.message}` });
+        return done({ ok: false, error: `Cannot finalize: ${err.message}` });
       }
       done({ ok: true, path: destPath, name: packName, refused });
     });
@@ -2131,7 +2131,7 @@ async function exportCommonAsZip(userData, uuid, destPath, onBytes = null, opts 
 
 // `targetName` is the folder to CREATE on the card. Its three siblings
 // (commonFolderExistsAt, readCommonMarkerAt, commonMatchesAt) have taken this
-// parameter all along; only the write hardcoded the name, so a config organised
+// parameter all along; only the write hardcoded the name, so a config organized
 // around "MC" was checked against MC and then written as common. [B-326]
 async function exportCommonToFolder(userData, uuid, destDir, mode = 'rename', onBytes = null, targetName = 'common', opts = {}) {
   // [B-402] What this export learned, handed back for the caller's single terminal write.

@@ -482,7 +482,7 @@ function _vpRenderDetail(v) {
 // for them. Module scope because BOTH install paths paint them now: one started
 // from the dropdown here, one started by ensureCore at startup. Same work, so
 // the same labels and the same moving bar. (2026-08-15)
-// Local three-part normaliser. The panel cannot require coreVersions, and
+// Local three-part normalizer. The panel cannot require coreVersions, and
 // `3.6` vs `3.6.0` from two different senders would otherwise never match.
 // Keeps a JMT mark, as the main process does: "4.6-jmt" -> "4.6.0-jmt" [B-668].
 const coreVersions_normalize = v => {
@@ -622,7 +622,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
   if (sel && window._coreInstallInFlight) sel.disabled = true;
 
   // Runs the download and owns the whole visible arc of it. Shared by the auto
-  // path and the button so there is one behaviour, not two that drift.
+  // path and the button so there is one behavior, not two that drift.
   async function doInstall(pinned, revertTo = null) {
     // One at a time, whatever the entry point. The select is locked while an
     // install runs, but this function is also reached from the Install button
@@ -803,7 +803,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
       //
       // The button went for a plainer reason: it was never the thing that got a
       // plugin onto the machine. Installs fire on their own - when the pin
-      // changes, at startup, and again the next time the toolchain initialises,
+      // changes, at startup, and again the next time the toolchain initializes,
       // which is what quietly fixes it when a connection comes back. The button
       // duplicated all of that and only ever appeared in the window where it
       // could not work.
@@ -1188,7 +1188,7 @@ function _vpUpdateLinkPropBtn() {
   const eligible = !!_vpViewerProp && !!(window.isConfigOpen && window.isConfigOpen());
   btn.style.display = eligible ? '' : 'none';
   // Already this config's prop (the Prop dropdown says so, for the version it builds with):
-  // shown but greyed, so it still says which prop is in use rather than vanishing.
+  // shown but grayed, so it still says which prop is in use rather than vanishing.
   const name = eligible ? _vpViewerProp.filePath.split('/').pop() : '';
   const linked = eligible && _vpIsLinkedProp(name, _vpViewerProp.versionName);
   btn.disabled = !!linked;
@@ -1379,7 +1379,7 @@ function _vpCloseCtxMenus() {
 //
 // NO CONFIRM DIALOGS ANYWHERE IN HERE, by design. The destination ROW says what
 // it will do - "(replaces)", "(different major)" - so picking it IS the consent. A
-// confirm interrupts after the decision and asks you to make it twice; a labelled
+// confirm interrupts after the decision and asks you to make it twice; a labeled
 // row tells you while you are still choosing. Nothing may be replaced by a row that
 // did not say it replaces.
 function _vpAttachPropCtxMenu(row, filePath, fileName, versionName) {
@@ -1412,7 +1412,7 @@ function _vpAttachPropCtxMenu(row, filePath, fileName, versionName) {
       // Same rule as Delete below: the menu is on this file, so it does not name it.
       // This item predates [B-446] and read "Link scorpio.h as this config's prop".
       if (_vpIsLinkedProp(fileName, versionName)) {
-        // Shown greyed, like the viewer's button, so it still says which prop is in use.
+        // Shown grayed, like the viewer's button, so it still says which prop is in use.
         mkItem(`\u{1F517} Already this config's prop`, { cls: 'disabled' }, null);
       } else {
         mkItem(`\u{1F517} Link as this config's prop`, null, () => {

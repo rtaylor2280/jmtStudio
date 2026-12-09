@@ -15,7 +15,7 @@
 //      the 26 free fonts.
 //
 // The row EARNS its place beside the learned-vendor layer rather than
-// duplicating it: learned matching only fires after the user has labelled this
+// duplicating it: learned matching only fires after the user has labeled this
 // creator by hand, and is deliberately a suggestion. This row makes it a content
 // match on a first-ever import. See test/learned-vendor-match.test.js.
 //

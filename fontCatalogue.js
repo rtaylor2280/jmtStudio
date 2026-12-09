@@ -1,6 +1,6 @@
-// Identifies a font by its sounds against the catalogue that ships with the app.
+// Identifies a font by its sounds against the catalog that ships with the app.
 //
-// The percentage is how many of the catalogue font's sounds were found, so sounds someone added
+// The percentage is how many of the catalog font's sounds were found, so sounds someone added
 // never count against a match. Thresholds come from measuring how much fonts really share: two
 // fonts from different sources never passed 53%, and two creators never passed 9%.
 
@@ -143,7 +143,7 @@ function current() {
 }
 // Which file to load from, when a newer copy than the shipped one is kept.
 function useFile(file) { _file = file; _current = null; }
-// A newer catalogue, taking effect for the next font identified.
+// A newer catalog, taking effect for the next font identified.
 function setData(data) { _current = new FontCatalogue(data); }
 
 // A match past the line beats whatever the files said. A suggestion never replaces a creator the

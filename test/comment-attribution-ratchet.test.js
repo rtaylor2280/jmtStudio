@@ -39,9 +39,9 @@ const { execSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 
-// THE NAME IS LEGITIMATE IN EXACTLY ONE PLACE: a copyright or licence line, which is supposed
+// THE NAME IS LEGITIMATE IN EXACTLY ONE PLACE: a copyright or license line, which is supposed
 // to say who owns the work. Matched by the surrounding words rather than by file, so moving the
-// licence does not quietly widen the exemption.
+// license does not quietly widen the exemption.
 const LEGITIMATE = /copyright|all rights reserved|shall \w+ \w+ be liable/i;
 
 // Attribution, not pronouns in general. "the user clicked" is ordinary engineering prose; "he
@@ -101,7 +101,7 @@ ok(`the scan reached the source: ${files.length} files, ${commentLines.toLocaleS
    'too little was read for a clean result to mean anything - the file list or the comment test '
    + 'is broken, not the codebase');
 
-// ZERO, not a baseline. Unlike the em-dash ratchet there is no judgement call here and nothing
+// ZERO, not a baseline. Unlike the em-dash ratchet there is no judgment call here and nothing
 // worth keeping, so the bar is the whole rule rather than "no worse than today".
 ok(`no attribution in code comments: ${hits.length}`, hits.length === 0,
    `${hits.length} found. Keep the fact, the date and the quoted rule; drop who said it.\n       `
@@ -126,7 +126,7 @@ for (const planted of [
 {
   const legit = " const CREDIT = '// Copyright 2026 Someone Name';";
   ok('and a copyright line is exempt', LEGITIMATE.test(legit),
-     'the exemption is what keeps the licence text from failing this forever');
+     'the exemption is what keeps the license text from failing this forever');
 }
 
 console.log(`\ncomment-attribution-ratchet: ${fail ? fail + ' FAILED, ' : 'all '}${pass} passed`);

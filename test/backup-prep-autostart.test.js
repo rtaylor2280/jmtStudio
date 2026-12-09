@@ -53,7 +53,7 @@ console.log('backup-prep-autostart');
      /onPrepCancel = \(\) => \{[\s\S]{0,200}prepModal\.classList\.remove\('active'\)/.test(win),
      'nothing is written during the survey, so there is nothing to wait for');
   // Matches the GUARD, not the exact statement after it — a temporary diagnostic inside the
-  // branch is not a behaviour change, and an assertion that goes red for one is pinning
+  // branch is not a behavior change, and an assertion that goes red for one is pinning
   // punctuation rather than intent.
   ok('and the discarded result never reaches a dialog',
      /if \(prepCanceled\)[^\n]*return;/.test(win),
@@ -115,7 +115,7 @@ ok('the sentence names no number, so it never disagrees with the count on the bu
 // ── 6. The words match the code ─────────────────────────────────────────────
 // An instruction that does not work is worse than no instruction: the user follows it, nothing
 // happens, and they conclude the app is broken. This assertion has now been rewritten TWICE as the
-// behaviour changed under it — first "move the mouse" when only clicks were listened for, then
+// behavior changed under it — first "move the mouse" when only clicks were listened for, then
 // "click anywhere" once nothing pauses the countdown at all. Both times the copy was the thing
 // lagging behind the code, which is the whole reason it is pinned here.
 ok('the copy names no canceling gesture that does not exist',

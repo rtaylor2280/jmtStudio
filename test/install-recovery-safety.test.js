@@ -47,7 +47,7 @@ function ok(name, cond, extra) {
      'both callers of Store.delete threw without it');
 
   // Reimplemented here rather than imported: main.js pulls in Electron at require
-  // time. The method is six lines and the behaviour that matters is observable.
+  // time. The method is six lines and the behavior that matters is observable.
   const tmp = path.join(process.env.TEMP || '/tmp', `b299-${process.pid}.json`);
   const Store = {
     _path: tmp,

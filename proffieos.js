@@ -718,7 +718,7 @@ function importProp(versionName, sourcePath, opts) {
   if (!/\.h$/i.test(file)) {
     return { ok: false, error: 'A prop must be a .h header file.' };
   }
-  // Defence in depth against a chosen path carrying separators in its basename.
+  // Defense in depth against a chosen path carrying separators in its basename.
   if (file !== path.basename(file) || /[\\/]/.test(file)) {
     return { ok: false, error: 'That file name cannot be used.' };
   }

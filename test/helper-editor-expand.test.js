@@ -53,7 +53,7 @@ const area = els['styles-helper-editor-area'];
 const esc = () => { let prevented = false; const e = { key: 'Escape', defaultPrevented: false, preventDefault: () => { prevented = true; } };
   (docListeners.keydown || []).forEach(f => f(e)); return prevented; };
 
-console.log('2. behaviour');
+console.log('2. behavior');
 api._expandHelperEditor(); flush();
 check('nothing open in the panel: expand does nothing', !api._helperEditorExpanded() && area.parent === els['styles-helpers-panel']);
 area.classList.add('active'); flush();

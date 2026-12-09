@@ -1,6 +1,6 @@
 /**
- * The catalogue fills in past 70%, suggests below that, and never lets a small add-in or a
- * wrong creator win. The percentage counts the catalogue font's sounds, so extras cost nothing.
+ * The catalog fills in past 70%, suggests below that, and never lets a small add-in or a
+ * wrong creator win. The percentage counts the catalog font's sounds, so extras cost nothing.
  *
  * Run: node test/font-catalogue.test.js
  */
@@ -67,10 +67,10 @@ ok('a suggestion fills a gap as a suggestion', mergeDetection({ vendor: null }, 
 ok('a suggestion carries no store link', mergeDetection({ vendor: null }, hint).catalogue.store === '');
 ok('no match changes nothing', mergeDetection(named, { byPath: {}, best: null }).vendor === 'From the readme');
 
-ok('an empty catalogue matches nothing', new FontCatalogue(null).identify(big) === null);
+ok('an empty catalog matches nothing', new FontCatalogue(null).identify(big) === null);
 if (shipped && plain) {
-ok('the shipped catalogue is the locked one', shipped.schema === require('../catalogueLock').SCHEMA && !shipped.creators);
-ok('the catalogue has no personal share links',
+ok('the shipped catalog is the locked one', shipped.schema === require('../catalogueLock').SCHEMA && !shipped.creators);
+ok('the catalog has no personal share links',
   !JSON.stringify(plain).match(/drive\.google|dropbox\.com/));
 const full = new FontCatalogue(shipped);
 const fonts = plain.creators.flatMap(c => c.fonts);
@@ -95,7 +95,7 @@ ok('the shipped fonts recognize themselves', right >= fonts.length - 1, `${right
   const creator = JSON.parse(built.files.get('fonts/creators/maker.json'));
   ok('a font carries its tags and free', creator.fonts[0].tags[0] === 'Darth Vader' && creator.fonts[0].free === true);
   ok('a font with neither carries neither', !('tags' in creator.fonts[1]) && !('free' in creator.fonts[1]));
-  ok('the catalogue with both is usable', catalogueProblem(built.data) === null, catalogueProblem(built.data));
+  ok('the catalog with both is usable', catalogueProblem(built.data) === null, catalogueProblem(built.data));
   ok('bad tags are refused', catalogueProblem({ ...built.data, creators: [{ ...built.data.creators[0], fonts: [{ ...built.data.creators[0].fonts[0], tags: 'Darth Vader' }] }] }) !== null);
   const fc = require('../fontCatalogue');
   const e = { fontCount: 1 };
@@ -111,5 +111,5 @@ ok('bulk reads a staged source from its tree: it has no manifest yet', /_stagedS
 ok('bulk looks in the folders the fonts were found in, inner zips included', /identifySource\(records, paths\)/.test(bulk) && /\.zip!/.test(bulk) && /out\.candidatePaths = /.test(bulk));
 ok('quick import takes the demo, and a reviewed row keeps what the row says', /!src\.guidedName && src\._enrich && src\._enrich\.catalogueDemo/.test(bulk));
 
-console.log(failed ? `\n${failed} failure(s)` : '\nall font catalogue tests passed');
+console.log(failed ? `\n${failed} failure(s)` : '\nall font catalog tests passed');
 process.exit(failed ? 1 : 0);

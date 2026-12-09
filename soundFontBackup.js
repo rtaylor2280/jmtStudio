@@ -955,7 +955,7 @@ async function exportBackup({
               //     entry  -> library/<id>          common -> common/<id>/files
               //     source -> sources/<id>/source   sharedTracks -> sharedTracks
               // So strip the top-level segment, and for source/common the store's own
-              // subdirectory too. _sfImpoundRefusals already honours a per-record
+              // subdirectory too. _sfImpoundRefusals already honors a per-record
               // _kind/_id, so a whole-library batch needs nothing new on the renderer.
               const _relFromRoot = path.relative(root, fileAbs).split(path.sep).join('/');
               const _segs = _relFromRoot.split('/');
@@ -1227,7 +1227,7 @@ async function exportBackup({
   const _abortGates = [];
   let canceled = false;
   // Mark a SYNCHRONOUS span for the stall probe without changing what it does. Each inner
-  // try/catch below is left exactly where it was, so behaviour is identical with the probe
+  // try/catch below is left exactly where it was, so behavior is identical with the probe
   // armed or not. [B-478]
   const _span = (label, fn) => {
     stallProbe.begin(label);
@@ -1242,7 +1242,7 @@ async function exportBackup({
     // blocking - and points at something synchronous in here. Three steps, three labels, so
     // the next cancel names the one that blocks instead of anyone reasoning about it.
     // Note this path has already been tuned once: the gate release below is [B-420]'s fix for
-    // a cancel that took minutes. This is a different span inside a path someone optimised.
+    // a cancel that took minutes. This is a different span inside a path someone optimized.
     //
     // *** RELEASE EVERY PENDING GATE FIRST. [B-420, 2026-09-21]
     // The dispatch loop may be parked on a bucket gate that only the archiver can resolve,
@@ -1753,7 +1753,7 @@ async function exportBackup({
 
     // Bucket-by-bucket archive order. For sources and sharedTracks the
     // whole bucket is walked at once (one archive.directory call) since
-    // they're aggregate-labelled — interleaving within them doesn't
+    // they're aggregate-labeled — interleaving within them doesn't
     // affect the user-facing counter. For library and common, each
     // top-level item is added separately so the per-item label stays
     // stable on one font / folder while its files stream through, then
@@ -2093,10 +2093,10 @@ async function exportBackup({
 // THE RULE, 2026-09-17, and it is absolute: "When we backup/import/merge it can't duplicate a
 // file. No duplicates ever." The scenario is what this has to pass: back up, delete a track, add
 // that same track to a FONT instead, then merge the backup back in. Those bytes are already in the
-// library — inside the font — so the restore must recognise them and link, never write a copy.
+// library — inside the font — so the restore must recognize them and link, never write a copy.
 //
 // THIS MODULE HAD ZERO CONTENT-INDEX REFERENCES. [B-399]'s entry described the mechanism
-// without naming it as a problem: merge "materialises items by raw extraction". Raw extraction
+// without naming it as a problem: merge "materializes items by raw extraction". Raw extraction
 // cannot know what the library already holds.
 //
 // AND THE SECOND HALF IS THE BIGGER WIN. Measured on a real backup: 18,465 wav entries, 5,649
@@ -2658,11 +2658,11 @@ async function applyReplace({
     }
 
     // Group files by bucket and (where useful) by top-level item.
-    // Sources and sharedTracks are AGGREGATE-labelled: each source is
+    // Sources and sharedTracks are AGGREGATE-labeled: each source is
     // just source.zip + meta.json so a "1 of 2 files" per-source label
     // would be noise, and each shared track is a single file so per-
-    // item labelling is meaningless. Library and common are PER-ITEM
-    // labelled: each font / common folder has many files and the
+    // item labeling is meaningless. Library and common are PER-ITEM
+    // labeled: each font / common folder has many files and the
     // user wants the current font name on screen as the work
     // progresses.
     //
@@ -3622,7 +3622,7 @@ async function applyMerge({
   }
 
   // Group user-chosen work items by bucket for the phased extract
-  // below. Each bucket's progress is labelled per the user's mental
+  // below. Each bucket's progress is labeled per the user's mental
   // unit — sources/sharedTracks aggregate ("Source Files X of Y"),
   // library/common per-item ("Ahsoka Files X of Y").
   const workByBucket = { sources: [], library: [], common: [] };
@@ -3747,7 +3747,7 @@ async function applyMerge({
   // rows this entry is about. Per item, by identity, or not at all.
   //
   // AND WITHOUT IT, A MERGED FONT IS PERMANENTLY INVISIBLE TO OWNERSHIP. Merge
-  // materialises items by raw zip extraction — no entry creation, no hash recompute — so
+  // materializes items by raw zip extraction — no entry creation, no hash recompute — so
   // nothing on this path would ever write one, and nothing anywhere rebuilds them. This is
   // the one part of [B-399] that reaches a user who never restored anything.
   //

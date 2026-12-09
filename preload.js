@@ -556,7 +556,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   ejectMedia:            (params)     => invoke('media:eject', params),
   isMediaPresent:        (params)     => invoke('media:present', params),
   // Per-OS words, asked for once. So a Mac build never says "Windows", and a message that
-  // describes a Windows-only BEHAVIOUR (the drive letter that stays behind) is absent rather
+  // describes a Windows-only BEHAVIOR (the drive letter that stays behind) is absent rather
   // than translated. See media:vocabulary in main.js.
   // Returns { mountPath, label } or null. Null is the platform saying "nothing to eject here",
   // which is how the renderer avoids owning any opinion about what a volume path looks like.
