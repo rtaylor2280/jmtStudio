@@ -30,6 +30,11 @@
   .undo { background: var(--jmt-blue); color: #ffffff; border: 1px solid #036bb8; border-radius: 4px;
     padding: 3px 10px; font: inherit; cursor: pointer; }
   .undo:hover { background: #036bb8; }
+  /* A row with its own action (a caught style [B-756]): Cancel is the app's secondary button, the
+     action the primary one, on the right. */
+  .undo.secondary { background: transparent; color: var(--c-text); border-color: var(--c-border-heavy); }
+  .undo.secondary:hover { background: var(--c-value-bg); }
+  .btns { display: flex; gap: 8px; }
   /* A save still in progress: the label without its ellipsis, the dots animated (index.html's .busy-dots). */
   @keyframes busy-dots {
     0%,     24.9% { clip-path: inset(0 100%  0 0); }
@@ -58,7 +63,7 @@
   const toast = document.getElementById('toast');
   window.linkPicks.onUpdate(({ rows, toast: msg, light }) => {
     document.documentElement.classList.toggle('light', !!light);
-    rowsEl.replaceChildren(...rows.map(({ key, label, hint, value, undo, pending }) => {
+    rowsEl.replaceChildren(...rows.map(({ key, label, hint, value, undo, undoText, act, pending }) => {
       const row = document.createElement('div');
       row.className = 'row';
       const l = document.createElement('div');
@@ -70,13 +75,22 @@
       v.textContent = value;
       v.title = value;
       const u = document.createElement('div');
+      u.className = 'btns';
       if (undo) {
         const b = document.createElement('button');
-        b.className = 'undo';
-        b.textContent = 'Undo';
+        b.className = act ? 'undo secondary' : 'undo';
+        b.textContent = undoText || 'Undo';   // a caught style is canceled, not undone [B-756]
         b.title = undo;
         b.addEventListener('click', () => window.linkPicks.undo(key));
         u.append(b);
+      }
+      if (act) {
+        const a = document.createElement('button');
+        a.className = 'undo';
+        a.textContent = act.text;
+        if (act.title) a.title = act.title;
+        a.addEventListener('click', () => window.linkPicks.act(key));
+        u.append(a);
       }
       row.append(l, v, u);
       return row;

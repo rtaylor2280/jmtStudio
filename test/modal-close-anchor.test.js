@@ -171,7 +171,7 @@ function isChooser(b) {
 }
 const choosers = blocks.filter(isChooser);
 
-const EXPECTED = ['modal-new-config', 'modal-create-styles', 'modal-sf-common-import-chooser'];
+const EXPECTED = ['modal-new-config', 'modal-create-styles', 'modal-sf-common-import-chooser', 'modal-get-styles-chooser'];
 ok('the set of Cancel-less choosers is unchanged',
    choosers.length === EXPECTED.length && choosers.every(c => EXPECTED.includes(c.id)),
    `found: ${choosers.map(c => c.id).join(', ') || '(none)'} — expected: ${EXPECTED.join(', ')}. `

@@ -400,6 +400,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('appBrowser:lock', h);
   },
   appBrowserFront: () => ipcRenderer.send('appBrowser:front'),
+  // A style builder in the in-app browser; closing it hands back the style copied there. [B-756]
+  styleBuilderOpen:      (params)     => invoke('styleBuilder:open', params),
+  onStyleBuilderClosed: (cb) => {
+    const h = (_e, p) => cb(p);
+    ipcRenderer.on('styleBuilder:closed', h);
+    return () => ipcRenderer.removeListener('styleBuilder:closed', h);
+  },
   onLinkCaptureUndo: (cb) => {
     const h = (_e, p) => cb(p);
     ipcRenderer.on('linkCapture:undo', h);

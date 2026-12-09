@@ -6994,6 +6994,130 @@ ipcMain.handle('linkCapture:close', () => {
   return { ok: true };
 });
 
+// ── A style builder in the in-app browser [B-756] ──
+// While it is open the clipboard is watched. A copied style puts up the blue bar ("Style",
+// with the time it was copied, Cancel and Add Style); a newer copy closes that bar and opens a fresh one.
+// Closing the browser hands the caught style to the app, which opens Add Style with it pasted.
+// After Cancel, or with nothing caught, closing does nothing. Only copies made after the
+// browser opened count.
+let _styleBuilder = null;
+ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
+  const { session, clipboard } = require('electron');
+  const { looksLikeStyle } = require('./styleClip');
+  if (!url || !/^https?:\/\//i.test(url)) return { ok: false };
+  if (_styleBuilder && !_styleBuilder.isDestroyed()) {
+    _styleBuilder.loadURL(url).catch(() => {});
+    if (title) _styleBuilder.setTitle(title);
+    _styleBuilder.show();
+    _styleBuilder.focus();
+    return { ok: true };
+  }
+  const ses = session.fromPartition('persist:jmt-stylebuilder');
+  let bounds = { width: 1040, height: 780 };
+  try {
+    if (win && !win.isDestroyed()) {
+      const p = win.getContentBounds();
+      const width = Math.round(Math.max(Math.min(p.width - 64, 760), Math.min(1500, p.width * 0.8)));
+      const height = Math.round(Math.max(Math.min(p.height - 64, 640), Math.min(1000, p.height * 0.85)));
+      bounds = { width, height, x: Math.round(p.x + (p.width - width) / 2), y: Math.round(p.y + (p.height - height) / 2) };
+    }
+  } catch {}
+  const bw = new BrowserWindow({
+    parent: win, ...bounds, title: (typeof title === 'string' && title) || 'Copy a style to bring it into JMT Studio',
+    autoHideMenuBar: true, ...WINDOW_ICON,
+    backgroundColor: await _appBackground(),
+    webPreferences: { partition: 'persist:jmt-stylebuilder', sandbox: true, preload: path.join(__dirname, 'browserPreload.js') },
+  });
+  _styleBuilder = bw;
+  _keepWithStudio(bw);
+  bw.on('page-title-updated', (ev) => ev.preventDefault());
+  const noDownloads = (_e, item, wc) => { if (wc === bw.webContents) { try { item.cancel(); } catch {} } };
+  ses.on('will-download', noDownloads);
+  _attachFindBar(bw);
+  _attachNavBar(bw);
+
+  let caught = null;          // { text, at } while the bar is up
+  let lastClip = '';
+  try { lastClip = clipboard.readText() || ''; } catch {}
+  let light = false;
+  _appBackground().then((bg) => { light = bg === '#f2f2f2'; }).catch(() => {});
+  let strip = null, stripReady = false;
+  const place = () => {
+    if (!strip || strip.isDestroyed() || bw.isDestroyed()) return;
+    const b = bw.getContentBounds();
+    const h = 18 + 34;
+    strip.setBounds({ x: b.x + 8, y: b.y + b.height - h - 8, width: Math.max(200, b.width - 16), height: h });
+  };
+  const rows = () => caught ? [{
+    key: 'style', label: 'Style', hint: 'Close this window to add it as a new style',
+    value: `Copied at ${caught.at}`, undo: 'Drop this style; closing the window will not add it', undoText: 'Cancel',
+    act: { text: 'Add Style', title: 'Close this window and add it as a new style' },
+  }] : [];
+  const push = () => {
+    if (!strip || strip.isDestroyed() || !stripReady) return;
+    place(); strip.showInactive(); strip.webContents.send('linkpicks:update', { rows: rows(), light });
+  };
+  const showStrip = () => {
+    if (bw.isDestroyed()) return;
+    if (strip && !strip.isDestroyed()) { push(); return; }
+    strip = new BrowserWindow({
+      parent: bw, frame: false, resizable: false, movable: false, minimizable: false,
+      maximizable: false, skipTaskbar: true, show: false, focusable: false, width: 400, height: 48,
+      backgroundColor: light ? '#ffffff' : '#222222', ...WINDOW_ICON,
+      webPreferences: { preload: path.join(__dirname, 'linkPicksPreload.js'), sandbox: true, contextIsolation: true },
+    });
+    strip.loadFile(path.join(__dirname, 'renderer', 'link-picks.html'));
+    strip.webContents.ipc.on('linkpicks:undo', () => { caught = null; hideStrip(); });
+    // Add Style closes the window, which hands the style back as closing always does.
+    strip.webContents.ipc.on('linkpicks:act', () => { try { if (!bw.isDestroyed()) bw.close(); } catch {} });
+    strip.once('ready-to-show', () => { stripReady = true; push(); });
+    strip.on('closed', () => { strip = null; stripReady = false; });
+  };
+  const hideStrip = () => { try { if (strip && !strip.isDestroyed()) strip.hide(); } catch {} };
+  bw.on('move', place);
+  bw.on('resize', place);
+
+  // Electron has no clipboard event, so it is read on a short timer while the browser is open.
+  let swap = null;
+  const timer = setInterval(() => {
+    let text = '';
+    try { text = clipboard.readText() || ''; } catch { return; }
+    if (text === lastClip) return;
+    lastClip = text;
+    if (!looksLikeStyle(text)) return;
+    const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    const had = !!caught;
+    const mine = { text, at, name: '' };
+    caught = mine;
+    // Fett263's library builds a function name on the page beside the style; it is read at the copy.
+    try {
+      if (/(^|\.)fett263\.com$/i.test(new URL(bw.webContents.getURL()).hostname)) {
+        bw.webContents.executeJavaScript("(document.getElementById('usingNameF') || {}).value || ''")
+          .then((n) => { if (caught === mine && /^\w+$/.test(String(n || '')) && !/^(Control)?(Main|Side|Crystal|Accent)0/.test(n)) mine.name = String(n); })
+          .catch(() => {});
+      }
+    } catch {}
+    // A newer copy closes the bar and opens a fresh one, so the change shows.
+    if (had) { hideStrip(); clearTimeout(swap); swap = setTimeout(showStrip, 180); }
+    else showStrip();
+  }, 400);
+
+  bw.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+    try { if (popupUrl && popupUrl !== 'about:blank') bw.loadURL(popupUrl); } catch {}
+    return { action: 'deny' };
+  });
+  bw.on('closed', () => {
+    clearInterval(timer);
+    clearTimeout(swap);
+    try { if (strip && !strip.isDestroyed()) strip.destroy(); } catch {}
+    try { ses.removeListener('will-download', noDownloads); } catch {}
+    if (_styleBuilder === bw) _styleBuilder = null;
+    try { if (!event.sender.isDestroyed()) event.sender.send('styleBuilder:closed', { text: caught ? caught.text : null, name: caught ? caught.name : '' }); } catch {}
+  });
+  bw.loadURL(url).catch(() => {});
+  return { ok: true };
+});
+
 // Delete a link-import temp dir once the source has been copied into the library
 // store, so a downloaded zip (and any .txt/.rtf pointer) never lingers as a
 // duplicate. Guarded to only ever remove our own jmt-linkimport-* temp dirs.
