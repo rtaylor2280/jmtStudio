@@ -83,5 +83,18 @@ ok('on Fett263\'s site the page\'s name is read at the copy', /fett263\\\.com\$\
    && /getElementById\('usingNameF'\)/.test(main)
    && /name: caught \? caught\.name : ''/.test(main));
 
+// On Fett263's library a floating button of ours scrolls to his Get Style Code; it never presses it.
+const pillHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'scroll-pill.html'), 'utf8');
+const pillSeg = main.slice(main.indexOf("const GET_CODE = 'a[onclick*=\"copyAgreement\"]';"), main.indexOf('const pillTimer = setInterval'));
+ok('the scroll button code was found', pillSeg.length > 500, `length ${pillSeg.length}`);
+ok('the scroll button reads Get Style Code and asks main to scroll', /&#8595; Get Style Code/.test(pillHtml) && /window\.linkPicks\.act\('scroll'\)/.test(pillHtml));
+ok('pressing it scrolls his button into view and never presses it', /a\.scrollIntoView\(\{ block: 'center', behavior: 'smooth' \}\)/.test(pillSeg) && !/\.click\(\)/.test(pillSeg));
+ok('it shows only on his site, only while his button is shown and out of view',
+   main.includes("if (!fett) { pillWanted = false; hidePill(); return; }")
+   && pillSeg.includes("getComputedStyle(a).visibility !== 'visible') return 'none'")
+   && main.includes("pillWanted = seen === 'off';"));
+ok('it sits above the bar when the bar is up, and goes with the window', /const above = strip && !strip\.isDestroyed\(\) && strip\.isVisible\(\)/.test(pillSeg)
+   && /clearInterval\(pillTimer\);/.test(main) && /pill\.destroy\(\)/.test(main));
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall style clip tests passed');

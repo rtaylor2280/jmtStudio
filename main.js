@@ -7056,6 +7056,7 @@ ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
   const push = () => {
     if (!strip || strip.isDestroyed() || !stripReady) return;
     place(); strip.showInactive(); strip.webContents.send('linkpicks:update', { rows: rows(), light });
+    placePill();
   };
   const showStrip = () => {
     if (bw.isDestroyed()) return;
@@ -7073,9 +7074,65 @@ ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
     strip.once('ready-to-show', () => { stripReady = true; push(); });
     strip.on('closed', () => { strip = null; stripReady = false; });
   };
-  const hideStrip = () => { try { if (strip && !strip.isDestroyed()) strip.hide(); } catch {} };
+  const hideStrip = () => { try { if (strip && !strip.isDestroyed()) strip.hide(); } catch {} placePill(); };
+
+  // On Fett263's library his Get Style Code button sits at the foot of a panel that scrolls. While
+  // it is out of view a floating button of ours scrolls to it; it never presses his button.
+  const GET_CODE = 'a[onclick*="copyAgreement"]';
+  let pill = null, pillReady = false, pillWanted = false;
+  const PILL = { width: 156, height: 32 };
+  const placePill = () => {
+    if (!pill || pill.isDestroyed() || bw.isDestroyed()) return;
+    const b = bw.getContentBounds();
+    const above = strip && !strip.isDestroyed() && strip.isVisible() ? 18 + 34 + 8 : 0;
+    pill.setBounds({ x: Math.round(b.x + (b.width - PILL.width) / 2), y: b.y + b.height - PILL.height - 12 - above, ...PILL });
+  };
+  const showPill = () => {
+    if (bw.isDestroyed()) return;
+    if (pill && !pill.isDestroyed()) { if (pillReady) { placePill(); pill.showInactive(); } return; }
+    pill = new BrowserWindow({
+      parent: bw, frame: false, transparent: true, resizable: false, movable: false, minimizable: false,
+      maximizable: false, skipTaskbar: true, show: false, focusable: false, hasShadow: false, ...PILL,
+      backgroundColor: '#00000000', ...WINDOW_ICON,
+      webPreferences: { preload: path.join(__dirname, 'linkPicksPreload.js'), sandbox: true, contextIsolation: true },
+    });
+    pill.loadFile(path.join(__dirname, 'renderer', 'scroll-pill.html'));
+    pill.webContents.ipc.on('linkpicks:act', () => {
+      bw.webContents.executeJavaScript(`(() => { const a = document.querySelector('${GET_CODE}'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); })()`).catch(() => {});
+    });
+    pill.once('ready-to-show', () => { pillReady = true; if (pillWanted) { placePill(); pill.showInactive(); } });
+    pill.on('closed', () => { pill = null; pillReady = false; });
+  };
+  const hidePill = () => { try { if (pill && !pill.isDestroyed()) pill.hide(); } catch {} };
+  // 'off' when his button is shown but scrolled out of its panel or the window; 'none' when his
+  // Enhancements screen is closed.
+  const GET_CODE_SEEN = `(() => {
+    const a = document.querySelector('${GET_CODE}');
+    if (!a || !a.getClientRects().length || getComputedStyle(a).visibility !== 'visible') return 'none';
+    const r = a.getBoundingClientRect();
+    let top = 0, bottom = window.innerHeight;
+    for (let p = a.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) {
+        const pr = p.getBoundingClientRect(); top = Math.max(top, pr.top); bottom = Math.min(bottom, pr.bottom);
+      }
+    }
+    return r.bottom <= top + 4 || r.top >= bottom - 4 ? 'off' : 'on';
+  })()`;
+  const pillTimer = setInterval(() => {
+    if (bw.isDestroyed()) return;
+    let fett = false;
+    try { fett = /(^|\.)fett263\.com$/i.test(new URL(bw.webContents.getURL()).hostname); } catch {}
+    if (!fett) { pillWanted = false; hidePill(); return; }
+    bw.webContents.executeJavaScript(GET_CODE_SEEN).then((seen) => {
+      pillWanted = seen === 'off';
+      if (pillWanted) showPill(); else hidePill();
+    }).catch(() => {});
+  }, 500);
+
   bw.on('move', place);
   bw.on('resize', place);
+  bw.on('move', placePill);
+  bw.on('resize', placePill);
 
   // Electron has no clipboard event, so it is read on a short timer while the browser is open.
   let swap = null;
@@ -7108,8 +7165,10 @@ ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
   });
   bw.on('closed', () => {
     clearInterval(timer);
+    clearInterval(pillTimer);
     clearTimeout(swap);
     try { if (strip && !strip.isDestroyed()) strip.destroy(); } catch {}
+    try { if (pill && !pill.isDestroyed()) pill.destroy(); } catch {}
     try { ses.removeListener('will-download', noDownloads); } catch {}
     if (_styleBuilder === bw) _styleBuilder = null;
     try { if (!event.sender.isDestroyed()) event.sender.send('styleBuilder:closed', { text: caught ? caught.text : null, name: caught ? caught.name : '' }); } catch {}
