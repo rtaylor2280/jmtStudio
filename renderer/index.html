@@ -3585,6 +3585,7 @@
      less when excluded so the reason stays readable (same trick as corrupt). */
   .sf-guided-row .g-dup-note { font-size: 0.72rem; color: var(--c-warn-text); margin-top: 3px; line-height: 1.35; }
   .sf-guided-row .g-dup-note.have-it { color: var(--c-success-text); }
+  .sf-guided-row .g-replace-pick { margin-top: 4px; font-size: 0.72rem; padding: 1px 4px; max-width: 100%; }
   .sf-guided-row.excluded:has(.g-dup-note) { opacity: 0.72; }
   /* Name field reuses the URL shell's clear-x, but with no paste icon it only needs single-icon padding. */
   .sf-guided-row .g-name-shell > input { padding-right: 24px !important; }
@@ -19234,6 +19235,31 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
           : '; your copy is identical.';
         note.textContent = _txt;
         note.classList.toggle('have-it', !!m.fullyOwned);
+        // [B-728] THE SAME FONT, NOT IDENTICAL: the card's copy can replace the font it matched, or
+        // come in beside it as a version. Offered only when that font is not customized (its files
+        // are still in its source), and Replace is the default, as quick import does. A folder only:
+        // the import brings a zip in as a source of its own.
+        if (!m.identical && m.matchName && (m.verdict === 'have_it' || m.verdict === 'version')
+            && src.absPath && !/\.zip$/i.test(src.absPath)) {
+          const _for = m.matchName;
+          window.electronAPI.entryCustomization({ name: _for }).then((c) => {
+            if (!c || !c.known || c.customized || row.replaceSel) return;
+            const sel = document.createElement('select');
+            sel.className = 'g-replace-pick';
+            sel.title = `Replace: ${_for} gets the card's files and keeps its name, details and place in your configs. `
+              + `Its own files stay in its source. Add as version: a second font beside ${_for}.`;
+            for (const [v, t] of [['replace', `Replace ${_for}`], ['version', 'Add as version']]) {
+              const o = document.createElement('option');
+              o.value = v; o.textContent = t;
+              sel.appendChild(o);
+            }
+            sel.value = 'replace';
+            sel.addEventListener('change', () => { row.el.dataset.touched = 'true'; });
+            row.replaceSel = sel;
+            note.textContent = note.textContent.replace(' Ticked, it comes in as a version beside it.', '');
+            note.after(sel);
+          }).catch(() => {});
+        }
         if (m.tip && row.checkbox) row.checkbox.title = m.tip;
         // [B-643] Unticked when nothing on the card is new to the library (fullyOwned includes a
         // copy whose extra files are all in the library); ticked when anything is, so nothing on
@@ -20606,10 +20632,12 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       // font added there, never as a source imported. [BUG-030]
       const _beside = sum.imported.filter(imp => imp && imp.besideOf);
       const _besideFonts = _beside.reduce((n, imp) => n + (imp.entries || []).filter(e => e && e.ok).length, 0);
-      const _newSources = sourceCount - _beside.length;
-      const _newFonts = fontCount - _besideFonts;
+      // [B-728] A font whose files the card's copy replaced is neither a new source nor a new font.
+      const _replaced = sum.imported.filter(imp => imp && imp.replaced);
+      const _newSources = sourceCount - _beside.length - _replaced.length;
+      const _newFonts = fontCount - _besideFonts - _replaced.length;
       const _parts = [];
-      if (_newSources > 0 || !_beside.length) {
+      if (_newSources > 0 || (!_beside.length && !_replaced.length)) {
         let t = `<strong>${_newSources}</strong> source${_newSources === 1 ? '' : 's'} imported`;
         if (_newFonts !== _newSources) t += ` (<strong>${_newFonts}</strong> font${_newFonts === 1 ? '' : 's'})`;
         _parts.push(t);
@@ -20618,6 +20646,11 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
         _parts.push(_besideFonts === 1
           ? '<strong>1</strong> font added as a version of an existing font'
           : `<strong>${_besideFonts}</strong> fonts added as versions of existing fonts`);
+      }
+      if (_replaced.length > 0) {
+        _parts.push(_replaced.length === 1
+          ? `<strong>${escapeHtml(_replaced[0].replaced)}</strong> replaced by the card's copy`
+          : `<strong>${_replaced.length}</strong> fonts replaced by the card's copies`);
       }
       text += _parts.join(', ');
     }
@@ -20954,6 +20987,8 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       guidedNotes: (r.notesInput && r.notesInput.value.trim()) || undefined,
       guidedTags: r.tagsInput.value.split(',').map(t => t.trim()).filter(Boolean),
       guidedFree: r.freeInput.dataset.set ? r.freeInput.checked : undefined,
+      // [B-728] The row's choice; no choice shown leaves it to the import's own rule.
+      _replaceMatch: r.replaceSel ? r.replaceSel.value === 'replace' : undefined,
     }));
     _guidedCaptureClose();
     if (enrichUnsub) { try { enrichUnsub(); } catch {} enrichUnsub = null; }
@@ -45814,6 +45849,19 @@ require(['vs/editor/editor.main'], function () {
         // [B-585] Same folder, the other intent: this font, its files swapped. Customized (or not yet
         // known) is passed along because it decides whether replacing can lose anything.
         mkItem('Replace from folder…', '', () => { _sfReplaceFontFromFolder(name, isCustomized || !resolved); });
+        // [B-728] A version of a font (made from the same font in the same source, after it) can take
+        // that font's place: the font gets this one's files and keeps everything else, and this one goes.
+        {
+          const _all = _sfAllEntries || [];
+          const me = (_all.find(x => x.name === name) || {}).meta || {};
+          const _font = me.sourceUuid ? _all
+            .filter(x => x.name !== name && x.meta && x.meta.sourceUuid === me.sourceUuid
+              && (x.meta.candidatePath || '') === (me.candidatePath || ''))
+            .sort((a, b) => String(a.meta.createdAt || '').localeCompare(String(b.meta.createdAt || '')))[0] : null;
+          if (_font && String(_font.meta.createdAt || '') <= String(me.createdAt || '')) {
+            mkItem(`Replace ${_font.name} with this…`, '', () => { _sfMakeVersionTheFont(name, _font.name); });
+          }
+        }
         mkSep();
         // Delete — programmatically click the existing × so the full
         // delete flow (confirm prompt, source-cleanup, source close)
@@ -45914,6 +45962,56 @@ require(['vs/editor/editor.main'], function () {
       // files can be had again
       // from its source with Duplicate from source; a customized font's edits exist nowhere else.
       // Ends in a summary like every other door that brings files in, never a toast.
+      // [B-728] "Replace X with this": a version takes the place of the font it is a version of, so
+      // the duplicates a card import left beside their fonts can be folded back one at a time. Only
+      // when that font has nothing of its own; its files stay in its source either way.
+      const _sfMakeVersionTheFont = async (versionName, fontName) => {
+        const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        // Taken before any dialog, as the list's own Delete does: a dialog over the source window
+        // puts it away, and the open source is read back from here to draw its list again.
+        const uuidBefore = _sfSourceOriginalUuid;
+        const backToSource = async () => {
+          if (!uuidBefore) return;
+          _sfSourceDetailEls.modal?.classList.add('active');
+          try { await _sfRenderSourceEntries(uuidBefore); } catch {}
+        };
+        let c = null;
+        try { c = await window.electronAPI.entryCustomization({ name: fontName }); } catch {}
+        if (!c || !c.known || c.customized) {
+          promptError(`${fontName} has changes of its own`, c && c.known
+            ? `${fontName} has changes of its own that exist nowhere else, so ${versionName} cannot take its place. Use Replace from folder on ${fontName} if you mean to lose them.`
+            : `Could not tell whether ${fontName} has changes of its own, so it was left as it is.`);
+          await backToSource();
+          return;
+        }
+        const go = await promptConfirm({
+          title: `Replace ${fontName} with ${versionName}?`,
+          messageHtml: `<p><strong>${esc(fontName)}</strong> takes the files of <strong>${esc(versionName)}</strong> and keeps `
+            + `its name, tags, notes, links, and place in your configs. Then <strong>${esc(versionName)}</strong> is removed.</p>`
+            + `<p>${esc(fontName)}'s original files are still in its source.</p>`,
+          confirmText: 'Replace', confirmKind: 'primary', cancelText: 'Cancel',
+        });
+        if (!go) { await backToSource(); return; }
+        let res;
+        try {
+          _sfDeleteProgress.show(`Replacing ${fontName} with ${versionName}`, '', 0);
+          res = await window.electronAPI.makeVersionTheFont({ versionName, fontName });
+        } catch (err) {
+          res = { ok: false, error: String(err && err.message || err) };
+        } finally {
+          await _sfDeleteProgress.hide();
+        }
+        if (!res || !res.ok) { promptError(`Could not replace ${fontName}`, (res && res.error) || 'unknown'); await backToSource(); return; }
+        try { await window.refreshSoundFontsView?.(); } catch {}
+        await promptConfirm({
+          title: `${fontName} replaced`,
+          messageHtml: `<strong>${esc(fontName)}</strong> now has the files from <strong>${esc(versionName)}</strong>`
+            + (res.versionLeft ? `. ${esc(versionName)} could not be removed; delete it when you are ready.` : `, and ${esc(versionName)} is removed.`),
+          confirmText: 'Done', confirmKind: 'primary', hideCancel: true,
+        });
+        // The open source's list, drawn again after the last dialog, or it still shows the version.
+        await backToSource();
+      };
       const _sfReplaceFontFromFolder = async (name, customized) => {
         const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const _picked = await _sfPickFontFolder({ sentence: `Replace ${name}'s files`, button: 'Replace' });

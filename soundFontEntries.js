@@ -762,6 +762,35 @@ async function replaceEntryFiles({ userData, name, folderPath, stripDamagedWavs 
   }
 }
 
+// [B-728] A version takes the place of the font it is a version of. The
+// font gets the version's files (replaceEntryFiles, so it keeps its name, details, place in its
+// source and the configs that use it) and the version goes; its name, and the names it had, become
+// names of the font, so a config that names the version is offered the font when it opens.
+// Only when the font has nothing of its own: its files are still in its source. A version is a
+// font in the same source made from the same font there (the same candidatePath).
+async function makeVersionTheFont({ userData, versionName, fontName, onProgress }) {
+  if (!userData || !versionName || !fontName) return { ok: false, error: 'Missing name' };
+  if (versionName === fontName) return { ok: false, error: 'That is the same font' };
+  const root = entriesRoot(userData);
+  const vDir = path.join(root, versionName);
+  const vm = _readEntryMeta(vDir), fm = _readEntryMeta(path.join(root, fontName));
+  if (!vm || !fm) return { ok: false, error: 'Font not found' };
+  if (!vm.sourceUuid || vm.sourceUuid !== fm.sourceUuid || (vm.candidatePath || '') !== (fm.candidatePath || '')) {
+    return { ok: false, error: `${versionName} is not a version of ${fontName}` };
+  }
+  const cust = getEntryCustomization(userData, fontName);
+  if (!cust || !cust.known) return { ok: false, error: `Could not tell whether ${fontName} has changes of its own` };
+  if (cust.customized) return { ok: false, error: `${fontName} has changes of its own`, customized: true };
+  const rr = await replaceEntryFiles({ userData, name: fontName, folderPath: vDir, onProgress });
+  if (!rr || !rr.ok) return rr || { ok: false, error: 'The files could not be replaced' };
+  const names = [versionName, ...(Array.isArray(vm.formerNames) ? vm.formerNames : [])];
+  const del = await deleteEntry(userData, versionName);
+  for (const n of names) { if (n && n.toLowerCase() !== fontName.toLowerCase()) { try { addFormerName(userData, fontName, n); } catch {} } }
+  try { getEntryCustomization(userData, fontName); } catch {}
+  return { ok: true, name: fontName, removed: versionName, versionLeft: !(del && del.ok),
+    refused: rr.refused || [], added: rr.added };
+}
+
 // Duplicate an existing entry into a new entry of the given name.
 //   mode === 'current': copy the source entry's directory verbatim
 //     (current files + accumulated edits). Meta is copied too, then
@@ -3232,6 +3261,7 @@ function planWorkBytes(plan) {
 }
 
 module.exports = {
+  makeVersionTheFont,
   entriesRoot,
   ensureEntriesRoot,
   listEntries,

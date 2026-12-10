@@ -2681,6 +2681,20 @@ ipcMain.handle('entries:replaceFiles', async (event, { name, folderPath, stripDa
   }
 });
 
+// [B-728] A version takes the place of the font it is a version of.
+ipcMain.handle('entries:makeVersionTheFont', async (event, { versionName, fontName } = {}) => {
+  const send = (payload) => {
+    try { event.sender.send('entries:createProgress', payload); } catch {}
+  };
+  try {
+    return await soundFontEntries.makeVersionTheFont({
+      userData: app.getPath('userData'), versionName, fontName, onProgress: send,
+    });
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+});
+
 ipcMain.handle('sources:listDocs', async (_, { uuid } = {}) => {
   try {
     const docs = await soundFontSources.listSourceDocs(app.getPath('userData'), uuid);

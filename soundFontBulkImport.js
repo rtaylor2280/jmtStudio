@@ -496,7 +496,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
           src: src.relPath || src.absPath, sourceUuid: beside.sourceUuid,
           entries: [{ name: beside.name, ok: true }],
           bundleName: null, multiCandidate: false, versionsSkipped: 0, variantsEmitted: 0,
-          strippedFiles: [], besideOf: beside.besideOf,
+          strippedFiles: [], besideOf: beside.replaced ? undefined : beside.besideOf, replaced: beside.replaced,
           footprint: 0, sourceBytes: 0, madeBytes, madeOwnBytes,
         });
         continue;
@@ -1282,6 +1282,29 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
   const anchor = soundFontEntries.findEntryByName(userData, m.matchName);
   const am = anchor && anchor.meta;
   if (!am || !am.sourceUuid || am.candidatePath == null) return null;
+  // [B-728] THE CARD'S COPY TAKES THE FONT'S PLACE, unless the review said "Add as version".
+  // Only when the font it matched has nothing of its own: its files are still in its source and
+  // Duplicate from source makes it again, so nothing is lost. A customized font, or one whose
+  // state cannot be read, keeps its files and the card's copy comes in beside it as before. The
+  // font keeps its name, details, place in its source and the configs that use it (B-585's
+  // replace); the card's folder name becomes another name for it.
+  if (src._replaceMatch !== false) {
+    let cust = null;
+    try { cust = soundFontEntries.getEntryCustomization(userData, anchor.name); } catch {}
+    if (cust && cust.known && !cust.customized) {
+      const rr = await soundFontEntries.replaceEntryFiles({
+        userData, name: anchor.name, folderPath: src.absPath, stripDamagedWavs: !!src._corrupt,
+        onProgress: (p) => { try { if (typeof onSubProgress === 'function') onSubProgress(p); } catch {} },
+      });
+      if (rr && rr.ok) {
+        const cardName = path.basename(src.absPath);
+        if (cardName && cardName.toLowerCase() !== String(anchor.name).toLowerCase()) {
+          try { soundFontEntries.addFormerName(userData, anchor.name, cardName); } catch {}
+        }
+        return { ok: true, name: anchor.name, sourceUuid: am.sourceUuid, replaced: anchor.name };
+      }
+    }
+  }
   const root = soundFontEntries.entriesRoot(userData);
   const want = cleanFolderName(src.guidedName || src.cleanedName || src.rawName || m.matchName) || m.matchName;
   let name = want;

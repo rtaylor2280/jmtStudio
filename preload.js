@@ -457,6 +457,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   inspectFontFolder:     (params)     => invoke('sources:inspectFolder', params),
   createEntry:           (params)     => invoke('entries:create', params),
   replaceEntryFiles:     (params)     => invoke('entries:replaceFiles', params),
+  makeVersionTheFont:    (params)     => invoke('entries:makeVersionTheFont', params),   // [B-728]
   duplicateEntry:        (params)     => invoke('entries:duplicate', params),
   updateEntryMeta:       (params)     => invoke('entries:updateMeta', params),
   forgetFormerName:      (params)     => invoke('entries:forgetFormerName', params),
