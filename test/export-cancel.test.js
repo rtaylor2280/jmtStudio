@@ -606,17 +606,21 @@ ok('the stopping state is reset with the handler',
     const _fonts = ['A', 'B', 'C']; const _plans = {}; const _done = [];
     const _modes = new Map([['A', 'rename'], ['B', 'rename'], ['C', 'rename']]);
     const pick = { destDir: 'E:\\\\' }; const fontName = 'A';
+    const _rec = new Map([['B', [['hum.wav', [1, 1, 'h']]]]]), _recComplete = new Set(['B']); const _commits = [];
+    const _commitRec = async () => { _commits.push([..._rec.keys()]); };
     const produce = ${body};
-    return { produce, cancel: () => { _stopAsked = true; }, done: _done };
+    return { produce, cancel: () => { _stopAsked = true; }, done: _done, commits: _commits };
   `)({ electronAPI: { exportEntryToFolder: async (a) => { const x = replies.shift(); onCall && onCall(a.name); return x; } } },
      [{ name: 'A', meta: { contentFileCount: 48 } }, { name: 'B', meta: { contentFileCount: 104 } }, { name: 'C', meta: { contentFileCount: 7 } }],
      null);
 
   // Main stops B partway (the cancel reached it mid-font) and took it back off.
   {
-    const d = make([{ ok: true }, { ok: true, canceled: true, partialRemoved: true }, { ok: true }]);
+    const d = make([{ ok: true, observedItem: 'A', observed: [['hum.wav', [1, 1, 'a']]] }, { ok: true, canceled: true, partialRemoved: true }, { ok: true }]);
     const res = await d.produce({ decisions: null, boardCard: false });
     ok('a font main stopped ends the run: canceled comes back', res && res.canceled === true && res.ok === true, JSON.stringify(res));
+    ok('[B-673] the record gets A, which landed, and loses B, which main stopped (its compare reading is stale)',
+      d.commits.length === 1 && d.commits[0].join() === 'A', JSON.stringify(d.commits));
     ok('only what landed is counted (A\'s 48 files, not B\'s)', res && res.wroteCount === 48, res && res.wroteCount);
     ok('main\'s word on the stopped font is carried', res && res.partialRemoved === true);
     ok('the stopped font is not recorded as exported', d.done.length === 1 && d.done[0].name === 'A', JSON.stringify(d.done.map(x => x.name)));
@@ -631,6 +635,7 @@ ok('the stopping state is reset with the handler',
       const _fonts = ['A', 'B', 'C']; const _plans = {}; const _done = [];
       const _modes = new Map([['A', 'rename'], ['B', 'rename'], ['C', 'rename']]);
       const pick = { destDir: 'E:\\\\' }; const fontName = 'A';
+      const _rec = new Map(), _recComplete = new Set(); const _commitRec = async () => {};
       const cancel = () => { _stopAsked = true; };
       window.cancel = cancel;
       const produce = ${body};

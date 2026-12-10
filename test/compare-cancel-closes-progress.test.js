@@ -33,7 +33,7 @@ ok('and closes the progress window before it does', /_sfDeleteProgress\.hide\(\)
 
 // The door's compare does return null on Cancel, which is the path this guards.
 ok('control: the folder-export compare returns null when the question is canceled',
-  /if \(_picked === null\) return null;/.test(html));
+  /if \(_picked === null\) \{ await _commitRec\(\); return null; \}/.test(html));
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exit(1); }
 console.log('\nall passed');

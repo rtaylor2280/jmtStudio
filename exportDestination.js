@@ -619,7 +619,17 @@ async function preflight(destDir, {
   return out;
 }
 
+// [B-673] The card's record (jmt-studio-manifest.json) is kept on removable media only: created
+// there if absent, updated if present. Not removable: no write (a record already there is still
+// read). Cannot tell (null): kept.
+async function keepsSyncRecord(destDir) {
+  let kind = null;
+  try { kind = await module.exports.driveKind(destDir); } catch {}
+  return !(kind && kind.removable === false);
+}
+
 module.exports = {
+  keepsSyncRecord,
   describe, checkFit, onDiskCost, classifyTransport, preflight, driveKind,
   SLOW_WRITE_MIN_BYTES, SLOW_CLEANUP_MIN_FILES, FIT_CHECK_MIN_BYTES,
   isSlowWriteJob, isSlowCleanupJob, isSlowTransport,
