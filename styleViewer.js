@@ -116,8 +116,8 @@ async function open({ parent, style, font, libraryRoot, background, icon, keepWi
   }
   const url = VIEWER_URL + '?S=' + encodeURIComponent(String(style || ''))
     + (fontBase ? '&font=' + encodeURIComponent(fontBase) : '');
-  // The window's title names the font that is playing.
-  const title = 'Proffie Style Viewer' + (dir ? ' - ' + path.basename(dir) : '');
+  // The window's title names the font that is playing, and that it plays from this computer.
+  const title = 'Proffie Style Viewer' + (dir ? ' - ' + path.basename(dir) + ' (played from this computer)' : '');
 
   if (_win && !_win.isDestroyed()) {
     _win.setTitle(title);
