@@ -371,6 +371,35 @@ function _platformFlashHint() {
   return '';
 }
 
+// The name a port is shown by. The port's path stays what opens it. On a Mac a Proffieboard
+// shows as "Proffieboard" and the first 8 characters of its serial (its path is that serial with
+// /dev/cu.usbmodem in front); any other Mac port and every Linux port show the device name
+// without /dev/ (ttyACM0); Windows shows the COM name as it is. [B-655]
+function portLabel(portOrPath) {
+  const port = typeof portOrPath === 'string'
+    ? (cachedPorts.find(x => x.path === portOrPath) || { path: portOrPath })
+    : (portOrPath || {});
+  const path = String(port.path || '');
+  const plat = (window.electronAPI && window.electronAPI.platform) || '';
+  if (plat === 'darwin') {
+    const sn = String(port.serialNumber || '');
+    if (port.isProffieboard && sn) return 'Proffieboard ' + sn.slice(0, 8).toUpperCase();
+  }
+  if (plat === 'darwin' || plat === 'linux') return path.replace(/^\/dev\//, '');
+  return path;
+}
+// "Proffieboard on COM6", "Proffieboard on ttyACM0", or on a Mac "Proffieboard 2078386C".
+function boardOnPort(portOrPath) {
+  const label = portLabel(portOrPath);
+  return /^Proffieboard /.test(label) ? label : `Proffieboard on ${label}`;
+}
+// One option in a port list: shows the label, holds the path, and the path is its tooltip.
+function portOption(port) {
+  const opt = document.createElement('option');
+  opt.value = port.path; opt.textContent = portLabel(port); opt.title = port.path;
+  return opt;
+}
+
 // Types a one-off message into #bm-hint (the italicized, under-the-box hint line),
 // same treatment as the compile hints. Used for the SD-guard flash Easter egg,
 // where the hint cycle isn't running. Cancels any cycling hints; types once and
@@ -649,14 +678,12 @@ async function initBuildPanel() {
     selectedPortIsProffieboard = true;
     const portSelect = el('bp-port-select');
     portSelect.innerHTML = '';
-    const opt = document.createElement('option');
-    opt.value = port; opt.textContent = port;
-    portSelect.appendChild(opt);
+    portSelect.appendChild(portOption(found || { path: port }));
     portSelect.value = port;
     setFlashEnabled(true);
     updatePortChangedIndicator();
     if (found) applyDetectedBoard(found);
-    else setStatus('port', 'ok', `Proffieboard on ${port}`);
+    else setStatus('port', 'ok', boardOnPort(port));
     stopPortWatch();
     document.getElementById('bm-board-select-wrap').style.display = 'none';
     doFlash();
@@ -1080,7 +1107,7 @@ async function doFlash() {
     } catch {}
 
     if (adopted) {
-      appendModalLog(`${selectedPort} is gone. Using the connected board on ${adopted.path}.`, false);
+      appendModalLog(`${portLabel(selectedPort)} is gone. Using the connected board on ${portLabel(adopted)}.`, false);
       selectedPort = adopted.path;
       selectedPortSN = adopted.serialNumber || null;
       selectedPortIsProffieboard = true;
@@ -1089,7 +1116,7 @@ async function doFlash() {
       // Keep the dropdown honest - it should show the board being flashed.
       try { if (portSelect) portSelect.value = adopted.path; } catch {}
       if (typeof applyDetectedBoard === 'function') { try { applyDetectedBoard(adopted); } catch {} }
-      setStatus('port', 'ok', `Proffieboard on ${adopted.path}`);
+      setStatus('port', 'ok', boardOnPort(adopted));
     } else {
       appendModalLog('Selected port disconnected. Waiting for board...', true);
       showWaitForBoardInModal();
@@ -1161,7 +1188,7 @@ async function doFlash() {
   await pauseSerialBeforeFlash();
 
   setBusy(true);
-  setStatus('flash', 'pending', `Flashing on ${selectedPort}...`);
+  setStatus('flash', 'pending', `Flashing on ${portLabel(selectedPort)}...`);
 
   // Capture target port + SN before the IPC kicks off — the touch-reset
   // inside the main process will disconnect the serial port, which races
@@ -1428,7 +1455,7 @@ async function _forensicsCaptureInModal(sn, { bootloader = false } = {}) {
     const b = document.getElementById(id);
     if (b) b.style.display = 'none';
   }
-  const head = `--- Board forensics: ${sn} ${bootloader ? 'in bootloader mode' : 'on ' + selectedPort} ---`;
+  const head = `--- Board forensics: ${sn} ${bootloader ? 'in bootloader mode' : 'on ' + portLabel(selectedPort)} ---`;
   appendLog(head, false);
   appendModalLog(head, false);
   await pauseSerialBeforeFlash();
@@ -1769,11 +1796,7 @@ async function refreshPorts() {
 
   if (result.autoSelected && result.port) {
     // Single Proffieboard detected — auto-select it
-    result.proffieports.forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = p.path; opt.textContent = p.path;
-      portSelect.appendChild(opt);
-    });
+    result.proffieports.forEach(p => portSelect.appendChild(portOption(p)));
     portSelect.value = result.port.path;
     selectedPort = result.port.path;
     selectedPortIsProffieboard = true;
@@ -1796,11 +1819,7 @@ async function refreshPorts() {
     _onPortChangedClearFilters();
   } else if (result.proffieports.length > 1) {
     // Multiple Proffieboards — prefer: user's manual choice > SN match > last COM path
-    result.proffieports.forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = p.path; opt.textContent = p.path;
-      portSelect.appendChild(opt);
-    });
+    result.proffieports.forEach(p => portSelect.appendChild(portOption(p)));
     const lastPort  = window.getLastPort?.()    || null;
     const metaSN    = window.getMetaBoardSN?.() || null;
     const manualPath = (_userChosePort && _userChosenPortPath) ? _userChosenPortPath : null;
@@ -1834,11 +1853,7 @@ async function refreshPorts() {
     const placeholder = document.createElement('option');
     placeholder.value = ''; placeholder.textContent = '—';
     portSelect.appendChild(placeholder);
-    result.ports.forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = p.path; opt.textContent = p.path;
-      portSelect.appendChild(opt);
-    });
+    result.ports.forEach(p => portSelect.appendChild(portOption(p)));
     // Keep a manual pick if that port is still present.
     //
     // This branch runs when NO Proffieboard is detected, which is exactly when a
@@ -2074,7 +2089,7 @@ function applyDetectedBoard(port) {
   applyFlashTitle();
   updateBoardDisplay(port.serialNumber ? `SN: ${port.serialNumber}` : 'Proffieboard');
   window.updateSnIndicator?.();
-  setStatus('port', 'ok', `Proffieboard on ${port.path}`);
+  setStatus('port', 'ok', boardOnPort(port));
   updateCompileButton();
   probeBoardOSVersion(port);
   // [B-028] A board arriving changes the flash answer without changing a byte of the config,
@@ -2130,7 +2145,7 @@ function onPortChange(e) {
   }
   if (port) {
     if (port.isProffieboard) applyDetectedBoard(port);
-    else { clearDetectedBoard(); setStatus('port', 'warn', `Port: ${selectedPort}`); }
+    else { clearDetectedBoard(); setStatus('port', 'warn', `Port: ${portLabel(selectedPort)}`); }
   }
   setFlashEnabled(compileSuccess);
   // Different physical board → drop any suppression filters from the previous one
@@ -2716,7 +2731,7 @@ function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sour
       // correct. Hence "may not be", and hence gating it strictly on the port having been
       // unidentified, so a real board's failure keeps its own message untouched. (2026-08-14)
       if (!isDfuMode && selectedPort && !selectedPortIsProffieboard) {
-        const note = `${selectedPort} was not identified as a Proffieboard, so it may not be the `
+        const note = `${portLabel(selectedPort)} was not identified as a Proffieboard, so it may not be the `
                    + `right port.`;
         appendLog(`\nNote: ${note}`, true);
         // The Bootloader Mode modal clears bm-log when it opens, so a line written here would be
@@ -2950,9 +2965,7 @@ function _selectPortAndFlash(port, result) {
 
   const portSelect = el('bp-port-select');
   portSelect.innerHTML = '';
-  const opt = document.createElement('option');
-  opt.value = port.path; opt.textContent = port.path;
-  portSelect.appendChild(opt);
+  portSelect.appendChild(portOption(port));
   addDfuSentinel();
   portSelect.value = port.path;
   setFlashEnabled(true);
@@ -2985,11 +2998,7 @@ function showMultiBoardSelect(proffieports) {
     ? [proffieports.find(p => p.path === preferred), ...proffieports.filter(p => p.path !== preferred)].filter(Boolean)
     : proffieports;
 
-  sorted.forEach(p => {
-    const opt = document.createElement('option');
-    opt.value = p.path; opt.textContent = p.path;
-    sel.appendChild(opt);
-  });
+  sorted.forEach(p => sel.appendChild(portOption(p)));
   if (currentVal) sel.value = currentVal; // preserve selection if already shown
 
   document.getElementById('bm-status').textContent = 'Multiple Proffieboards detected. Select one:';
@@ -3614,7 +3623,7 @@ async function openSerialMonitor({ quiet = false } = {}) {
     _updateSerialPauseButton();
     return;
   }
-  if (!quiet) _serialSetStatus(`connecting ${selectedPort}...`, false);
+  if (!quiet) _serialSetStatus(`connecting ${portLabel(selectedPort)}...`, false);
   const res = await window.electronAPI.openSerial(selectedPort, 115200);
   if (!res || !res.ok) {
     if (quiet) return;   // a caller that is retrying says what it is waiting for
@@ -3623,7 +3632,7 @@ async function openSerialMonitor({ quiet = false } = {}) {
     return;
   }
   _serialOpen = true;
-  _serialSetStatus(`${selectedPort} @ 115200`, true);
+  _serialSetStatus(`${portLabel(selectedPort)} @ 115200`, true);
   _updateSerialPauseButton();
   // Drop a persistent hint at the head of the connection's output so the user
   // sees the right-click→suppress affordance even when the board fires welcome
@@ -4148,7 +4157,7 @@ const _COMPILE_ONLY_HINT = ' Right-click to compile without flashing.';
 function compileReadyTip() {
   if (isDfuMode) return 'Compile and flash this config to the board in bootloader (DFU) mode.' + _COMPILE_ONLY_HINT;
   if (selectedPortIsProffieboard && selectedPort) {
-    return `Compile and flash this config to the Proffieboard on ${selectedPort}.` + _COMPILE_ONLY_HINT;
+    return `Compile and flash this config to the ${boardOnPort(selectedPort)}.` + _COMPILE_ONLY_HINT;
   }
   return 'Compile this config into firmware for your board. Connect your Proffieboard to flash it when it finishes.'
     + _COMPILE_ONLY_HINT;
@@ -4462,7 +4471,7 @@ function _flashMenuAvailable() {
 // What Flash will do when it is live, the same way Compile's tooltip says what Compile will do.
 function flashReadyTip() {
   if (isDfuMode) return "Flash this config's build to the board in bootloader (DFU) mode.";
-  return `Flash this config's build to the Proffieboard on ${selectedPort}.`;
+  return `Flash this config's build to the ${boardOnPort(selectedPort)}.`;
 }
 
 function setFlashEnabled(enabled) {
@@ -5407,7 +5416,7 @@ async function watchForSerialAfterDfu() {
       if (_flashedBuildKey && !_flashedBuildKey.sn) _flashedBuildKey.sn = lastFlashedSN;
       if (window.setFlashedTimestamp) window.setFlashedTimestamp(newPort.path, lastFlashedSN);
       _refreshFlashProvenance();
-      appendModalLog(`✓ Board restarted on ${newPort.path}.`, false);
+      appendModalLog(`✓ Board restarted on ${portLabel(newPort)}.`, false);
       document.getElementById('bm-status').textContent = 'Board is back online.';
       setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
       document.getElementById('bm-close').style.display = 'inline-block';
