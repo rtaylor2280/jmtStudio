@@ -54,7 +54,7 @@ console.log('1. the color string a slot carries');
 
 console.log('2. the doors');
 check('config save records the colors beside the name',
-  /fontToStyle\.set\(font, \{ name: styleName, colors: _sfSlotColorString\(slot0\) \}\);/.test(HTML)
+  /uses\.push\(\{ font, name: styleName, colors: _sfSlotColorString\(slot0\) \}\);/.test(HTML)
   && /updates: \{ linkedStyleLibraryEntry: u\.value, linkedStyleColors: u\.colors \}/.test(HTML)
   && /if \(current === desired\.name && curColors === desired\.colors\) continue;/.test(HTML));
 check('picking the font writes the colors back into the quotes',
@@ -62,7 +62,20 @@ check('picking the font writes the colors back into the quotes',
   && /expr = `\$\{expr\.slice\(0, -2\)\}\("\$\{savedColors\}"\)`;/.test(HTML));
 check('a font window Save writes colors only when the style changed there',
   /\? \{ linkedStyleColors: '' \} : \{\}\),   \/\/ \[B-738\]/.test(HTML));
-check('the font window shows the saved colors as dots', /wrap\.className = 'sf-last-style-colors';/.test(HTML));
+// [B-783] The font window's Last used style is read-only: no color dots, no pencil or picker.
+check('the font window shows no color dots for it', !/sf-last-style-colors/.test(HTML));
+check('...and no pencil or picker to change it',
+  !/btn-sf-last-style-edit|sf-detail-last-style-combo|sf-detail-last-style-input/.test(HTML));
+check('its name opens the style, and its menu is Open, Test, Remove',
+  /disp\.classList\.toggle\('sf-last-style-link', inLib\);/.test(HTML)
+  && /lastStyleDisplay\?\.addEventListener\('click', \(\) => _sfOpenLastStyle\(\)\);/.test(HTML)
+  && /mkItem\('Open', '', _sfOpenLastStyle\);\s*menu\.appendChild\(_testStyleMenuItem\(name, close\)\);/.test(HTML)
+  && /mkItem\('Remove', 'danger', \(\) => _sfCommitLastStyle\(''\)\);/.test(HTML));
+check('(none) is dim italic, as (empty) is',
+  /\.sf-last-style-none \{ color: var\(--c-text-dim\); font-style: italic; \}/.test(HTML)
+  && /disp\.classList\.toggle\('sf-last-style-none', !stored\);/.test(HTML));
+check('the font details come back however the style window closes',
+  /if \(!_sfLastStyleStashed \|\| sd\.classList\.contains\('active'\)\) return;[\s\S]{0,160}modal-sf-entry-detail'\)\?\.classList\.add\('active'\)/.test(HTML));
 
 console.log('3. carried wherever the link is carried');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');

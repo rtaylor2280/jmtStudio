@@ -4652,7 +4652,9 @@
   .style-card-color-name { font-size: 0.58rem; line-height: 1; color: var(--c-text-muted); }
   .style-color-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; overflow: hidden; line-height: 0; background-size: cover; box-shadow: 0 0 0 1px var(--c-border-strong); }
   .style-color-dot canvas { pointer-events: none; clip-path: circle(50% at 50% 50%); }
-  .sf-last-style-colors { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; }
+  .sf-last-style-link { cursor: pointer; color: var(--jmt-blue); text-decoration: underline; text-underline-offset: 2px; }
+  .sf-last-style-link:hover { opacity: 0.8; }
+  .sf-last-style-none { color: var(--c-text-dim); font-style: italic; }
   .detail-color { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--c-text-muted); cursor: pointer; }
   .detail-color:hover { color: var(--c-text); }
   .detail-colors-wrap { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 4px; align-items: center; flex: 1; }
@@ -6840,13 +6842,7 @@
         <div class="sf-meta-row" id="sf-detail-last-style-row" style="display:none">
           <span class="sf-meta-label">Last used style</span>
           <div class="sf-meta-val sf-edit-group">
-            <span id="sf-detail-last-style-display" class="sf-edit-display" title="The last Style Library entry paired with this font in a saved config. Auto-updates on save, manually overridable here."></span>
-            <div class="preset-lib-combo sf-last-style-combo" id="sf-detail-last-style-combo" style="display:none; flex:1; min-width:0;">
-              <input type="text" id="sf-detail-last-style-input" class="preset-lib-combo-input" placeholder="Search styles…" autocomplete="off">
-              <button type="button" class="preset-lib-combo-arrow" id="sf-detail-last-style-arrow" tabindex="-1" title="Browse styles">&#9660;</button>
-            </div>
-            <button class="detail-pencil" id="btn-sf-last-style-edit" title="Edit linked style">&#9998;</button>
-            <button class="detail-confirm" id="btn-sf-last-style-confirm" title="Confirm" style="display:none">&#10003;</button>
+            <span id="sf-detail-last-style-display" class="sf-edit-display"></span>
           </div>
         </div>
         <div class="sf-meta-row">
@@ -13887,6 +13883,8 @@ function _sfSlotColorString(slot) {
 }
 window._sfSlotColorString = _sfSlotColorString;
 
+// [B-782] The previous pass's use counts, for the config that was open then.
+let _sfLastUsedPrev = null;
 async function _sfWriteBackLastUsedStyles() {
   try {
     if (typeof presetParser === 'undefined' || !presetParser) return;
@@ -13911,10 +13909,8 @@ async function _sfWriteBackLastUsedStyles() {
         ? window._getLibraryStyles()
         : []
     );
-    // Build font name → blade-1 style name map. Last write wins, which
-    // matches the "last used" semantics — the latest preset edit's
-    // style sticks for that font.
-    const fontToStyle = new Map();
+    // [B-782] Every preset's (font, style, string), in file order.
+    const uses = [];
     for (const arr of parsed.arrays) {
       for (const preset of (arr.presets || [])) {
         const fontRaw = (preset.font || '');
@@ -13938,18 +13934,35 @@ async function _sfWriteBackLastUsedStyles() {
         // in the style. Recording only the name brought every font back in the default color.
         // Only a plain StylePtr string can carry it (the same rule the library's color merge
         // uses); anything else records no colors rather than a guess.
-        fontToStyle.set(font, { name: styleName, colors: _sfSlotColorString(slot0) });
+        uses.push({ font, name: styleName, colors: _sfSlotColorString(slot0) });
       }
     }
-    if (fontToStyle.size === 0) return;
+    // [B-782] WHICH USE WINS. A use that appears more often than in the previous pass over this
+    // config is an edit, and an edit sets the font's Last used style wherever the preset sits.
+    // A font with nothing saved yet takes the last use in file order (opening a config fills it).
+    // A pass with no edit (opening, saving, reordering) changes no font that already has a style.
+    const key = (u) => `${u.font}\u0000${u.name}\u0000${u.colors}`;
+    const counts = new Map();
+    for (const u of uses) counts.set(key(u), (counts.get(key(u)) || 0) + 1);
+    // Until the Style Library has loaded, styles defined in it are left out of `uses`, so their
+    // arrival must not read as edits: no snapshot is taken until then.
+    const ready = libStyleSet.size > 0;
+    const prev = ready && _sfLastUsedPrev && _sfLastUsedPrev.file === (currentFilePath || '') ? _sfLastUsedPrev.counts : null;
+    if (ready) _sfLastUsedPrev = { file: currentFilePath || '', counts };
+    const edited = new Map(), lastInFile = new Map();
+    for (const u of uses) {
+      lastInFile.set(u.font, u);
+      if (prev && (counts.get(key(u)) || 0) > (prev.get(key(u)) || 0)) edited.set(u.font, u);
+    }
+    if (lastInFile.size === 0) return;
     // Diff against current entries; queue only the rows that actually
     // change so we don't fire a no-op IPC per preset on every save.
     const updates = [];
     for (const e of entries) {
-      const desired = fontToStyle.get(e.name);
-      if (!desired) continue;
       const current = (e.meta && e.meta.linkedStyleLibraryEntry || '').toString();
       const curColors = (e.meta && e.meta.linkedStyleColors || '').toString();
+      const desired = edited.get(e.name) || (!current ? lastInFile.get(e.name) : null);
+      if (!desired) continue;
       if (current === desired.name && curColors === desired.colors) continue;
       updates.push({ name: e.name, value: desired.name, colors: desired.colors });
     }
@@ -41282,11 +41295,6 @@ require(['vs/editor/editor.main'], function () {
         descConfirmBtn:  document.getElementById('btn-sf-description-confirm'),
         lastStyleRow:        document.getElementById('sf-detail-last-style-row'),
         lastStyleDisplay:    document.getElementById('sf-detail-last-style-display'),
-        lastStyleCombo:      document.getElementById('sf-detail-last-style-combo'),
-        lastStyleInput:      document.getElementById('sf-detail-last-style-input'),
-        lastStyleArrow:      document.getElementById('sf-detail-last-style-arrow'),
-        lastStyleEditBtn:    document.getElementById('btn-sf-last-style-edit'),
-        lastStyleConfirmBtn: document.getElementById('btn-sf-last-style-confirm'),
         contents:        document.getElementById('sf-detail-contents'),
         tagsChips:       document.getElementById('sf-detail-tags-chips'),
         tagsInput:       document.getElementById('sf-detail-tags-input'),
@@ -41390,7 +41398,6 @@ require(['vs/editor/editor.main'], function () {
         const btns = [
           _sfEntryDetailEls.nameConfirmBtn, _sfEntryDetailEls.bylineConfirmBtn,
           _sfEntryDetailEls.acquiredConfirmBtn, _sfEntryDetailEls.descConfirmBtn,
-          _sfEntryDetailEls.lastStyleConfirmBtn,
         ];
         if (btns.some(_sfOpenFieldChanged)) return true;
         const row = _sfEntryDetailEls.linkEditRow;
@@ -41477,32 +41484,17 @@ require(['vs/editor/editor.main'], function () {
           } else {
             _sfEntryDetailEls.lastStyleRow.style.display = '';
             const stored = (_sfDetailEdit.lastUsedStyleName || '').trim();
-            if (_sfEntryDetailEls.lastStyleDisplay) {
-              if (!stored) {
-                _sfEntryDetailEls.lastStyleDisplay.textContent = '(none)';
-                _sfEntryDetailEls.lastStyleDisplay.classList.remove('ghost-selected');
-              } else if (styles.includes(stored)) {
-                _sfEntryDetailEls.lastStyleDisplay.textContent = stored;
-                _sfEntryDetailEls.lastStyleDisplay.classList.remove('ghost-selected');
-                // The colors it was last used in, as dots after the name. [B-738]
-                const cols = String(_sfDetailEdit.lastUsedStyleColors || '').split(/\s+/)
-                  .map(t => t.match(/^(\d+),(\d+),(\d+)$/)).filter(Boolean);
-                if (cols.length && window.styleArgResolver) {
-                  const wrap = document.createElement('span');
-                  wrap.className = 'sf-last-style-colors';
-                  wrap.title = 'The colors this style was last used in with this font';
-                  for (const c of cols) {
-                    const dot = document.createElement('span');
-                    dot.className = 'style-color-dot';
-                    dot.style.background = window.styleArgResolver.proffieToCSS(+c[1], +c[2], +c[3]);
-                    wrap.appendChild(dot);
-                  }
-                  _sfEntryDetailEls.lastStyleDisplay.appendChild(wrap);
-                }
-              } else {
-                _sfEntryDetailEls.lastStyleDisplay.textContent = `${stored} (not in library)`;
-                _sfEntryDetailEls.lastStyleDisplay.classList.add('ghost-selected');
-              }
+            // [B-783] Read-only: set by configs. The name opens the style when the library has it.
+            const disp = _sfEntryDetailEls.lastStyleDisplay;
+            if (disp) {
+              const inLib = !!stored && styles.includes(stored);
+              disp.textContent = !stored ? '(none)' : inLib ? stored : `${stored} (not in library)`;
+              disp.classList.toggle('ghost-selected', !!stored && !inLib);
+              disp.classList.toggle('sf-last-style-link', inLib);
+              disp.classList.toggle('sf-last-style-none', !stored);   // dim italic, as "(empty)" is
+              disp.title = inLib
+                ? `Open ${stored}. Right-click to test or remove it.`
+                : 'Set from the configs that use this font.';
             }
           }
         }
@@ -42757,7 +42749,6 @@ require(['vs/editor/editor.main'], function () {
           _sfEntryDetailEls.bylineConfirmBtn,
           _sfEntryDetailEls.acquiredConfirmBtn,
           _sfEntryDetailEls.descConfirmBtn,
-          _sfEntryDetailEls.lastStyleConfirmBtn,
         ];
         for (const b of btns) {
           if (!b || b.style.display === 'none') continue;
@@ -43110,7 +43101,6 @@ require(['vs/editor/editor.main'], function () {
         [_sfEntryDetailEls.byline, _sfEntryDetailEls.bylineEditBtn],
         [_sfEntryDetailEls.acquiredDisplay, _sfEntryDetailEls.acquiredEditBtn],
         [_sfEntryDetailEls.descDisplay, _sfEntryDetailEls.descEditBtn],
-        [_sfEntryDetailEls.lastStyleDisplay, _sfEntryDetailEls.lastStyleEditBtn],
       ]) {
         if (!display || !pencil) continue;
         display.classList.add('sf-click-to-edit');
@@ -43180,114 +43170,67 @@ require(['vs/editor/editor.main'], function () {
         _sfRefreshDisplayValues();
         _sfEndFieldEdit(_sfEntryDetailEls.descDisplay, _sfEntryDetailEls.descInput, _sfEntryDetailEls.descEditBtn, _sfEntryDetailEls.descConfirmBtn);
       });
-      // "Last used style" — searchable combo (mirrors the preset sidecar's
-      // Font Folder / Track pickers). The pencil opens the combo pre-filled
-      // with the stored name and drops the full style list; typing filters
-      // it; picking an item commits; the ✓ commits a typed or cleared value.
-      // Reuses the sidecar's _openLibComboDropdown via window so the search
-      // behavior matches by construction. The combo lives inside a
-      // z-index:10000 modal, so the dropdown is opened with an override
-      // above that (the shared default 9999 sits below modals on purpose).
-      const _SF_LAST_STYLE_DROPDOWN_Z = 10013;
-      const _sfLastStyleStyles = () => {
-        const styles = (typeof window._getLibraryStyles === 'function')
-          ? window._getLibraryStyles() : [];
-        return [...styles].sort((a, b) => a.localeCompare(b));
-      };
-      // Red "not in library" heads-up on the input, matching the font combo.
-      // Empty (→ "(none)") is a valid, non-red state.
-      const _sfLastStyleMarkInLib = (val) => {
-        const inp = _sfEntryDetailEls.lastStyleInput;
-        if (!inp) return;
-        const v = (val || '').trim();
-        const known = !v || _sfLastStyleStyles().includes(v);
-        inp.classList.toggle('not-in-library', !known);
-        inp.title = known
-          ? 'Search and pick a Style Library entry, or clear to (none).'
-          : `"${v}" isn't in your Style Library. It'll show as a broken reference until corrected.`;
-      };
-      const _sfOpenLastStyleDropdown = (filter) => {
-        const combo = _sfEntryDetailEls.lastStyleCombo;
-        if (!combo || typeof window._openLibComboDropdown !== 'function') return;
-        // "(none)" sentinel at the top lets the user clear the field from the
-        // dropdown, replacing the native select's (none) option.
-        const list = ['(none)', ..._sfLastStyleStyles()];
-        window._openLibComboDropdown(combo, filter || '', (picked) => {
-          _sfCommitLastStyle(picked === '(none)' ? '' : picked);
-        }, list, { zIndex: _SF_LAST_STYLE_DROPDOWN_Z });
-      };
-      const _sfEndLastStyleEdit = () => {
-        if (typeof window._closeLibComboDropdown === 'function') window._closeLibComboDropdown();
-        const els = _sfEntryDetailEls;
-        if (els.lastStyleDisplay)    els.lastStyleDisplay.style.display = '';
-        if (els.lastStyleCombo)      els.lastStyleCombo.style.display = 'none';
-        if (els.lastStyleEditBtn)    els.lastStyleEditBtn.style.display = '';
-        if (els.lastStyleConfirmBtn) els.lastStyleConfirmBtn.style.display = 'none';
-      };
+      // "Last used style" — read-only, set by configs. [B-783] Click opens the style's details (the
+      // font details are stashed while it is open and come back however it closes); right-click
+      // offers Open, Test, and Remove. Remove clears it through the details' own Save.
       const _sfCommitLastStyle = (val) => {
         if (!_sfDetailEdit) return;
         const v = (val || '').trim();
         if (v !== (_sfDetailEdit.lastUsedStyleName || '')) {
           _sfDetailEdit.lastUsedStyleName = v;
-          // A different style: the saved colors were positions in the old one. [B-738]
+          // A different style: the saved string was positions in the old one. [B-738]
           _sfDetailEdit.lastUsedStyleColors = (v === (_sfDetailEdit.lastUsedStyleNameAtOpen || ''))
             ? (_sfDetailEdit.lastUsedStyleColorsAtOpen || '') : '';
           _sfMarkDetailDirty();
         }
-        _sfEndLastStyleEdit();
         _sfRefreshDisplayValues();
       };
-      _sfEntryDetailEls.lastStyleEditBtn?.addEventListener('click', () => {
-        if (!_sfDetailEdit) return;
-        const els = _sfEntryDetailEls;
-        const stored = (_sfDetailEdit.lastUsedStyleName || '').trim();
-        if (els.lastStyleDisplay)    els.lastStyleDisplay.style.display = 'none';
-        if (els.lastStyleEditBtn)    els.lastStyleEditBtn.style.display = 'none';
-        if (els.lastStyleConfirmBtn) { els.lastStyleConfirmBtn.style.display = 'inline-block'; els.lastStyleConfirmBtn._editInput = els.lastStyleInput || null; }
-        if (els.lastStyleCombo)      els.lastStyleCombo.style.display = 'flex';
-        if (els.lastStyleInput) {
-          els.lastStyleInput.value = stored;
-          els.lastStyleInput.dataset.openValue = stored;
-          _sfLastStyleMarkInLib(stored);
-          setTimeout(() => { els.lastStyleInput.focus(); els.lastStyleInput.select(); }, 0);
-        }
-        _sfOpenLastStyleDropdown('');
-      });
-      _sfEntryDetailEls.lastStyleConfirmBtn?.addEventListener('click', () => {
-        if (!_sfDetailEdit) return;
-        _sfCommitLastStyle((_sfEntryDetailEls.lastStyleInput?.value || '').trim());
-      });
-      _sfEntryDetailEls.lastStyleInput?.addEventListener('focus', () => _sfOpenLastStyleDropdown(''));
-      _sfEntryDetailEls.lastStyleInput?.addEventListener('input', (e) => {
-        e.stopPropagation();
-        const v = (e.target.value || '').trim();
-        _sfLastStyleMarkInLib(v);
-        _sfOpenLastStyleDropdown(v);
-      });
-      _sfEntryDetailEls.lastStyleInput?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          _sfCommitLastStyle((e.target.value || '').trim());
-        } else if (e.key === 'Escape') {
-          // First Escape closes an open dropdown; a second (none open) cancels
-          // the edit and reverts to the stored value untouched.
-          e.preventDefault();
-          if (document.querySelector('.preset-lib-combo-dropdown')) {
-            if (typeof window._closeLibComboDropdown === 'function') window._closeLibComboDropdown();
-          } else {
-            _sfEndLastStyleEdit();
-            _sfRefreshDisplayValues();
-          }
-        }
-      });
-      _sfEntryDetailEls.lastStyleArrow?.addEventListener('mousedown', (e) => {
+      const _sfLastStyleInLib = () => {
+        const name = ((_sfDetailEdit && _sfDetailEdit.lastUsedStyleName) || '').trim();
+        const lib = (typeof window._getLibraryStyles === 'function') ? window._getLibraryStyles() : [];
+        return name && lib.includes(name) ? name : '';
+      };
+      let _sfLastStyleStashed = false;
+      const _sfOpenLastStyle = () => {
+        const name = _sfLastStyleInLib();
+        if (!name || !_stylesEditorInstance) return;
+        const entry = _classifyStyleEntries(_parseStyleEntries(_stylesEditorInstance.getValue())).find(x => x.name === name);
+        if (!entry) return;
+        const host = document.getElementById('modal-sf-entry-detail');
+        if (host && host.classList.contains('active')) { host.classList.remove('active'); _sfLastStyleStashed = true; }
+        _openStyleDetail(entry);
+      };
+      {
+        const sd = document.getElementById('modal-style-detail');
+        if (sd) new MutationObserver(() => {
+          if (!_sfLastStyleStashed || sd.classList.contains('active')) return;
+          _sfLastStyleStashed = false;
+          document.getElementById('modal-sf-entry-detail')?.classList.add('active');
+        }).observe(sd, { attributes: true, attributeFilter: ['class'] });
+      }
+      _sfEntryDetailEls.lastStyleDisplay?.addEventListener('click', () => _sfOpenLastStyle());
+      _sfEntryDetailEls.lastStyleDisplay?.addEventListener('contextmenu', (e) => {
+        if (!_sfDetailEdit || !(_sfDetailEdit.lastUsedStyleName || '').trim()) return;
         e.preventDefault();
-        if (document.querySelector('.preset-lib-combo-dropdown')) {
-          if (typeof window._closeLibComboDropdown === 'function') window._closeLibComboDropdown();
-        } else {
-          _sfOpenLastStyleDropdown('');
-          _sfEntryDetailEls.lastStyleInput?.focus();
+        const menu = document.getElementById('preset-ctx-menu');
+        if (!menu) return;
+        const close = () => { menu.style.display = 'none'; };
+        const mkItem = (text, cls, fn) => {
+          const d = document.createElement('div');
+          d.className = 'preset-ctx-item' + (cls ? ' ' + cls : '');
+          d.textContent = text;
+          d.addEventListener('mousedown', (e2) => { e2.stopPropagation(); close(); fn(); });
+          menu.appendChild(d);
+        };
+        menu.innerHTML = '';
+        const name = _sfLastStyleInLib();
+        if (name) {
+          mkItem('Open', '', _sfOpenLastStyle);
+          menu.appendChild(_testStyleMenuItem(name, close));
+          const sp = document.createElement('div'); sp.className = 'preset-ctx-separator'; menu.appendChild(sp);
         }
+        mkItem('Remove', 'danger', () => _sfCommitLastStyle(''));
+        _jmtPlaceMenu(menu, e.clientX, e.clientY);
       });
       // Enter commits each field, Escape cancels and reverts the input back
       // to display mode without mutating _sfDetailEdit.
