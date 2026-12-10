@@ -8474,6 +8474,7 @@
 
 <input type="file" id="file-input" accept=".h,.txt" style="display:none" />
 
+<script src="./size-format.js"></script>
 <script src="./effect-keywords.js"></script>
 <script src="./presetParser.js"></script>
 <!-- Preflight registry, then the checks. Order matters: preflight-checks.js
@@ -14562,8 +14563,8 @@ const _sdReport = { cards: [], stack: [], card: null, textView: false, single: f
 // point of showing them the name. Display only: the bytes on disk are untouched, so
 // matching, importing and deleting still refer to the real file.
 function _sdEsc(s) { return String(s == null ? '' : s).replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g, '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
-function _sdFmtGB(b) { return b == null ? '?' : (b / (1024 ** 3)).toFixed(1) + ' GB'; }
-function _sdFmtBytes(b) { if (b == null) return ''; if (b < 1024) return b + ' B'; if (b < 1048576) return Math.round(b / 1024) + ' KB'; return (b / 1048576).toFixed(1) + ' MB'; }
+function _sdFmtGB(b) { return b == null ? '?' : (b / SIZE.G).toFixed(1) + ' GB'; }
+function _sdFmtBytes(b) { if (b == null) return ''; if (b < SIZE.K) return b + ' B'; if (b < SIZE.M) return Math.round(b / SIZE.K) + ' KB'; return (b / SIZE.M).toFixed(1) + ' MB'; }
 function _sdPlur(n, w) { return `${n} ${w}${n === 1 ? '' : 's'}`; }
 
 function _sdEnsureOverlay() {
@@ -16837,10 +16838,10 @@ function fmtDuration(ms) {
 }
 
 function fmtBytes(b) {
-  if (b < 1024) return `${b} B`;
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (b < SIZE.K) return `${b} B`;
+  if (b < SIZE.M) return `${(b / SIZE.K).toFixed(1)} KB`;
+  if (b < SIZE.G) return `${(b / SIZE.M).toFixed(1)} MB`;
+  return `${(b / SIZE.G).toFixed(2)} GB`;
 }
 
 // Swap a button into a working state and back. The label is set WITHOUT its ellipsis; `.busy-dots`
@@ -17720,10 +17721,10 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
 
   const fmtBytes = (n) => {
     if (!n) return '0 B';
-    if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-    if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-    return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+    if (n < SIZE.K) return `${n} B`;
+    if (n < SIZE.M) return `${(n / SIZE.K).toFixed(1)} KB`;
+    if (n < SIZE.G) return `${(n / SIZE.M).toFixed(1)} MB`;
+    return `${(n / SIZE.G).toFixed(2)} GB`;
   };
 
   // BIDI CONTROLS ARE STRIPPED FIRST ([B-214]). A right-to-left override inside a
@@ -33325,9 +33326,9 @@ require(['vs/editor/editor.main'], function () {
       // so define our own scoped to the common sidecar.
       const _sfFmtBytes = (n) => {
         if (!n) return '0 B';
-        if (n < 1024) return `${n} B`;
-        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-        return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+        if (n < SIZE.K) return `${n} B`;
+        if (n < SIZE.M) return `${(n / SIZE.K).toFixed(1)} KB`;
+        return `${(n / SIZE.M).toFixed(1)} MB`;
       };
       // Expanded common card is in-session state only — every app launch
       // starts with all cards collapsed regardless of last-session history,
@@ -38046,9 +38047,9 @@ require(['vs/editor/editor.main'], function () {
       // so we don't false-flag the 200000–204800 window.
       const _SF_TRACK_MIN_BYTES = 200000;
       const _sfFmtSize = (n) => {
-        if (n < 1024) return `${n} B`;
-        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-        return `${(n / 1024 / 1024).toFixed(2)} MB`;
+        if (n < SIZE.K) return `${n} B`;
+        if (n < SIZE.M) return `${(n / SIZE.K).toFixed(1)} KB`;
+        return `${(n / SIZE.M).toFixed(2)} MB`;
       };
       const _sfRenderSharedTracksContents = (files) => {
         const el = document.getElementById('sf-shared-tracks-contents');
@@ -38943,10 +38944,10 @@ require(['vs/editor/editor.main'], function () {
       const _sfFormatBytes = (n) => {
         if (!n) return '0 B';
         const cut = (v, dp) => { const p = Math.pow(10, dp); return (Math.floor(v * p) / p).toFixed(dp); };
-        if (n < 1024) return `${n} B`;
-        if (n < 1024 * 1024) return `${cut(n / 1024, 1)} KB`;
-        if (n < 1024 * 1024 * 1024) return `${cut(n / 1024 / 1024, 1)} MB`;
-        return `${cut(n / 1024 / 1024 / 1024, 2)} GB`;
+        if (n < SIZE.K) return `${n} B`;
+        if (n < SIZE.M) return `${cut(n / SIZE.K, 1)} KB`;
+        if (n < SIZE.G) return `${cut(n / SIZE.M, 1)} MB`;
+        return `${cut(n / SIZE.G, 2)} GB`;
       };
       // ── The same formatter, rounding the OTHER way ──────────────────── [B-478]
       //
@@ -38966,10 +38967,10 @@ require(['vs/editor/editor.main'], function () {
       const _sfFormatBytesUp = (n) => {
         if (!n) return '0 B';
         const up = (v, dp) => { const p = Math.pow(10, dp); return (Math.ceil(v * p) / p).toFixed(dp); };
-        if (n < 1024) return `${Math.ceil(n)} B`;
-        if (n < 1024 * 1024) return `${up(n / 1024, 1)} KB`;
-        if (n < 1024 * 1024 * 1024) return `${up(n / 1024 / 1024, 1)} MB`;
-        return `${up(n / 1024 / 1024 / 1024, 2)} GB`;
+        if (n < SIZE.K) return `${Math.ceil(n)} B`;
+        if (n < SIZE.M) return `${up(n / SIZE.K, 1)} KB`;
+        if (n < SIZE.G) return `${up(n / SIZE.M, 1)} MB`;
+        return `${up(n / SIZE.G, 2)} GB`;
       };
       // Expose for other SF modules (bulk import, etc.) so byte formatting
       // is consistent across every progress surface in the app.
@@ -56700,9 +56701,9 @@ require(['vs/editor/editor.main'], function () {
         rowEl.style.display = '';
         const fmtSize = (n) => {
           if (!n) return '';
-          if (n < 1024) return `${n} B`;
-          if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-          return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+          if (n < SIZE.K) return `${n} B`;
+          if (n < SIZE.M) return `${(n / SIZE.K).toFixed(1)} KB`;
+          return `${(n / SIZE.M).toFixed(1)} MB`;
         };
         // Inline link styling, comma-separated — mirrors the "Included Formats"
         // line. Size goes into the title tooltip so the line stays scannable.
@@ -56769,9 +56770,9 @@ require(['vs/editor/editor.main'], function () {
         let imgToDecode = null;
         const fmtSize = (n) => {
           if (!n) return '';
-          if (n < 1024) return `${n} B`;
-          if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-          return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+          if (n < SIZE.K) return `${n} B`;
+          if (n < SIZE.M) return `${(n / SIZE.K).toFixed(1)} KB`;
+          return `${(n / SIZE.M).toFixed(1)} MB`;
         };
         if (_sfDocViewerEls.name) _sfDocViewerEls.name.textContent = fileName;
         if (_sfDocViewerEls.size) _sfDocViewerEls.size.textContent = size ? fmtSize(size) : '';
@@ -60322,10 +60323,10 @@ require(['vs/editor/editor.main'], function () {
       // owns the user-facing copy; the IPC layer just streams bytes.
       const _sfFormatBytesShort = (n) => {
         if (!n && n !== 0) return '';
-        if (n < 1024) return `${n} B`;
-        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-        if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-        return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+        if (n < SIZE.K) return `${n} B`;
+        if (n < SIZE.M) return `${(n / SIZE.K).toFixed(1)} KB`;
+        if (n < SIZE.G) return `${(n / SIZE.M).toFixed(1)} MB`;
+        return `${(n / SIZE.G).toFixed(2)} GB`;
       };
       const _sfFormatDuration = (sec) => {
         if (!isFinite(sec) || sec <= 0) return 'less than a second';

@@ -39,8 +39,8 @@ async function _vpDoSaveNotes() {
 
 function _vpFmtBytes(b) {
   if (!b || b === 0) return '0 B';
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  if (b < SIZE.M) return `${(b / SIZE.K).toFixed(1)} KB`;
+  return `${(b / SIZE.M).toFixed(1)} MB`;
 }
 
 function _vpEsc(str) {
