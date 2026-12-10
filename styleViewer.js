@@ -102,7 +102,7 @@ function _serveFonts(ses) {
 
 // Opens (or reuses) the viewer window with `style`, and `font` when given and in the library.
 // `parent` is the app window, `libraryRoot` the sound font library folder.
-async function open({ parent, style, font, libraryRoot, background, icon, keepWith }) {
+async function open({ parent, style, font, libraryRoot, background, icon }) {
   const { BrowserWindow, session, shell, screen } = require('electron');
   const ses = session.fromPartition(PARTITION);
   _serveFonts(ses);
@@ -146,7 +146,10 @@ async function open({ parent, style, font, libraryRoot, background, icon, keepWi
     },
   });
   _win = bw;
-  if (keepWith) keepWith(bw);
+  // It only shows a style, so the app stays usable behind it (a click there closes it, below); it
+  // stays out of the taskbar, and the app comes forward when it closes.
+  try { bw.setSkipTaskbar(true); } catch {}
+  bw.on('close', () => { try { if (parent && !parent.isDestroyed()) parent.focus(); } catch {} });
   bw.on('page-title-updated', (ev) => ev.preventDefault());
   // Links on the page (the credit line) open in the browser; the window stays on the viewer.
   const viewerOrigin = new URL(VIEWER_URL).origin;
@@ -160,6 +163,17 @@ async function open({ parent, style, font, libraryRoot, background, icon, keepWi
     if (origin === viewerOrigin) return;
     ev.preventDefault();
     if (/^https:\/\//i.test(to)) shell.openExternal(to).catch(() => {});
+  });
+  // Dismissed as the app's dialogs are: Escape, or a click back on the app's window. Another
+  // program coming forward (a link opening in the browser) leaves it open.
+  bw.webContents.on('before-input-event', (ev, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') { ev.preventDefault(); bw.close(); }
+  });
+  // When it loses focus, the window that has it now decides: the app's closes it.
+  bw.on('blur', () => {
+    setTimeout(() => {
+      if (!bw.isDestroyed() && parent && BrowserWindow.getFocusedWindow() === parent) bw.close();
+    }, 0);
   });
   bw.on('closed', () => { if (_win === bw) _win = null; _fonts.clear(); });
   await bw.loadURL(url).catch(() => {});
