@@ -28,12 +28,15 @@ const fn = (name) => {
 };
 const names = ['_parseClipboardStyle', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
   '_styleNameFromDisplay', '_findFileStyles', '_fileCopyrightLines', '_fontStyleForm', '_styleCodeKey', '_libraryStyleWithCode',
-  '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_styleTemplateLine', '_styleLeadStart'];
+  '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_styleTemplateLine', '_styleLeadStart',
+  '_styleCodeKeyNoSegments', '_styleExprHead', '_splitArgsRaw', '_segmentRank'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
 const env = new Function('LIB', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null;
   ${names.map(fn).join('\n')}
   ${(html.match(/^const _flattenExpr = .*$/m) || [''])[0]}
+  ${(html.match(/^const _SEGMENT_ORDER = .*$/m) || [''])[0]}
+  ${(html.match(/^const _stripComments = .*$/m) || [''])[0]}
   return { find: _findFileStyles, copyright: _fileCopyrightLines, form: _fontStyleForm, have: _libraryStyleWithCode };`);
 
 const BVM = `/* copyright Fett263 LavaLamp (Primary Blade) OS7 Style
@@ -111,6 +114,22 @@ check('the Fett263 copyright already credited as Source is not repeated in notes
 console.log('3. already in the library');
 check('the same code, laid out differently, matches by name', e.have('Layers<Blue, InOutTrL<TrWipe<300>, TrWipeIn<500> > >') === 'Mine');
 check('different code does not', e.have('Layers<Red,InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === '');
+// [B-781] Segments added in the library, or swapped in for a readout, do not make it another style.
+const segLib = `// @jmt:segment
+using PowerSave25 = TransitionEffectL<TrConcat<TrInstant,AlphaL<Black,Int<8192>>,TrInstant>,EFFECT_POWERSAVE>;
+
+// @jmt:segment
+using VolumePercentBlade = TransitionEffectL<TrConcat<TrExtend<2000,TrInstant>,AlphaL<Blue,SmoothStep<VolumeLevel,Int<-1>>>,TrFade<300>>,EFFECT_VOLUME_LEVEL>;
+
+/*------ Water ------*/
+using Water = Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>,PowerSave25,VolumePercentBlade<Rgb<0,0,255>>>;
+`;
+const s2 = env(segLib);
+check('the library copy with segments added still matches', s2.have('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === 'Water', s2.have('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>>'));
+check('a readout written into the file and a segment in the library still match',
+  s2.have('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>,TransitionEffectL<TrConcat<TrInstant,AlphaL<Black,Int<16384>>,TrInstant>,EFFECT_POWERSAVE>>') === 'Water');
+check('with segments left out, different code still does not match', s2.have('Layers<Red,InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === '');
+check('the base layer is never left out', s2.have('Layers<InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === '');
 
 console.log('4. wiring');
 check('both doors tell the viewer where the file came from',

@@ -29762,17 +29762,44 @@ function _fontStyleForm(parsed, ctx, n = 0, count = 1) {
 function _styleCodeKey(expr) {
   return String(expr || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, '');
 }
+// The same key with the style's segment layers left out: a top-level layer that is a segment by name,
+// or a readout (power save, battery level, volume) however it is written. Segments added in the library,
+// or swapped in for a readout, do not make it another style. [B-781]
+function _styleCodeKeyNoSegments(expr, segNames) {
+  const src = String(expr || '');
+  const head = _styleExprHead(src);
+  if (head.name !== 'Layers') return _styleCodeKey(src);
+  const open = src.indexOf('<', head.at), close = src.lastIndexOf('>');
+  if (open < 0 || close <= open) return _styleCodeKey(src);
+  const isSegment = (a) => {
+    const t = _stripComments(a).trim();
+    if (segNames.has(_styleExprHead(t).name) && /^\w+\s*(<[\s\S]*>)?$/.test(t)) return true;
+    return _segmentRank(t) < _SEGMENT_ORDER.length;
+  };
+  const kept = _splitArgsRaw(src.slice(open + 1, close)).filter((a, i) => i === 0 || !isSegment(a));
+  return _styleCodeKey(src.slice(0, open + 1) + kept.join(',') + src.slice(close));
+}
 function _libraryStyleWithCode(expr) {
   const key = _styleCodeKey(expr);
   if (!key) return '';
   const text = _stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || '');
   if (!text) return '';
-  for (const e of _parseStyleEntries(text)) {
+  const entries = _parseStyleEntries(text);
+  const bodies = [];
+  for (const e of entries) {
     // A template style needs its parameters filled in, so plain code never matches one.
     if (_styleTemplateLine(text, _styleLeadStart(text, e.blockStart), e.usingIdx)) continue;
     const body = String(e.usingCode || '').replace(/^using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
     if (_styleCodeKey(body) === key) return e.name;
+    bodies.push([e.name, body]);
   }
+  // No exact copy: the same style with segments added or swapped in, on either side. [B-781]
+  // A segment is marked // @jmt:segment above it, as _classifyStyleEntries reads it; a readout
+  // (power save, battery level, volume) saved by name is one whatever its marking.
+  const segNames = new Set(entries.filter(e => (!e.implComment && /\/\/\s*@jmt:segment/.test(e.gapText || ''))
+    || (_styleExprHead(e.usingCode).name !== 'Layers' && _segmentRank(e.usingCode) < _SEGMENT_ORDER.length)).map(e => e.name));
+  const bare = _styleCodeKeyNoSegments(expr, segNames);
+  for (const [name, body] of bodies) if (_styleCodeKeyNoSegments(body, segNames) === bare) return name;
   return '';
 }
 
