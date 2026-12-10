@@ -35602,6 +35602,17 @@ require(['vs/editor/editor.main'], function () {
 
         let r = null;
         let _outcome = 'wrote';          // 'wrote' | 'identical' | 'kept'
+        // [B-673] What the compare and the copy learned about the destination, committed to its
+        // record once (main keeps the record on removable media only).
+        let _recObs = null, _recComplete = false;
+        const _commitRec = async () => {
+          if (!_recObs || !_recObs.length) return;
+          try {
+            await window.electronAPI.syncManifestCommit({
+              destDir: pick.destDir, items: { [TARGET]: _recObs }, complete: _recComplete ? [TARGET] : [],
+            });
+          } catch {}
+        };
         const _t0 = Date.now();
         const _run = await _sfRunExport({
           label: 'files',
@@ -35630,6 +35641,9 @@ require(['vs/editor/editor.main'], function () {
                   uuid, destDir: pick.destDir, targetName: TARGET,
                 }), { alreadyOpen: _up, keepOpen: true });
             } catch {}
+            if (m && Array.isArray(m.observed) && m.observed.length) {
+              _recObs = m.observed; _recComplete = m.complete === true;
+            }
             if (!(m && m.ok && m.exists)) { _outcome = 'wrote'; return { mode: 'replace' }; }
             if (m.identical) { _outcome = 'identical'; return { mode: 'skip' }; }
             // A common folder replaces as a UNIT, which is the shared prompt's own wording for
@@ -35640,7 +35654,7 @@ require(['vs/editor/editor.main'], function () {
                 + 'Replacing it overwrites the whole folder.',
               defaultMode: 'skip',
             });
-            if (picked === null) return null;
+            if (picked === null) { await _commitRec(); return null; }
             const mode = (picked && typeof picked.get === 'function' && picked.get(TARGET))
               || 'skip';
             _outcome = mode === 'replace' ? 'wrote' : 'kept';
@@ -35655,6 +35669,13 @@ require(['vs/editor/editor.main'], function () {
             } catch (err) {
               r = { ok: false, error: String(err && err.message || err) };
             }
+            // Kept or identical: the compare's observations stand. Written: the copy's replace
+            // them. Stopped or failed: the destination is unknown, so nothing is recorded.
+            if (mode !== 'skip') {
+              _recObs = (r && r.ok && !r.canceled && Array.isArray(r.observed)) ? r.observed : null;
+              _recComplete = false;
+            }
+            await _commitRec();
             return r;
           },
           onCompleted: async () => {
@@ -58834,6 +58855,17 @@ require(['vs/editor/editor.main'], function () {
           const _modes = new Map();     // name -> rename | replace | skip | identical
           const _done = [];             // what each font actually did, for the summary
           let _stopAsked = false;       // Cancel was pressed: no further font starts [B-657]
+          // [B-673] What the compare and the copies learned about the destination, committed to
+          // its record once (main keeps the record on removable media only).
+          const _rec = new Map(), _recComplete = new Set();
+          const _commitRec = async () => {
+            if (!_rec.size) return;
+            try {
+              await window.electronAPI.syncManifestCommit({
+                destDir: pick.destDir, items: Object.fromEntries(_rec), complete: [..._recComplete],
+              });
+            } catch {}
+          };
           // ── Will it fit? ──────────────────────────────────────────── [B-203]
           //
           // THIS DOOR WAS MISSED, AND TESTING FOUND IT IN ONE CLICK. The first pass guarded
@@ -59011,7 +59043,7 @@ require(['vs/editor/editor.main'], function () {
                 try {
                   for (let i = 0; i < _fonts.length; i++) {
                     const nm = _fonts[i];
-                    if (check && check.canceled) return null;
+                    if (check && check.canceled) { await _commitRec(); return null; }
                     if (check) check.at(`Comparing with your library · ${i + 1} of ${_fonts.length}`, i / _fonts.length, nm);
                     let mm = null;
                     try {
@@ -59019,9 +59051,13 @@ require(['vs/editor/editor.main'], function () {
                         name: nm, destDir: pick.destDir, writeCache: false, reportProgress: true,
                       });
                     } catch {}
-                    if (check && check.canceled) return null;
+                    if (check && check.canceled) { await _commitRec(); return null; }
                     // A destination that could not be read is not an empty one. [B-638]
                     if (mm && mm.destUnreadable) throw new Error(mm.error || 'Cannot read the destination');
+                    if (mm && Array.isArray(mm.observed) && mm.observed.length) {
+                      _rec.set(nm, mm.observed);
+                      if (mm.complete === true) _recComplete.add(nm);
+                    }
                     if (!(mm && mm.ok && mm.exists)) { _modes.set(nm, 'rename'); continue; }
                     if (mm.identical) { _modes.set(nm, 'identical'); continue; }
                     _differing.push(nm);
@@ -59036,7 +59072,7 @@ require(['vs/editor/editor.main'], function () {
                       + 'Choose whether to replace them or keep them.',
                     defaultMode: 'skip',
                   });
-                  if (_picked === null) return null;   // backed out; the runner stops
+                  if (_picked === null) { await _commitRec(); return null; }   // backed out; the runner stops
                   for (const nm of _differing) {
                     _modes.set(nm, (_picked && typeof _picked.get === 'function' && _picked.get(nm)) || 'skip');
                   }
@@ -59063,8 +59099,6 @@ require(['vs/editor/editor.main'], function () {
                 return null;
               }
             },
-            // syncManifest:false — a quick export is a plain copy, and must not seed card-sync
-            // bookkeeping (jmt-sync.json) at an arbitrary folder.
             // `boardCard` arrives from the runner's preflight instead of a second lookup, and
             // `mode` from the answer above rather than a hardcoded 'rename'. All three modes were
             // always supported by the handler; this door simply never asked.
@@ -59100,12 +59134,18 @@ require(['vs/editor/editor.main'], function () {
                   const _planArg = _mode === 'replace' ? (_plans[nm] || null) : null;
                   const _one = await window.electronAPI.exportEntryToFolder({
                     name: nm, destDir: pick.destDir, mode: _mode,
-                    plan: _planArg, syncManifest: false, boardCard,
+                    plan: _planArg, boardCard,
                   });
+                  // A font that did not finish leaves the destination unknown: nothing recorded.
+                  _rec.delete(nm); _recComplete.delete(nm);
                   if (_one && _one.canceled) { _stopAsked = true; _stoppedReply = _one; break; }
+                  if (_one && _one.ok && _one.observedItem && Array.isArray(_one.observed) && _one.observed.length) {
+                    _rec.set(_one.observedItem, _one.observed);
+                  }
                   _done.push({ name: nm, mode: _mode, ..._one });
                   if (nm === fontName) r = _one;
                 }
+                await _commitRec();
                 // STOPPED: the runner's own stopped notice is the ending, so it gets the count of
                 // what LANDED in this door's unit (files) and main's word on the font it stopped.
                 if (_stopAsked) {

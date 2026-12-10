@@ -3928,9 +3928,12 @@ ipcMain.handle('syncManifest:state', (_, { destDir } = {}) => {
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
-ipcMain.handle('syncManifest:commit', (_, { destDir, items, complete } = {}) => {
+const _keepsSyncRecord = (destDir) => require('./exportDestination').keepsSyncRecord(destDir);   // [B-673]
+
+ipcMain.handle('syncManifest:commit', async (_, { destDir, items, complete } = {}) => {
   try {
     if (!destDir || !items) return { ok: false, error: 'Missing destDir or items' };
+    if (!(await _keepsSyncRecord(destDir))) return { ok: true, wrote: false, notRemovable: true };
     // `complete` names the items whose observations are the WHOLE folder. Only those may
     // have records removed; everything else merges as before.
     const wrote = require('./sfSyncManifest').mergeItems(destDir, items,
@@ -3946,11 +3949,12 @@ ipcMain.handle('syncManifest:commit', (_, { destDir, items, complete } = {}) => 
 // THE VERSION COMES FROM HERE, NOT FROM THE CALLER. `app.getVersion()` is the only honest
 // source and main is the only side that has it. A renderer-supplied string is a value that can
 // drift from the app it is claiming to be.
-ipcMain.handle('provenance:write', (_, params = {}) => {
+ipcMain.handle('provenance:write', async (_, params = {}) => {
   try {
     if (!params.destDir) return { ok: false, error: 'Missing destDir' };
     return require('./exportProvenance').writeProvenance({
       ...params, appVersion: app.getVersion(),
+      keepRecord: await _keepsSyncRecord(params.destDir),
     });
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
