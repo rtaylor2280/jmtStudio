@@ -13887,6 +13887,8 @@ function _sfSlotColorString(slot) {
 }
 window._sfSlotColorString = _sfSlotColorString;
 
+// [B-782] The previous pass's use counts, for the config that was open then.
+let _sfLastUsedPrev = null;
 async function _sfWriteBackLastUsedStyles() {
   try {
     if (typeof presetParser === 'undefined' || !presetParser) return;
@@ -13911,10 +13913,8 @@ async function _sfWriteBackLastUsedStyles() {
         ? window._getLibraryStyles()
         : []
     );
-    // Build font name → blade-1 style name map. Last write wins, which
-    // matches the "last used" semantics — the latest preset edit's
-    // style sticks for that font.
-    const fontToStyle = new Map();
+    // [B-782] Every preset's (font, style, string), in file order.
+    const uses = [];
     for (const arr of parsed.arrays) {
       for (const preset of (arr.presets || [])) {
         const fontRaw = (preset.font || '');
@@ -13938,18 +13938,35 @@ async function _sfWriteBackLastUsedStyles() {
         // in the style. Recording only the name brought every font back in the default color.
         // Only a plain StylePtr string can carry it (the same rule the library's color merge
         // uses); anything else records no colors rather than a guess.
-        fontToStyle.set(font, { name: styleName, colors: _sfSlotColorString(slot0) });
+        uses.push({ font, name: styleName, colors: _sfSlotColorString(slot0) });
       }
     }
-    if (fontToStyle.size === 0) return;
+    // [B-782] WHICH USE WINS. A use that appears more often than in the previous pass over this
+    // config is an edit, and an edit sets the font's Last used style wherever the preset sits.
+    // A font with nothing saved yet takes the last use in file order (opening a config fills it).
+    // A pass with no edit (opening, saving, reordering) changes no font that already has a style.
+    const key = (u) => `${u.font}\u0000${u.name}\u0000${u.colors}`;
+    const counts = new Map();
+    for (const u of uses) counts.set(key(u), (counts.get(key(u)) || 0) + 1);
+    // Until the Style Library has loaded, styles defined in it are left out of `uses`, so their
+    // arrival must not read as edits: no snapshot is taken until then.
+    const ready = libStyleSet.size > 0;
+    const prev = ready && _sfLastUsedPrev && _sfLastUsedPrev.file === (currentFilePath || '') ? _sfLastUsedPrev.counts : null;
+    if (ready) _sfLastUsedPrev = { file: currentFilePath || '', counts };
+    const edited = new Map(), lastInFile = new Map();
+    for (const u of uses) {
+      lastInFile.set(u.font, u);
+      if (prev && (counts.get(key(u)) || 0) > (prev.get(key(u)) || 0)) edited.set(u.font, u);
+    }
+    if (lastInFile.size === 0) return;
     // Diff against current entries; queue only the rows that actually
     // change so we don't fire a no-op IPC per preset on every save.
     const updates = [];
     for (const e of entries) {
-      const desired = fontToStyle.get(e.name);
-      if (!desired) continue;
       const current = (e.meta && e.meta.linkedStyleLibraryEntry || '').toString();
       const curColors = (e.meta && e.meta.linkedStyleColors || '').toString();
+      const desired = edited.get(e.name) || (!current ? lastInFile.get(e.name) : null);
+      if (!desired) continue;
       if (current === desired.name && curColors === desired.colors) continue;
       updates.push({ name: e.name, value: desired.name, colors: desired.colors });
     }

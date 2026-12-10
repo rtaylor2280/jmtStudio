@@ -54,7 +54,7 @@ console.log('1. the color string a slot carries');
 
 console.log('2. the doors');
 check('config save records the colors beside the name',
-  /fontToStyle\.set\(font, \{ name: styleName, colors: _sfSlotColorString\(slot0\) \}\);/.test(HTML)
+  /uses\.push\(\{ font, name: styleName, colors: _sfSlotColorString\(slot0\) \}\);/.test(HTML)
   && /updates: \{ linkedStyleLibraryEntry: u\.value, linkedStyleColors: u\.colors \}/.test(HTML)
   && /if \(current === desired\.name && curColors === desired\.colors\) continue;/.test(HTML));
 check('picking the font writes the colors back into the quotes',
