@@ -110,7 +110,7 @@ ok(`every name the callbacks use is declared in the door (${CLOSED_OVER.length} 
 // It becomes live the moment the door captures the result instead of returning it - `const r =
 // await _sfRunExport({...})` with anything after it - which is a plausible next edit, since the
 // return value is currently discarded by the caller. Kept rather than deleted for that reason,
-// and labelled rather than left to look like it is doing work.
+// and labeled rather than left to look like it is doing work.
 ok('and every one is declared BEFORE the handoff (forward guard - see note)', late.length === 0,
    'a declaration below the call site is in its temporal dead zone when the callback runs: '
    + late.join(', '));

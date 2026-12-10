@@ -3,7 +3,7 @@
 // NO CHILD PROCESSES. The registry read, the DFU driver-service lookup, the process list and the
 // process-tree kill are Win32 calls made in-process through koffi (winSystemNative.js, on a
 // worker thread via winNativeRun.js), and the archive unpack is node-stream-zip, because
-// behaviour-based antivirus kills an Electron app that keeps launching reg.exe, tasklist,
+// behavior-based antivirus kills an Electron app that keeps launching reg.exe, tasklist,
 // taskkill and PowerShell (QA BUG-012). The two jobs that need administrator rights are done by
 // Studio's own signed driver helper, started through the Windows administrator prompt. A guard
 // test (test/windows-shellouts-one-place.test.js) holds this file and every other to no launches.

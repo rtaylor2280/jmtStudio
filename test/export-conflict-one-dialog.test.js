@@ -57,7 +57,7 @@ function ok(name, cond, extra) {
      && /await _sfResolveTrackConflicts\(/.test(html));
 
   // THIS PINNED THE STATEMENT'S EXACT ONE-LINE SPELLING and went red when the exit grew a
-  // manifest commit ([B-173], 2026-09-25) - the behaviour it names was untouched. The property is
+  // manifest commit ([B-173], 2026-09-25) - the behavior it names was untouched. The property is
   // that ONE cancel leaves the whole door, covering both kinds; it is not that the cancel is
   // written on a single line. Sliced to the block and asserted on the exit itself, so the check
   // survives anything else that has to happen on the way out.
@@ -92,11 +92,11 @@ function ok(name, cond, extra) {
      /intro: 'Each folder is treated as a unit, so old and new files are never mixed\.'/.test(html));
   ok('tracks keep the per-file sentence',
      /intro: 'Tracks are replaced one file at a time\. Anything else at the destination is left alone\.'/.test(html));
-  // Each section carries its own default; a shared one would be a behaviour change.
+  // Each section carries its own default; a shared one would be a behavior change.
   const secs = html.slice(html.indexOf("sections: !_sectioned ? undefined :"), html.indexOf("sections: !_sectioned ? undefined :") + 2400);
   ok('each section declares its own default',
      (secs.match(/defaultMode: 'replace',/g) || []).length === 2, secs.slice(0, 200));
-  ok('the per-section default is honoured over the dialog-wide one',
+  ok('the per-section default is honored over the dialog-wide one',
      /sec\.defaultMode !== undefined \? sec\.defaultMode : opts\.defaultMode/.test(html));
 }
 
@@ -212,7 +212,7 @@ function ok(name, cond, extra) {
 // fell through to the folder default. Three strings describe the kind; two of three were wired.
 //
 // Same shape as [B-314]'s quick-import miss the night before, and [B-296]'s before that: a
-// per-kind behaviour added to some of its call sites. The assertion is therefore structural -
+// per-kind behavior added to some of its call sites. The assertion is therefore structural -
 // count the arms, do not eyeball the wording.
 {
   const call = html.slice(html.indexOf('const choicesPromise = _sfPromptSaveConflicts('),
@@ -314,7 +314,7 @@ function ok(name, cond, extra) {
      !/await _sfDeleteProgress\.hide\(0?\);[\s\S]{0,60}?const choices = await choicesPromise;/.test(html),
      'that ordering is what put a progress bar on top of a decision');
 
-  // Defence in depth: if they ever do coexist, the decision must be the one in front.
+  // Defense in depth: if they ever do coexist, the decision must be the one in front.
   ok('the review still outranks the progress overlay in z-index',
      /#modal-sf-save-conflict \{ z-index: 10010; \}/.test(html));
 }

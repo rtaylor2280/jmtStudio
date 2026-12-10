@@ -21,7 +21,7 @@
  *   creators        — OR, and FORCED: meta.author is one string, so ANDing two is zero
  *   effects present — OR   [B-382] (swingh is on 212 of 220, so ANDing filters nothing)
  *   effects absent  — AND-NOT, and it is the one asymmetry: exclusions are conjunctive.
- *                     Confirmed in testing 2026-09-16; it was already the built behaviour.
+ *                     Confirmed in testing 2026-09-16; it was already the built behavior.
  *
  * THE ENTRY'S "COUPLED REVERT" WAS BACKWARDS AND IS NOT DONE HERE. It said the tag
  * self-apply had to be reverted for OR. Commit 66c8876 had already made every dropdown
@@ -119,7 +119,7 @@ const render = (counts) => {
   const out = render({ creators: 1 });
   ok('one group, no AND between groups',
      !/class="sf-filter-join"/.test(out) || /New|Needs/.test(out), out);
-  ok('and the group is still labelled', /sf-filter-group-label">creator/.test(out), out);
+  ok('and the group is still labeled', /sf-filter-group-label">creator/.test(out), out);
 }
 
 {

@@ -150,7 +150,7 @@ function copyFileWithProgress(srcPath, destPath, onBytes, shouldStop = null) {
 //
 // A DISTINCT TYPE, NOT A STRING MATCH. Every export handler already wraps its work in
 // `catch (err) { return { ok: false, error: String(err.message) } }`, so without something
-// recognisable a user's own cancel would surface as a red failure dialog reading "Export
+// recognizable a user's own cancel would surface as a red failure dialog reading "Export
 // canceled" - blaming the app for doing exactly what was asked. `isCancel` is what lets each
 // handler tell "you stopped this" apart from "this broke".
 class ExportCanceled extends Error {
@@ -217,7 +217,7 @@ async function copyTreeWithProgress(srcDir, destDir, opts = {}) {
     // THE FIRST OF TWO CHECKS, and the pair is the whole safety argument. [B-005 item 4]
     //
     // This one stops the walk between files; `copyFileWithProgress` stops INSIDE one and
-    // deletes what it had written. Together they mean a cancel is honoured within about a
+    // deletes what it had written. Together they mean a cancel is honored within about a
     // second at any point, and nothing truncated is ever left at the destination.
     //
     // THIS COMMENT USED TO SAY "CHECKED HERE AND ONLY HERE" and argued that stopping
@@ -232,7 +232,7 @@ async function copyTreeWithProgress(srcDir, destDir, opts = {}) {
     //
     // IT THROWS RATHER THAN RETURNING A FLAG. This walk is recursive; a flag would have to be
     // threaded back up through every level and checked at each one, and one missed level is a
-    // cancel that copies a whole subtree anyway. A throw cannot be half-honoured.
+    // cancel that copies a whole subtree anyway. A throw cannot be half-honored.
     if (shouldStop && shouldStop()) throw new ExportCanceled();
     const srcPath = path.join(srcDir, item.name);
     const destPath = path.join(destDir, item.name);

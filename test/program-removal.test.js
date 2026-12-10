@@ -300,11 +300,11 @@ try {
     assert.ok(!fs.existsSync(path.join(removal.holdingRoot(tmp), imp.token)),
       'holding entry deleted immediately, not left for the sweep');
 
-    // ITS OWN LABELLED FOLDER, AND ONE TEXT FILE — not loose files with a .json each.
+    // ITS OWN LABELED FOLDER, AND ONE TEXT FILE — not loose files with a .json each.
     // Both came out of the first dev pass: two anonymous icons landed on the Desktop for
     // a single finding, and a .json is a developer artifact, not information for a person.
     assert.strictEqual(path.basename(path.dirname(rel.destPath)), 'Quarantined Files',
-      'the file itself sits in the labelled subfolder');
+      'the file itself sits in the labeled subfolder');
     assert.ok(path.basename(rel.folder).startsWith('JMT Studio Quarantine'),
       'inside a folder that says what it is');
     assert.ok(!fs.existsSync(rel.destPath + '.json'), 'no per-file json beside the copy');

@@ -83,7 +83,7 @@ const stripPre = fs.readFileSync(path.join(ROOT, 'linkPicksPreload.js'), 'utf8')
 check('each row has an Undo button, JMT blue, on the right, with what it puts back as its hover',
   /grid-template-columns: max-content minmax\(0, 1fr\) max-content;/.test(strip)
   && /\.undo \{ background: var\(--jmt-blue\);/.test(strip)
-  && /b\.textContent = 'Undo';\s*b\.title = undo;\s*b\.addEventListener\('click', \(\) => window\.linkPicks\.undo\(key\)\);/.test(strip)
+  && /b\.textContent = undoText \|\| 'Undo';[^\n]*\s*b\.title = undo;\s*b\.addEventListener\('click', \(\) => window\.linkPicks\.undo\(key\)\);/.test(strip)
   && /undo: \(key\) => ipcRenderer\.send\('linkpicks:undo', \{ key \}\)/.test(stripPre));
 check('main removes the row and hands the undo to whoever opened the browser',
   /strip\.webContents\.ipc\.on\('linkpicks:undo'/.test(main)

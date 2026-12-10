@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Get Style Code</title>
+<style>
+  /* A floating button over the in-app browser on Fett263's library: scrolls the library's panel to its
+     Get Style Code button while it is out of view [B-756]. The app's primary button. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  button { width: 100%; height: 100%; background: #025192; color: #ffffff; border: 1px solid #036bb8;
+    border-radius: 16px; font: 13px 'Segoe UI', system-ui, sans-serif; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+  button:hover { background: #036bb8; }
+</style>
+</head>
+<body>
+  <button id="go" title="Scroll down to Get Style Code">&#8595; Get Style Code</button>
+<script>
+  document.getElementById('go').addEventListener('click', () => window.linkPicks.act('scroll'));
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 //     I:  card-reader     gone 31.67 -> BACK 31.93 -> gone  letter LINGERS
 //     F:  card-slot       gone 67.50s, clean                letter VANISHES entirely
 //
-// The two behaviours are why verification is `fs.existsSync`, and the blip is why it debounces.
+// The two behaviors are why verification is `fs.existsSync`, and the blip is why it debounces.
 'use strict';
 
 const fs = require('fs');
@@ -47,7 +47,7 @@ ok('garbage input is absent, not a throw', !E.mediaPresent('') && !E.mediaPresen
 // ── Every platform supplies the same shape ───────────────────────────
 //
 // This is what "wireframed" has to mean: macOS and Linux are UNVALIDATED, but they are
-// present and structurally complete, so extending is filling in behaviour behind a contract
+// present and structurally complete, so extending is filling in behavior behind a contract
 // that already holds rather than inventing the contract at the same time.
 {
   const need = ['osName', 'mountPathOf', 'label', 'invoke', 'vocab'];
@@ -59,7 +59,7 @@ ok('garbage input is absent, not a throw', !E.mediaPresent('') && !E.mediaPresen
     ok(`${osKey} supplies the full interface`, need.every((k) => k in p));
     ok(`${osKey} supplies the full vocabulary`, vneed.every((k) => k in p.vocab));
   }
-  // THE BEHAVIOUR FLAG, NOT A STRING. Windows leaves the drive letter behind as an empty
+  // THE BEHAVIOR FLAG, NOT A STRING. Windows leaves the drive letter behind as an empty
   // drive; the others remove the mount point. A per-OS string TABLE would have shipped the
   // Windows explanation everywhere - this is why it is a flag and a nullable note.
   ok('only Windows reports a lingering volume',
@@ -68,7 +68,7 @@ ok('garbage input is absent, not a throw', !E.mediaPresent('') && !E.mediaPresen
      && E._PLATFORMS.linux.vocab.lingersAfterEject === false);
   // The post-eject "it stays listed as an empty drive" note was removed 2026-10-06: the eject
   // reports its status inline on the door's one ending surface, and Windows raises its own
-  // notification. `lingersAfterEject` stays because it is a behaviour flag, not a string.
+  // notification. `lingersAfterEject` stays because it is a behavior flag, not a string.
   ok('no platform carries a post-eject linger sentence',
      !('lingerNote' in E._PLATFORMS.win32.vocab)
      && !('lingerNote' in E._PLATFORMS.darwin.vocab)
@@ -150,7 +150,7 @@ ok('garbage input is absent, not a throw', !E.mediaPresent('') && !E.mediaPresen
   }
   // This matched `mediaPresent(t.mountPath) ? 'busy' : 'returned'` until 2026-10-06, which
   // cannot separate the two: a card that released and was re-mounted is present, same as one that
-  // never moved. Behavioural proof is in test/eject-bounce-is-not-busy.test.js.
+  // never moved. Behavioral proof is in test/eject-bounce-is-not-busy.test.js.
   ok("'returned' and 'busy' are told apart by whether the media EVER left",
      /status: res\.everGone \? 'returned' : 'busy'/.test(SRC),
      'collapsing them tells the user the wrong thing about a card in their hand');
@@ -175,7 +175,7 @@ ok('garbage input is absent, not a throw', !E.mediaPresent('') && !E.mediaPresen
 // ── NATIVE, IN-PROCESS, AND NOT TIED TO A DISPLAY NAME ── [B-681]
 //
 // The eject is the volume-level Win32 sequence: lock, dismount, allow removal, eject. Nothing is
-// launched (the PowerShell-from-%TEMP% launcher is what behaviour-based antivirus killed the app
+// launched (the PowerShell-from-%TEMP% launcher is what behavior-based antivirus killed the app
 // for, QA BUG-012), and nothing matches a verb's display name, which is localised (`E&ject`,
 // `Aus&werfen`, `&Éjecter`) - so a non-English Windows cannot silently fail to eject and then
 // report the card as in use.

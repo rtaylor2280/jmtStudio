@@ -1,5 +1,5 @@
 /**
- * The plain catalogue splits into its private files; the app's locked copy arrives whole and changes
+ * The plain catalog splits into its private files; the app's locked copy arrives whole and changes
  * nothing unless the whole file is good.
  *
  * Run: node test/catalogue-rail.test.js
@@ -66,7 +66,7 @@ function rig(shipped, published, over) {
   ok('the snapshot carries every checksum', catalogueProblem(one.data) === null, catalogueProblem(one.data));
   ok('the same data gives the same files', catalogue(1, base()).indexSha === one.indexSha);
 
-  console.log('2. a newer locked catalogue');
+  console.log('2. a newer locked catalog');
   const l1 = locked(1, base());
   const added = base();
   added[0].fonts.push(font('kyber--new', 40));
@@ -91,7 +91,7 @@ function rig(shipped, published, over) {
   const plainText = `${JSON.stringify(catalogue(2, added).data)}\n`;
   for (const [name, text, entry] of [
     ['a file that does not match its checksum', l2.text.replace('"version":2', '"version":2 '), l2.entry],
-    ['the plain catalogue in its place', plainText, { ...l2.entry, sha256: sha(plainText) }],
+    ['the plain catalog in its place', plainText, { ...l2.entry, sha256: sha(plainText) }],
     ['a version other than the index says', l2.text, { ...l2.entry, version: 3 }],
     ['a box that is not a box', l2.text.replace(/"boxes":\{"[^"]+"/, '"boxes":{"../../x"'), null],
   ]) {
@@ -138,14 +138,14 @@ function rig(shipped, published, over) {
   const rail = new DataRail({ userData: dir, appVersion: '1.8.0', bundled: compileErrorData, unlock: unlockShipped, apply: () => {}, get, catalogue: catalogueRail,
     isAtLeast: (have, want) => have.localeCompare(want, undefined, { numeric: true }) >= 0 });
   ok('before: the two versions added, less the base, is 1.0', rail.status().version === '1.0', String(rail.status().version));
-  ok('a newer catalogue updates through the same check', await rail.check() === 'updated' && !!got);
-  ok('after: the catalogue counts in the number, 1.1', rail.status().version === '1.1', String(rail.status().version));
+  ok('a newer catalog updates through the same check', await rail.check() === 'updated' && !!got);
+  ok('after: the catalog counts in the number, 1.1', rail.status().version === '1.1', String(rail.status().version));
   ok('and shows the later date', rail.status().updated === s2.data.updated, rail.status().updated);
 
   const held = new CatalogueRail({ bundled: bundledFile, kept: path.join(dir, 'other.json'), apply: () => {}, get });
   const old = new DataRail({ userData: dir, appVersion: '1.7.9', bundled: compileErrorData, unlock: unlockShipped, apply: () => {}, get, catalogue: held,
     isAtLeast: (have, want) => have.localeCompare(want, undefined, { numeric: true }) >= 0 });
-  ok('an app older than the catalogue asks for keeps what it has', await old.check() === 'current' && held.current.version === c1);
+  ok('an app older than the catalog asks for keeps what it has', await old.check() === 'current' && held.current.version === c1);
 
   console.log(failed ? `\n${failed} FAILURE(S)` : '\nall passed');
   process.exit(failed ? 1 : 0);

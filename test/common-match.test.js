@@ -122,7 +122,7 @@ const PACK = {
   {
     // A card written by an SD backup, another tool, or a version of the app that
     // predates markers. No marker will ever appear, and it must still be
-    // recognised rather than prompting on every single export forever.
+    // recognized rather than prompting on every single export forever.
     const { userData, dest } = setup(PACK, PACK);
     check('identical pack from a source that never wrote a marker',
       await commonMatchesAt(userData, UUID, dest), { ok: true, exists: true, identical: true });
@@ -198,7 +198,7 @@ const PACK = {
     // The app now seeds non-default shared-folder names into configs, so the
     // compare has to be able to look somewhere other than "common".
     const { userData, dest } = setup(PACK, PACK, 'MC');
-    check('honours a non-default target name',
+    check('honors a non-default target name',
       await commonMatchesAt(userData, UUID, dest, 'MC'), { ok: true, exists: true, identical: true });
     check('and does not find it under the default name',
       await commonMatchesAt(userData, UUID, dest), { ok: true, exists: false, reason: 'missing' });

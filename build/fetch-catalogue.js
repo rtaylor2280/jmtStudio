@@ -1,9 +1,9 @@
-// Brings fontCatalogueData.json up to the published catalogue before a build packs the app.
+// Brings fontCatalogueData.json up to the published catalog before a build packs the app.
 //
-// The file is not in git, because the catalogue is published on purpose rather than by a commit, so a
+// The file is not in git, because the catalog is published on purpose rather than by a commit, so a
 // machine building from main has no copy, an old one, or the plain one. Only the locked form ships.
 // Built without it, an install knows no fonts until it can download them, and nothing says so. Every platform goes through here, so all of them
-// ship the published catalogue, and a build that cannot get it stops.
+// ship the published catalog, and a build that cannot get it stops.
 
 'use strict';
 
@@ -30,11 +30,11 @@ function httpsGet(url) {
 
 async function ensureCatalogue({ root = ROOT, get = httpsGet, log = console.log } = {}) {
   const target = path.join(root, 'fontCatalogueData.json');
-  const stop = why => new Error(`Font catalogue: ${why} The build was stopped so it does not ship without one.`);
+  const stop = why => new Error(`Font catalog: ${why} The build was stopped so it does not ship without one.`);
   let entry;
   try { entry = JSON.parse(await get(`${BASE_URL}index.json`)).datasets['font-catalogue']; }
   catch (e) { throw stop(`could not read what is published (${e.message}).`); }
-  if (!entry || entry.file !== LOCKED_PATH) throw stop('the published index has no locked catalogue.');
+  if (!entry || entry.file !== LOCKED_PATH) throw stop('the published index has no locked catalog.');
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'jmt-catalogue-'));
   try {
@@ -47,9 +47,9 @@ async function ensureCatalogue({ root = ROOT, get = httpsGet, log = console.log 
     if (result === 'failed') throw stop(`version ${entry.version} did not download whole.`);
     if (result === 'updated') fs.copyFileSync(kept, target);
     const have = headOf(target);
-    if (!have || have.schema !== lock.SCHEMA) throw stop('this copy is not the locked catalogue.');
+    if (!have || have.schema !== lock.SCHEMA) throw stop('this copy is not the locked catalog.');
     if (have.version < entry.version) throw stop(`this copy is not version ${entry.version}.`);
-    log(`  • font catalogue version ${have.version}${have.version > entry.version ? ` (published is ${entry.version})` : ''}`);
+    log(`  • font catalog version ${have.version}${have.version > entry.version ? ` (published is ${entry.version})` : ''}`);
     return have.version;
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });

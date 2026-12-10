@@ -85,7 +85,7 @@ const ERR = "my_config.h:37 — cannot convert 'const char*' to 'StyleFactory*' 
 // ── the edges ──────────────────────────────────────────────────────────────
 {
   // A config with no name yet: the staging basename IS what the user would
-  // recognise, because `my_config` is also the default in the filename field. Nothing
+  // recognize, because `my_config` is also the default in the filename field. Nothing
   // to substitute, and inventing a name would be worse than leaving it.
   ok('an empty filename field leaves the text alone', make('')(ERR) === ERR);
   ok('a whitespace-only filename leaves the text alone', make('   ')(ERR) === ERR);

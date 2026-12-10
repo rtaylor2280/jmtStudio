@@ -157,7 +157,7 @@ function _findAllNames(userData, absPath) {
   // ⚡ BASENAME PASS FIRST. A hardlinked copy almost always wears the same filename,
   // so comparing names before calling stat turns ~35,000 stat calls into ~35,000 string
   // compares plus a handful of stats. Measured cost of NOT doing this: a multi-second
-  // freeze on a two-name file (2026-09-11). It is an optimisation, never the
+  // freeze on a two-name file (2026-09-11). It is an optimization, never the
   // answer: if it does not account for every link the full pass below still runs, so a
   // copy stored under a different name is still found.
   const targetBase = path.basename(absPath);
@@ -247,7 +247,7 @@ function _markDirtyForPaths(userData, paths) {
 // It also means the app never has to be trusted to finish: if they close it mid-decision,
 // the sweep collects the holding area and the outcome is the same.
 //
-// MODELLED ON clearStagedSources ([B-298]), which is the same lifecycle already proven
+// MODELED ON clearStagedSources ([B-298]), which is the same lifecycle already proven
 // here: swept at STARTUP and at QUIT, "the two moments nothing can be in flight". Same
 // reasoning applies exactly - an impounded file cannot be adopted by a later session, so
 // across sessions it is garbage, always.
@@ -366,7 +366,7 @@ function impoundProgram(userData, { kind, id, relPath } = {}) {
 
 // The user chose to keep a copy. Copy out, then drop the holding entry immediately —
 // "and then we delete it immediately". Nothing waits for the sweep once they have it.
-// IT LANDS IN ITS OWN LABELLED FOLDER, NEVER LOOSE IN THE CHOSEN DIRECTORY (the
+// IT LANDS IN ITS OWN LABELED FOLDER, NEVER LOOSE IN THE CHOSEN DIRECTORY (the
 // catch on the first dev pass, 2026-09-11: "one file but there are two here... and it
 // should have come in its own folder, properly labeled for what it is, as potentially it
 // can be dangerous").

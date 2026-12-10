@@ -1,6 +1,6 @@
 // The Win32 half of winDisks.js: every disk question answered in-process through koffi. [B-681]
 //
-// NO CHILD PROCESSES. Behaviour-based antivirus kills an Electron app that keeps starting
+// NO CHILD PROCESSES. Behavior-based antivirus kills an Electron app that keeps starting
 // PowerShell and fsutil (QA BUG-012), so the volume list, the board-card lookup, the drive kind and
 // the eject are all direct Win32 calls here: GetLogicalDrives, GetDriveTypeW,
 // GetVolumeInformationW, GetDiskFreeSpaceExW, DeviceIoControl and the SetupAPI disk interfaces.

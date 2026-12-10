@@ -6,7 +6,7 @@
  *
  * THE SHAPE. The delete patched the DOM — remove the card, drop the path from the Set
  * — and left `present`, the array the render closure was built from, still holding the
- * deleted favourite. The drop handler then built its new order from `present` and
+ * deleted favorite. The drop handler then built its new order from `present` and
  * called reorderFavorites with it. That API takes a COMPLETE list, so writing a stale
  * one is not a reorder: it is a restore.
  *
@@ -38,7 +38,7 @@ function ok(name, cond, extra) {
 
 // ── A. the bug, as arithmetic ──────────────────────────────────────────────
 //
-// Modelled rather than mocked: the defect is entirely in WHICH array is written, so a
+// Modeled rather than mocked: the defect is entirely in WHICH array is written, so a
 // faithful model of the two handlers proves it without an Electron harness.
 {
   const store = () => ([
@@ -75,11 +75,11 @@ function ok(name, cond, extra) {
   };
 
   const before = oldWay();
-  ok('THE BUG: the deleted favourite is written back', before.includes('b.h'), before.join(', '));
+  ok('THE BUG: the deleted favorite is written back', before.includes('b.h'), before.join(', '));
   ok('and the list grows back to its old length', before.filter(p => p !== 'gone.h').length === 3);
 
   const after = newWay();
-  ok('THE FIX: the deleted favourite stays deleted', !after.includes('b.h'), after.join(', '));
+  ok('THE FIX: the deleted favorite stays deleted', !after.includes('b.h'), after.join(', '));
   ok('the reorder still actually reorders', after.indexOf('a.h') > after.indexOf('c.h'),
      after.join(', '));
   ok('missing files are still preserved at the end',
@@ -103,7 +103,7 @@ function ok(name, cond, extra) {
   // this entry never touched. There are two of each of these anchors; `reorderFavorites`
   // appears once, so the region is found backwards from the call being asserted about.
   const reorderAt = html.indexOf('electronAPI.reorderFavorites');
-  ok('the favourites drop handler was located', reorderAt > 0);
+  ok('the favorites drop handler was located', reorderAt > 0);
   const drop = html.slice(Math.max(0, reorderAt - 1800), reorderAt + 400);
 
   // AN ORDERING ASSERTION MUST READ CODE, NOT COMMENTARY, AND THIS ONE DID NOT.
@@ -137,14 +137,14 @@ function ok(name, cond, extra) {
 
   // The delete must re-render rather than patch the DOM, or `present` goes stale again
   // the moment anyone adds a second reader of it.
-  // Same anchoring care: `removeFavorite(filePath)` inside the favourites card click.
+  // Same anchoring care: `removeFavorite(filePath)` inside the favorites card click.
   const delAt = html.indexOf('[B-377] This used to patch the DOM by hand');
-  ok('the favourites delete handler was located', delAt > 0);
+  ok('the favorites delete handler was located', delAt > 0);
   const del = html.slice(delAt, delAt + 1200);
   ok('the delete re-renders', /await refreshEmptyStateFavs\(\);/.test(del));
   ok('the delete no longer hand-patches the DOM',
      !/card\.remove\(\);/.test(del) && !/favoritePaths\.delete\(/.test(del), del.slice(0, 300));
 }
 
-console.log(failures ? `\n${failures} FAILURE(S)` : '\nall favourites freshness tests passed');
+console.log(failures ? `\n${failures} FAILURE(S)` : '\nall favorites freshness tests passed');
 process.exit(failures ? 1 : 0);

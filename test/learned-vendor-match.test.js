@@ -1,9 +1,9 @@
-// Creators the user already labelled are matched, but only as a SUGGESTION. [B-484]
+// Creators the user already labeled are matched, but only as a SUGGESTION. [B-484]
 //
 // WHAT THIS MECHANISM IS. The curated vendor table is a seed and cannot know a
 // creator it was never given. Library learning existed for TYPING (the renderer
 // merges library creators into the Creator datalist) but never for MATCHING, so a
-// second font from a creator labelled by hand minutes earlier still came up "No
+// second font from a creator labeled by hand minutes earlier still came up "No
 // creator matched". This layer closes that, last, after every curated pattern and
 // the generic "by NAME" extractor have failed.
 //
@@ -56,7 +56,7 @@ const SOURCES = [
   { uuid: 'c', meta: { vendor: 'TEST' } },           // really in his library
   { uuid: 'd', meta: { vendor: 'Unknown' } },        // UI placeholder
   { uuid: 'e', meta: { vendor: V_ONE } },            // duplicate, no site
-  { uuid: 'f', meta: {} },                           // never labelled
+  { uuid: 'f', meta: {} },                           // never labeled
 ];
 const learned = V.learnedVendorsFrom(SOURCES);
 const names = learned.map(v => v.name);
@@ -72,7 +72,7 @@ for (const n of [V_ONE, V_TWO]) {
      'a curated row for this creator matches first, so this file would test the wrong layer');
 }
 
-ok('harvests distinct labelled creators', names.includes(V_ONE) && names.includes(V_TWO),
+ok('harvests distinct labeled creators', names.includes(V_ONE) && names.includes(V_TWO),
    `got ${JSON.stringify(names)}`);
 ok('deduplicates the same creator', names.filter(n => n === V_ONE).length === 1);
 ok('keeps the website from whichever copy had one',
@@ -95,12 +95,12 @@ const srcOf = (files) => ({
   const freeReadme = 'Thank You For Downloading\n\nFind My Other Free Fonts on My Facebook '
     + 'Page https://www.facebook.com/HollowForgeAudio\n';
   let r = await V.detectVendor(srcOf({ 'Fontname/Read Me.txt': freeReadme }), { learned });
-  ok('matches a labelled creator written WITHOUT spaces in a URL', r.vendor === V_ONE,
+  ok('matches a labeled creator written WITHOUT spaces in a URL', r.vendor === V_ONE,
      `got ${JSON.stringify(r.vendor)} - ${JSON.stringify(V_ONE)} must find "HollowForgeAudio"`);
   ok('a learned hit is a SUGGESTION, not an auto-fill', r.confidence === 'structural',
      `got ${JSON.stringify(r.confidence)} - 'content' would silently fill the field`);
   ok('reports where it matched', !!r.matchedFile);
-  ok('is labelled as a learned match', r.matchType === 'learnedVendor', `got ${r.matchType}`);
+  ok('is labeled as a learned match', r.matchType === 'learnedVendor', `got ${r.matchType}`);
 
   // Two known creators in one document: suggest nothing.
   //
@@ -135,7 +135,7 @@ const srcOf = (files) => ({
   r = await V.detectVendor(srcOf({ 'Fontname/HollowForgeAudio.wav': 'x' }), { learned });
   ok('does not harvest creators from audio filenames', !r.vendor, `got ${JSON.stringify(r.vendor)}`);
 
-  // With no learned list the behaviour is exactly as before.
+  // With no learned list the behavior is exactly as before.
   r = await V.detectVendor(srcOf({ 'Fontname/Read Me.txt': freeReadme }), {});
   ok('no learned list -> unchanged (no match)', !r.vendor, `got ${JSON.stringify(r.vendor)}`);
   r = await V.detectVendor(srcOf({ 'Fontname/Read Me.txt': freeReadme }));

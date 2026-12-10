@@ -87,7 +87,7 @@ for (const t of TIERS) {
   }
 }
 
-// ── 3. MAIN HONOURS A CANCEL EVEN ON A COMPLETED DOWNLOAD ────────────────────
+// ── 3. MAIN HONORS A CANCEL EVEN ON A COMPLETED DOWNLOAD ────────────────────
 {
   const at = m.indexOf("ipcMain.handle('linkImport:browser'");
   ok('the browser capture handler is where expected', at > -1);

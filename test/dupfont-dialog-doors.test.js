@@ -252,9 +252,9 @@ function ok(name, cond, extra) {
      'and a dropdown quietly describes a population you cannot reach.');
   ok('the grid predicate is an alias, not a second copy',
      /const matchesNameFilter = _sfInNameScope;/.test(html));
-  ok('the toggle counts honour it', /matchesSearch\(f\) && _sfInNameScope\(f\)/.test(html));
+  ok('the toggle counts honor it', /matchesSearch\(f\) && _sfInNameScope\(f\)/.test(html));
   const dd = (html.match(/if \(!_sfInNameScope\(f\)\) return false;/g) || []).length;
-  ok('all three dropdown matchSets honour it', dd === 3, `${dd} of 3`);
+  ok('all three dropdown matchSets honor it', dd === 3, `${dd} of 3`);
 }
 
 // ── the doors that must NOT move ───────────────────────────────────────────

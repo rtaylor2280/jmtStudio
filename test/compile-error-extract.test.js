@@ -22,7 +22,7 @@
 // on a genuine FLASH overflow, byte count clipped away. The copy had also drifted
 // - its failure-signal list was missing `std::bad_alloc` and `lto-wrapper`.
 //
-// The summariser now lives in ../compileErrors.js, which is pure text handling
+// The summarizer now lives in ../compileErrors.js, which is pure text handling
 // with no electron, so both sides import the SAME code. Do not reintroduce a
 // local copy here. (2026-08-15)
 //

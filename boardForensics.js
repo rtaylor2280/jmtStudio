@@ -694,6 +694,7 @@ function boardRecords(userData, serial) {
   });
   const flashes = (rec.flashes || []).map(f => { const blob = flashFirmware(userData, serial, f); return {
     kind: 'flash', id: f.id, at: f.at, version: f.proffieOSVersion || null, configName: f.configName || null,
+    configSha256: f.configSha256 || null,   // sha256 of the config text that was flashed
     canFlash: !!blob, stamp: firmwareStamp(blob), isOriginal: false,
     detail: { configName: f.configName || null, configPath: f.configPath || null, proffieOSVersion: f.proffieOSVersion || null,
               coreVersion: f.coreVersion || null, usb: f.usb || null, firmwareBytes: f.firmwareBytes || null,

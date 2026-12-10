@@ -178,11 +178,11 @@ check('a different TransitionEffectL (clash) is not taken for it', !env.add(`Lay
   const MELT = 'LockupTrL<AlphaL<Orange,Int<16000>>,TrWipe<100>,TrFade<300>,SaberBase::LOCKUP_MELT>';
   const lockStyle = `Layers<Red,LockupTrL<AlphaL<Blue,Int<16000>>,TrWipe<100>,TrFade<300>,SaberBase::LOCKUP_NORMAL>,${MELT},${IG}>`;
   const lk = env.add(lockStyle, LOCK, [...SEGS, LOCK]);
-  check('a lockup layer is recognised by its LOCKUP_ name, and the melt one is left', lk.swap === true && lk.same === false
+  check('a lockup layer is recognized by its LOCKUP_ name, and the melt one is left', lk.swap === true && lk.same === false
     && lk.expr === `Layers<Red,LockSeg,${MELT},${IG}>`, JSON.stringify(lk));
   const LB = { name: 'LBSeg', usingCode: 'using LBSeg = ResponsiveLightningBlockL<Strobe<White,AudioFlicker<White,Blue>,50,1>,TrInstant,TrFade<100>>;' };
   const lb = env.add(`Layers<Red,ResponsiveLightningBlockL<Strobe<White,AudioFlicker<White,Blue>,50,1>,TrInstant,TrFade<100>>,${IG}>`, LB, [LB]);
-  check('a Responsive...L layer is recognised by its template', lb.swap === true && lb.same === true && lb.expr === `Layers<Red,LBSeg,${IG}>`, JSON.stringify(lb));
+  check('a Responsive...L layer is recognized by its template', lb.swap === true && lb.same === true && lb.expr === `Layers<Red,LBSeg,${IG}>`, JSON.stringify(lb));
   // 2026-10-30: a style using another power save BY NAME got a second one added, as if it had none.
   const PS20 = { name: 'PowerSave20',
     usingCode: 'using PowerSave20 = EffectSequence<EFFECT_POWERSAVE,AlphaL<Black,Int<6554>>,AlphaL<Black,Int<0>>>;' };

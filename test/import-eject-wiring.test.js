@@ -232,7 +232,7 @@ for (const fn of EJECT_HELPERS) {
      /window\._sfEjectContext\(/.test(fn) && !/_sfDestIdentity\.removable/.test(fn));
   ok('the async lookup is sequenced against a card switch',
      /seq !== _sdEjectSeq/.test(fn),
-     'a stale row is an Eject button labelled for one card and wired to another, which is the'
+     'a stale row is an Eject button labeled for one card and wired to another, which is the'
      + ' worst shape this particular control can take');
   ok('nothing on this screen auto-ejects',
      /auto: false/.test(fn),
@@ -283,7 +283,7 @@ for (const fn of EJECT_HELPERS) {
      'this is the "clunky" one: every render calls the sync, so without the guard a spent button'
      + ' comes back live for a card that is not there');
 
-  ok('the status dot greys once ejected',
+  ok('the status dot grays once ejected',
      /_sdReport\.ejected && _sdReport\.card === c/.test(H),
      'a live-status color on a released volume asserts something the dialog can no longer know');
   ok('the header keeps the card name and gains a DISCONNECTED badge',
@@ -302,7 +302,7 @@ for (const fn of EJECT_HELPERS) {
     const fn = H.slice(i, j);
     ok('and it does not rebuild the action row',
        !/_sdActionRowHtml/.test(fn),
-       '"Import fonts to library" on a released card is an offer that cannot be honoured');
+       '"Import fonts to library" on a released card is an offer that cannot be honored');
   }
   const resets = (H.match(/_sdReport\.ejected = false/g) || []).length;
   ok(`the flag is reset at every report entry point (${resets})`, resets >= 2,

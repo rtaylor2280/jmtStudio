@@ -67,7 +67,7 @@ function ok(name, cond, extra) {
   // a within at all — soundFontBulkImport.js emits `enrich-start` per source and no
   // sub-percent inside one, so pass 2 only ever runs with within = 0. The arithmetic
   // CAN reach 100%; the event stream never asks it to. A test that feeds an input the
-  // app cannot produce is testing arithmetic, not behaviour.
+  // app cannot produce is testing arithmetic, not behavior.
   ok('the arithmetic CAN reach 100% (not that it does — see the next block)',
      Math.abs(pos(2, total - 1, 1, total) - 100) < 1e-9);
   ok('and with the REAL pass-2 input it does NOT: this is the bug',
@@ -128,7 +128,7 @@ function ok(name, cond, extra) {
   ok('a three-source run never dips at a stage change', dips === 0, `${dips} dips`);
   ok('the run reaches 100%', Math.abs(prev - 100) < 1e-9, `${prev}`);
 
-  // The old behaviour, kept as the counter-example so the test states what it
+  // The old behavior, kept as the counter-example so the test states what it
   // prevents: every stage on its own 0-100 scale DOES dip, three times per source.
   let oldDips = 0; let oldPrev = -1;
   for (let s = 0; s < totalSrc; s++) {

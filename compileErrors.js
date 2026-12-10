@@ -1,4 +1,4 @@
-// Compile-failure summarisation. Pure text in, pure text out - no fs, no child
+// Compile-failure summarization. Pure text in, pure text out - no fs, no child
 // process, no electron - which is the entire reason it lives in its own file.
 //
 // It used to live in toolchain.js, and test/compile-error-extract.test.js could
@@ -304,7 +304,7 @@ function extractCompileError(raw, ctx) {
     if (msg.length > MAX_MSG) msg = msg.slice(0, MAX_MSG) + '…';
     return `Line ${ln} — ${msg}`;
   };
-  // DEDUPE **AFTER** SUMMARISING, NOT BEFORE. summarize() drops the column, so two
+  // DEDUPE **AFTER** SUMMARIZING, NOT BEFORE. summarize() drops the column, so two
   // diagnostics that gcc distinguishes only by column - 103:5 and 103:22 - become the
   // same sentence and were printed twice in a four-line dialog. Deduping the RAW lines
   // would not have caught it, because the raw lines genuinely differ.

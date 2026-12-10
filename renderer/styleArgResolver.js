@@ -57,7 +57,7 @@
    * Resolve each arg used by the expression to its current values in the parens
    * string. Returns array of { kind, name, width, slot, values } in order of
    * appearance in the expression. `slot` is the ArgumentName enum slot number
-   * (or null when the arg isn't recognised by the current OS version).
+   * (or null when the arg isn't recognized by the current OS version).
    */
   function resolveStyleArgs(expr, parensStr) {
     const args = findArgs(expr);

@@ -42,7 +42,7 @@ check('ProffieOS/props/saber_fett263_buttons.h', true,  'real tree path — the 
 check('ProffieOS/props/prop_base.h',             true,  'real tree path');
 check('ProffieOS/props/jmt_fett263_wrapper.h',   true,  'our own wrapper is linkable like any other');
 check('props/saber.h',                           true,  'root-relative form still accepted');
-check('ProffieOS\\props\\saber.h',               true,  'backslashes normalised before matching');
+check('ProffieOS\\props\\saber.h',               true,  'backslashes normalized before matching');
 check('ProffieOS/PROPS/Saber.H',                 true,  'case-insensitive');
 
 // Not props.

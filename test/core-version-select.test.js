@@ -27,16 +27,16 @@ function check(label, actual, expected) {
   else console.log(`ok - ${label}`);
 }
 
-// ── version normalisation ──────────────────────────────────────────────────
+// ── version normalization ──────────────────────────────────────────────────
 //
 // The index publishes two-part versions ("4.6") and arduino-cli installs them
 // into three-part directories ("4.6.0"). Comparing those as strings says they
 // are different versions, which would reinstall a core that is already there
 // on every single launch.
 
-check('two-part index form normalises',  cv.normalizeVersion('4.6'),   '4.6.0');
+check('two-part index form normalizes',  cv.normalizeVersion('4.6'),   '4.6.0');
 check('three-part dir form is stable',   cv.normalizeVersion('4.6.0'), '4.6.0');
-check('3.6 normalises',                  cv.normalizeVersion('3.6'),   '3.6.0');
+check('3.6 normalizes',                  cv.normalizeVersion('3.6'),   '3.6.0');
 check('already-three-part stays put',    cv.normalizeVersion('0.1.7'), '0.1.7');
 check('surrounding whitespace ignored',  cv.normalizeVersion(' 4.6 '), '4.6.0');
 check('index form equals directory form', cv.compareVersions('4.6', '4.6.0'), 0);
@@ -170,7 +170,7 @@ check('same core reproduces the same key',
 
 // Existing users must not have their cache invalidated by this change. Before,
 // the identity was built from a hardcoded '4.6.0'; the resolver now yields the
-// same normalised string, so keys for the default case are unchanged.
+// same normalized string, so keys for the default case are unchanged.
 check('default resolution matches the old hardcoded key',
   buildPkgHash(V2, 'cdc', 'oshash', cv.normalizeVersion(cv.FALLBACK_VERSION)) === h46, true);
 
@@ -272,7 +272,7 @@ const FAKE_INDEX = { packages: [{ name: 'proffieboard', platforms: [
   { version: '3.6', toolsDependencies: [{ name: 'arm-none-eabi-gcc', version: '9-2020-q2-update' }] },
   { version: '4.6', toolsDependencies: [{ name: 'arm-none-eabi-gcc', version: '14-2-rel1-xpack' }] },
 ]}]};
-check('deps keyed by normalised version',
+check('deps keyed by normalized version',
   cv.extractToolDeps(FAKE_INDEX)['3.6.0'], ['arm-none-eabi-gcc@9-2020-q2-update']);
 check('deps for a package that is not there',
   cv.extractToolDeps({ packages: [] }), {});
@@ -379,7 +379,7 @@ check('expected survives the pin moving away, which is the whole point',
   P({ available: ['4.6.0'], pinned: ['4.6.0'], expected: ['3.6.0'], active: '4.6.0' }).has('3.6.0'), true);
 check('a forgotten plugin is NOT protected, so a deliberate uninstall still reclaims',
   P({ available: ['4.6.0'], pinned: ['4.6.0'], expected: ['4.6.0'], active: '4.6.0' }).has('3.6.0'), false);
-check('expected normalises like every other term',
+check('expected normalizes like every other term',
   P({ available: [], pinned: [], expected: ['3.6'], active: null }).has('3.6.0'), true);
 
 // ── cleanup ────────────────────────────────────────────────────────────────

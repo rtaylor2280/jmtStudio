@@ -1,5 +1,5 @@
 // A card read under another time zone moves every FAT stamp by a whole zone offset; the manifest
-// still recognises those files instead of re-reading the card. [B-717]
+// still recognizes those files instead of re-reading the card. [B-717]
 const { entryValid } = require('../sfSyncManifest');
 
 let passes = 0, failures = 0;

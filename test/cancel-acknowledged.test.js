@@ -8,7 +8,7 @@
 //
 // AND THE SHAPE IS THE ONE THIS PROJECT KEEPS REPEATING: A RULE WRITTEN BESIDE THE CALLERS
 // THAT EXISTED. `offerCancel`'s own comment says *"Putting the state HERE means setPhase and
-// setProgress honour it for surfaces nobody has written yet"* — it named the two painters open at
+// setProgress honor it for surfaces nobody has written yet"* — it named the two painters open at
 // the time. `setIndeterminate` arrived later with [B-408] and inherited nothing; `show()` never had
 // it either, and show() is called mid-run to retitle ("Exporting (3 of 7)").
 //

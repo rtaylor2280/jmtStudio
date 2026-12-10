@@ -37,7 +37,7 @@ const vendors = [
   // form in two places, and the ProffieOS prop headers use the name half of it on its own.
   // A different form here would read as a second creator.
   //
-  // Free, and CC BY 4.0, so the attribution is a licence term rather than a courtesy.
+  // Free, and CC BY 4.0, so the attribution is a license term rather than a courtesy.
   {
     id: 'nosloppy',
     displayName: 'Brian Conner (NoSloppy)',
@@ -385,7 +385,7 @@ const vendors = [
     // readme's wording matches none of the 26 free fonts.
     //
     // WHY A HARDCODED ROW WHEN LEARNED MATCHING ALREADY FINDS THIS CREATOR:
-    // the learned layer only fires once the user has already labelled a source
+    // the learned layer only fires once the user has already labeled a source
     // from them by hand, and it is deliberately a SUGGESTION. A curated row makes
     // it a content match on the FIRST import, for someone who has never heard of
     // them. Seed and growth, not duplicates.
@@ -395,7 +395,7 @@ const vendors = [
     // from them: *"https://www.bvm-sabers.co.uk/ — that's the correct website for BVM."* The row
     // was seeded with a deep link to the font listing, which is where a crawl lands rather than
     // where a creator would say their site is. A vendor website is an identity, not a route into
-    // their catalogue, and a deep path is the part most likely to rot.
+    // their catalog, and a deep path is the part most likely to rot.
     website: 'https://www.bvm-sabers.co.uk/',    patterns: [
       {
         type: 'readmeContent',
@@ -630,6 +630,38 @@ function _extractCreatorLineFromText(text) {
   return null;
 }
 
+// "<Title> by <Name>" on the first non-blank line, e.g. "FALLEN MASTER by Evil Otto Jr".
+// Same name body and capital-start rule as _CREATOR_LINE_RX. Only the first line is
+// read, and a hit is only ever a suggestion, because "Inspired by Darth Vader" has
+// the same shape.
+const _TITLE_BY_RX = /^\s*\S.{0,79}?\s+[Bb][Yy]\s+([A-Z][^(),;<>\n]{1,59}?)\s*(?:\(([^)]+)\))?\s*\.?\s*$/;
+// A line opening with a lead-in in any capitals ("CREATED BY ...") is not a title line.
+const _LEAD_IN_ANY_CASE_RX = /^\s*(?:by|created\s+by|author|font\s+by|designed\s+by|made\s+by|sound\s+font\s+by)\b/i;
+
+function _extractTitleByFromText(text) {
+  const first = text.split(/\r?\n/).find(l => l.trim());
+  if (!first || _LEAD_IN_ANY_CASE_RX.test(first)) return null;
+  const m = first.match(_TITLE_BY_RX);
+  if (!m) return null;
+  // The name ends at a dash with a space before it ("- 4/7/2023", "- Created: ...") or a sentence break.
+  const name = m[1].split(/\s+[-–—]|\.\s+/)[0].replace(/\.$/, '').trim();
+  if (name.length < 2) return null;
+  const cand = m[2] && m[2].trim();
+  return { name, url: cand && /^https?:\/\/|^www\./i.test(cand) ? cand : null };
+}
+
+// Readme-shape files read for the title-line suggestion, in entry order.
+async function _extractTitleByCreator(source, entries) {
+  for (const e of entries) {
+    if (e.isDir || !_README_SHAPE_RX.test(e.fileName)) continue;
+    let content;
+    try { content = _decodeText(await source.readFile(e.fileName)); } catch { continue; }
+    const hit = _extractTitleByFromText(content);
+    if (hit) return { ...hit, matchedFile: e.fileName };
+  }
+  return null;
+}
+
 async function _extractGenericCreator(source, entries) {
   for (const e of entries) {
     if (e.isDir) continue;
@@ -678,7 +710,7 @@ async function _findReadmeMatch(source, entries, pattern) {
 //
 // THE GAP THIS CLOSES. The table above is hand-maintained and was seeded from
 // one archive crawl, so a creator who is not in it never matches - even after the
-// user has already labelled a source from that exact creator by hand. Measured
+// user has already labeled a source from that exact creator by hand. Measured
 // 2026-10-07: a second font from a creator imported minutes earlier still came up
 // "No creator matched". The library already knew the name; nothing consulted it.
 // The renderer merges library vendors into its autocomplete list, which is why
@@ -704,7 +736,7 @@ function _vendorNameKey(name) {
   return String(name == null ? '' : name).toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-// Harvest the distinct creators the user has already labelled, from the source
+// Harvest the distinct creators the user has already labeled, from the source
 // store's metadata. Shape matches listSources(): [{ uuid, meta }].
 function learnedVendorsFrom(sources) {
   const byKey = new Map();
@@ -748,7 +780,7 @@ async function _matchLearnedVendors(source, entries, learned) {
   for (const doc of docs) {
     let text;
     try { text = _decodeText(await source.readFile(doc.fileName)); } catch { continue; }
-    // Normalise the document the same way the names are, so "BVMsabers" in a URL
+    // Normalize the document the same way the names are, so "BVMsabers" in a URL
     // matches the library's "BVM Sabers".
     const flat = _vendorNameKey(text);
     for (const v of learned) {
@@ -915,11 +947,11 @@ async function _detectCreator(source, entries, opts = {}) {
     if (nestedRes && nestedRes.vendor) return nestedRes;
   } catch {}
 
-  // LAST: creators the user has already labelled themselves. See the block
+  // LAST: creators the user has already labeled themselves. See the block
   // above learnedVendorsFrom for why this is a suggestion rather than a fill,
   // and why two matches suggest nothing. Runs only once every curated pattern
   // and the generic "by NAME" extractor have failed, so it costs nothing on a
-  // source that was already recognised.
+  // source that was already recognized.
   try {
     const hit = await _matchLearnedVendors(source, entries, opts.learned);
     if (hit && hit.vendor) {
@@ -944,6 +976,24 @@ async function _detectCreator(source, entries, opts = {}) {
       return {
         vendorId: null, vendor: null, vendorAutoDetected: false,
         matchType: 'learnedVendorAmbiguous', ambiguousVendors: hit.ambiguous,
+      };
+    }
+  } catch {}
+
+  // A readme whose first line is "<Title> by <Name>": suggested, never filled.
+  try {
+    const t = await _extractTitleByCreator(source, entries);
+    if (t) {
+      return {
+        vendorId: null,
+        vendor: t.name,
+        vendorWebsite: t.url || null,
+        vendorAutoDetected: true,
+        confidence: 'structural',
+        purchasedDefault: undefined,
+        matchedFile: t.matchedFile,
+        matchedAt: t.matchedFile,
+        matchType: 'titleBy',
       };
     }
   } catch {}

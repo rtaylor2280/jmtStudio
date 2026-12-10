@@ -107,7 +107,7 @@ ok('the token carries the board-card verdict so cancel never re-measures',
   const copyAt = body.indexOf('copyFileWithProgress');
   ok('the walk still checks cancel before descending',
      stopAt > -1 && (copyAt === -1 || stopAt < copyAt),
-     'the between-files check is still the first line of defence, just no longer the only one');
+     'the between-files check is still the first line of defense, just no longer the only one');
   ok('cancel propagates into nested folders',
      /await copyTreeWithProgress\(srcPath, destPath, \{[^}]*shouldStop/.test(copy),
      'stopping at the top level while subtrees run on is a cancel in name only');
@@ -162,7 +162,7 @@ ok('the token carries the board-card verdict so cancel never re-measures',
   // BOTH SETTLE PATHS, because a canceled zip can leave by either. If the rejection wins the
   // race the code after the await never runs; if 'close' wins, it does. Only one of the two had
   // cleanup at first, and the missing one left a part-built .zip at the destination wearing the
-  // real filename - the artefact most likely to be mistaken for a finished export.
+  // real filename - the artifact most likely to be mistaken for a finished export.
   // [B-419] The zip is written as <name>.partial, so the partial is what both paths remove; the
   // real name only ever appears by the rename after a complete archive (test/source-zip-partial).
   ok('a canceled zip removes its partial on the returning path',
@@ -234,7 +234,7 @@ ok('the multi-file loop does not file a cancel as a failed file',
 // are independent files and every one that finished is complete. Different answers on purpose.
 // THIS USED TO BE ONE REGEX WITH A 320-CHARACTER WINDOW and went stale the moment the
 // replace path gained its restore branch, which now sits between the two anchors. Fixed-width
-// slices have produced three false failures in this suite in two days; assert the BEHAVIOURS
+// slices have produced three false failures in this suite in two days; assert the BEHAVIORS
 // instead, each on its own.
 //
 // A canceled font export has two correct endings, and which one applies depends on whether
@@ -248,7 +248,7 @@ ok('a canceled font export with an original RESTORES it instead',
    /rename\(asideDir, targetDir\)/.test(entries) && /out\.restored = true/.test(entries),
    'removing the partial without restoring would leave the user with neither font');
 // Another fixed-width window (320 chars), stale the moment this door gained the same
-// board-card offer the font door had. Assert the two behaviours instead.
+// board-card offer the font door had. Assert the two behaviors instead.
 ok('a canceled voice-pack export removes its partial when removal is cheap',
    /out\.partialRemoved = removed/.test(common) && /fs\.promises\.rm\(targetDir/.test(common),
    'a half voice pack on a card mounts and then fails when a sound is called for');
@@ -592,7 +592,7 @@ ok('the stopping state is reset with the handler',
 // ── 11. The selection door ("Export font folder…" on several fonts) stops too ── [B-657]
 // Seen 2026-11-09: Cancel during a two-font export, then "Export complete... 2 fonts" with one
 // font on the card. The door's REAL produce() runs here against a stubbed export, because the
-// regex checks above are what let [B-651] ship a dead button: they see wiring, not behaviour.
+// regex checks above are what let [B-651] ship a dead button: they see wiring, not behavior.
 (async () => {
   const start = html.indexOf('produce: async ({ decisions, boardCard }) => {\n              const mode = (decisions && decisions.mode) || \'rename\';\n              try {\n                // THE PLAN GOES ONLY ON REPLACE.');
   const end = start < 0 ? -1 : html.indexOf('// ── The completion summary', start);

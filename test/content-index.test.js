@@ -136,7 +136,7 @@ function incoming(userData, name, body) {
   }
 
   {
-    console.log('a stale index row does NOT authorise a link');
+    console.log('a stale index row does NOT authorize a link');
     // The dangerous case, and the only one that can lose the audio. Build the
     // index, then change the file it points at behind its back. A hit on hash H
     // now names a file that no longer contains H. Linking on the strength of

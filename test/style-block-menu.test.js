@@ -18,7 +18,7 @@ check('in order: Show styles, Replace identical (segments), Expand, Duplicate, D
   return at.every(i => i > 0) && at.every((i, k) => !k || i > at[k - 1]);
 })());
 check('Replace identical is a segment\'s only', /if \(entry\.isSegment\) \{\s*const n = _stylesEditorInstance \? _segmentGroupsInLibrary\(entry\.name\)\.same\.length/.test(menu));
-check('greyed when there is nothing to show or replace', /_showStylesUsingBlock\(entry\.name, kind\), !shown\);/.test(menu) && /_replaceSegmentInLibrary\(entry\.name\), !n\);/.test(menu));
+check('grayed when there is nothing to show or replace', /_showStylesUsingBlock\(entry\.name, kind\), !shown\);/.test(menu) && /_replaceSegmentInLibrary\(entry\.name\), !n\);/.test(menu));
 check('Delete asks as the row\'s × does', /_deleteStyleEntry\(entry, true\)/.test(menu));
 check('Replace identical replaces exact copies only, with no question', /_writeSegmentGroups\(segName, g, new Set\(\['same'\]\)\);/.test(fn('_replaceSegmentInLibrary'))
   && !/promptConfirm/.test(fn('_replaceSegmentInLibrary')) && /!e\.isHelper && !e\.isSegment/.test(fn('_segmentGroupsInLibrary')));

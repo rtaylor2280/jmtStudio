@@ -4,7 +4,7 @@
 // shape of the fix, which proves the lines are present and nothing about what they do. On
 // 2026-09-19 a feature shipped green and did nothing, because every test built its own input
 // and handed it to the algorithm, never exercising the seam. The claim here — "a canceled
-// copy leaves no file behind" — is about behaviour on a real disk, so it has to be run on
+// copy leaves no file behind" — is about behavior on a real disk, so it has to be run on
 // one.
 //
 // sfExportCopy requires only fs and path, no electron, so it runs under plain node.
@@ -45,7 +45,7 @@ fs.writeFileSync(BIG, Buffer.alloc(5 * 1024 * 1024, 0x41));
     } catch (e) { err = e; }
 
     ok('a canceled copy rejects', !!err, 'it resolved as if it had finished');
-    ok('and rejects with something isCancel() recognises', isCancel(err),
+    ok('and rejects with something isCancel() recognizes', isCancel(err),
        'a cancel that reads as a fault surfaces to the user as "Export failed"');
     ok('and the truncated file is GONE from the destination', !fs.existsSync(out),
        'this is the whole safety argument for interrupting mid-write');

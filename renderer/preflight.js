@@ -86,7 +86,7 @@
   //
   // ONE SHARED CONTEXT, computed once and handed to every check. Otherwise each
   // check re-parses and a gate that runs on every compile gets slow in proportion
-  // to how thorough it is — which would punish exactly the behaviour we want.
+  // to how thorough it is — which would punish exactly the behavior we want.
   //
   // Everything the outside world supplies comes in as a parameter, including the
   // file reader. That is what lets a check that walks prop headers be tested with
@@ -218,7 +218,7 @@
   // A preset's font value is a ProffieOS SEARCH PATH, not a name. Segment 0 is the
   // font directory; every segment after it is another directory searched in order.
   // So a SHARED folder is identified by POSITION, never by being spelled "common" —
-  // a card organised around "MC" is exactly as valid.
+  // a card organized around "MC" is exactly as valid.
   //
   // This lives here because a check needs it and a check may not touch the DOM.
   // index.html delegates to these rather than keeping its own copy: the literal
@@ -299,7 +299,7 @@
           // A finding may offer SEVERAL remedies where the right one is the user's call rather
           // than ours. An orphaned define can be a typo to replace, a leftover to delete, or
           // something to disable while they decide - and we cannot tell which from the text.
-          // Normalised to an array here so the renderer has one shape to draw, with `fix` kept
+          // Normalized to an array here so the renderer has one shape to draw, with `fix` kept
           // as the single-remedy spelling every existing check uses.
           fixes:    Array.isArray(f.fixes) ? f.fixes.filter(Boolean)
                     : (f.fix ? [f.fix] : []),

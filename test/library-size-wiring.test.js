@@ -40,7 +40,7 @@ ok('main.js exposes soundFonts:size',
 ok('the handler calls BOTH read and refresh',
    /soundFontLibrarySize\.read\(/.test(main) && /soundFontLibrarySize\.refresh\(/.test(main),
    'read is what goes on screen now; refresh is what makes it true');
-ok('preload bridges it', /soundFontsSize:\s*\(\)\s*=>\s*ipcRenderer\.invoke\('soundFonts:size'\)/.test(pre));
+ok('preload bridges it', /soundFontsSize:\s*\(\)\s*=>\s*invoke\('soundFonts:size'\)/.test(pre));
 ok('preload bridges the push channel too',
    /onSoundFontsSizeUpdated:/.test(pre) && /ipcRenderer\.on\('soundFonts:sizeUpdated'/.test(pre),
    'without this the first figure a user sees is never replaced by the fresh one');
@@ -66,11 +66,11 @@ ok('#sf-lib-size has styling',
   const size = /#sf-lib-size\s*\{([^}]*)\}/.exec(H);
   ok('the footer bar lays out as a grid', !!bar && /display:\s*grid/.test(bar[1]),
      'flex with an out-of-flow child is how the bar lost its height');
-  ok('and it keeps a third column so the legend centres on the BAR',
+  ok('and it keeps a third column so the legend centers on the BAR',
      // [NOTE-019/020] equal outer columns (Backup on the left, the size on the right), each at least its
-     // content: the key centres on the bar until one side needs more than half the spare room.
+     // content: the key centers on the bar until one side needs more than half the spare room.
      !!bar && /grid-template-columns:\s*minmax\(max-content,\s*1fr\)\s+auto\s+minmax\(max-content,\s*1fr\)/.test(bar[1]),
-     'without the trailing 1fr the legend centres on the leftover space, not the bar');
+     'without the trailing 1fr the legend centers on the leftover space, not the bar');
   ok('the readout is in flow, not absolutely positioned',
      !!size && !/position:\s*absolute/.test(size[1]),
      'an out-of-flow readout contributes no height and the bar collapses when the legend is empty');

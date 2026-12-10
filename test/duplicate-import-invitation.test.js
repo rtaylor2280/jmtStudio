@@ -62,7 +62,7 @@ ok('the shared summary builder was lifted', typeof summary === 'function');
   ok('no variant sends them somewhere else to do it',
      all.every(t => !/duplicate it there/.test(t)),
      'the box is live; there is no longer another door to point at');
-  ok('and none presumes they wanted to customise',
+  ok('and none presumes they wanted to customize',
      all.every(t => !/customize/i.test(t)));
 }
 

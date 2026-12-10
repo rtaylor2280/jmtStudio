@@ -16,7 +16,7 @@
 //     I:  card-reader (USB, 2 slots)   gone 31.67 -> BACK 31.93 -> gone letter LINGERS
 //     F:  card-slot (laptop side port) gone at 67.50s, clean            letter VANISHES
 //
-// TWO OS BEHAVIOURS, ONE CHECK. With the reader still attached, Windows keeps the drive
+// TWO OS BEHAVIORS, ONE CHECK. With the reader still attached, Windows keeps the drive
 // letter listed as an empty removable drive (`Size=<null>`) - a reader with no card in it.
 // Only the built-in slot makes it vanish. **`fs.existsSync` is false for all three**, which is
 // why the mount path is what gets watched and not the volume table: enumeration still reports
@@ -51,7 +51,7 @@ const { execFile } = require('child_process');
 // `invoke`       ask the OS to release it (fire-and-forget; never trusted)
 // `vocab`        the user-facing words, because the DIFFERENCE IS NOT ONLY WORDING
 //
-// `vocab.lingersAfterEject` IS A BEHAVIOUR FLAG, NOT A STRING. On Windows the drive letter
+// `vocab.lingersAfterEject` IS A BEHAVIOR FLAG, NOT A STRING. On Windows the drive letter
 // stays listed as an empty drive and the success message MUST say so - without it the app
 // contradicts what the user can see, which is exactly how the user read a successful eject as a
 // failure ("didn't work. I see it's still connected... (E)"). On macOS and Linux the mount
@@ -90,7 +90,7 @@ const PLATFORMS = {
     // sequence on the volume through the Win32 API: FSCTL_LOCK_VOLUME (retried), then
     // FSCTL_DISMOUNT_VOLUME, IOCTL_STORAGE_MEDIA_REMOVAL (allow) and IOCTL_STORAGE_EJECT_MEDIA.
     // Launching PowerShell from a %TEMP% script with -ExecutionPolicy Bypass is the pattern
-    // behaviour-based antivirus kills the app for (QA BUG-012), so nothing is launched.
+    // behavior-based antivirus kills the app for (QA BUG-012), so nothing is launched.
     //
     // `raw` IS EVIDENCE, NOT DECORATION, and each branch names itself:
     //     "ejected"      every step succeeded; the media watch still has the verdict
@@ -354,7 +354,7 @@ async function ejectVolume(destDirOrMount, { timeoutMs = DEFAULT_EJECT_TIMEOUT_M
   // away. Nothing had it open.
   // AND THAT IS THE WORST DIRECTION FOR THIS PARTICULAR LIE: `busy` is advice - close your
   // files and try again - and it cannot be acted on when there is nothing to close.
-  // The re-mount is NOT a quirk of one dock; any disk can do it. Ordinary behaviour the
+  // The re-mount is NOT a quirk of one dock; any disk can do it. Ordinary behavior the
   // classifier has to handle, not hardware to be chased.
   return { status: res.everGone ? 'returned' : 'busy', ...t,
            ms: res.ms, raw: inv.raw, everGone: !!res.everGone };

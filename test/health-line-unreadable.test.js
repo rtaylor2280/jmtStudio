@@ -28,7 +28,7 @@ ok('the meta line was located', line.length > 0);
 ok('the health line is left off when it cannot be read',
   /c\.healthReadable === false \? '' : ` &middot; health: \$\{_sdEsc\(c\.health \|\| 'unknown'\)\}`/.test(line));
 
-// Behaviour: render the template both ways.
+// Behavior: render the template both ways.
 const render = (c) => {
   const _sdEsc = (s) => String(s), _sdFmtGB = (n) => `${n} GB`;
   // eslint-disable-next-line no-new-func

@@ -1,6 +1,6 @@
 // ── Main-thread stall probe ─────────────────────────────────────────── [B-398]
 //
-// Windows greys a window when the process that owns it stops pumping messages for ~5s. In Electron
+// Windows grays a window when the process that owns it stops pumping messages for ~5s. In Electron
 // that window belongs to the MAIN process, so "not responding" is a statement about main's event
 // loop and nothing else. This measures exactly that: a heartbeat that should fire every 200ms, and
 // a record of how late it actually was — attributed to whatever work was in flight at the time.
@@ -120,7 +120,7 @@ async function around(label, fn) {
 // contract for every caller — the exact signature change that broke four callers when addFiles
 // went async. mark() stays sync, markAsync() awaits.
 // THE `enabled` CHECK IS INSIDE THE WRAPPER, NOT OUTSIDE IT, AND THE FIRST CUT GOT THIS
-// WRONG. It read `if (!enabled) return fn;` at wrap time — which reads like a free optimisation
+// WRONG. It read `if (!enabled) return fn;` at wrap time — which reads like a free optimization
 // and is actually a dead instrument. These wrappers are applied where a module builds its
 // module.exports, and that runs when main.js REQUIRES the module: before app.whenReady() calls
 // init(), so `enabled` is still false and every wrapper hands back the unwrapped original.
@@ -232,9 +232,9 @@ function flush(note) {
 // THIS DOES NOT SWALLOW ANYTHING. Installing an uncaughtException handler suppresses
 // Electron's dialog, so this re-raises the same visible failure after writing the stack. A
 // diagnostic that quietly turns crashes into non-crashes would hide the very thing it is here to
-// study — and would change behaviour for anyone running without the flag.
+// study — and would change behavior for anyone running without the flag.
 //
-// Gated on the same flag as the probe: off by default, so normal runs keep Electron's behaviour
+// Gated on the same flag as the probe: off by default, so normal runs keep Electron's behavior
 // exactly.
 function captureCrashes(onFatal) {
   if (!enabled) return false;

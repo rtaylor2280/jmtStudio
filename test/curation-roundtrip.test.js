@@ -1,7 +1,7 @@
 // Export a curated source, import it back, and check what landed where — for BOTH formats.
 //
 // WHY A ROUND TRIP AND NOT TWO UNIT TESTS. [B-420 / B-427, 2026-09-23]
-// The sidecar crosses a seam: one side writes it into an export, the other has to recognise it and
+// The sidecar crosses a seam: one side writes it into an export, the other has to recognize it and
 // take it back out. Tonight both sides were rewritten, and the old failure was precisely that they
 // agreed on nothing while each looked correct alone:
 //   • EXPORT used to inject the sidecar by rebuilding the finished archive - unpack it all, write the
@@ -128,7 +128,7 @@ const walk = (root) => {
        `re-import failed: ${back && back.error}`);
     if (!back || !back.ok) continue;
 
-    ok(`${format}: the curation is recognised on the way back in`,
+    ok(`${format}: the curation is recognized on the way back in`,
        !!(back.curation && Array.isArray(back.curation.tags)
           && back.curation.tags.includes('dueling')),
        'the sidecar was written on export and not read on import, so the tags, links and receipts '
@@ -137,7 +137,7 @@ const walk = (root) => {
     ok(`${format}: and the provenance hash rode along`,
        !!(back.curation && back.curation.provenance
           && back.curation.provenance.archiveHash === imp.hash),
-       'findByProvenance matches on this, so without it a re-import cannot recognise a source it '
+       'findByProvenance matches on this, so without it a re-import cannot recognize a source it '
        + 'already has');
 
     // ── 2. OUR FILES ARE NOT IN THE STORED SOURCE ───────────────────
@@ -176,7 +176,7 @@ const walk = (root) => {
     ok(`${format}: the sidecar was consumed into the stored source's meta`,
        !!(meta2 && meta2.originArchiveHash === imp.hash),
        'originArchiveHash is written only from a sidecar that was read, and findByProvenance matches '
-       + 'on it — so without it a later re-import cannot recognise a source it already has. '
+       + 'on it — so without it a later re-import cannot recognize a source it already has. '
        + `meta.originArchiveHash = ${meta2 && meta2.originArchiveHash}`);
 
     // AND THE STORED HASH IS OF WHAT ARRIVED, not of a canonical repack. [B-427] The old import
@@ -184,7 +184,7 @@ const walk = (root) => {
     // a property only the old archive-as-artifact storage needed. It must not quietly come back.
     ok(`${format}: identity is separate from provenance`,
        !!(meta2 && meta2.hash && meta2.hash !== undefined),
-       'the source must still have its own hash — provenance recognises, identity identifies, and '
+       'the source must still have its own hash — provenance recognizes, identity identifies, and '
        + 'collapsing the two is what made a repack look necessary');
   }
 

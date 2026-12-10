@@ -95,7 +95,7 @@ let _coreVersionIsExplicit = false;
 // when they are only dormant, and the next sweep takes them. (2026-08-15)
 let _recordPlugin = null;
 let _forgetPlugin = null;
-// Bracket an install so an interrupted one is recognisable next launch.
+// Bracket an install so an interrupted one is recognizable next launch.
 //
 // arduino-cli unpacks as it goes, so a process killed mid-install can leave a
 // platform directory complete enough that `isVersionInstalled` says yes -
@@ -454,7 +454,7 @@ function _isCompileErrorLine(line) {
 // the captured stdout/stderr the classifier and size parser read is clean too.
 // (2026-08-12)
 //
-// Imported rather than redefined: when the summariser moved to ./compileErrors.js
+// Imported rather than redefined: when the summarizer moved to ./compileErrors.js
 // it took a copy of this with it, and two copies of a stripping rule is how the
 // display path and the classifier drift apart. (2026-08-15)
 const { _stripAnsi } = require('./compileErrors');
@@ -820,7 +820,7 @@ async function _installCoreInto(onLog, version, dataPath, sentinelPath) {
     return {
       ok: false,
       // Names what the USER wanted, not the step we were on. "Index" is
-      // arduino-cli's vocabulary for a catalogue file; nobody asked for one.
+      // arduino-cli's vocabulary for a catalog file; nobody asked for one.
       // They asked for a plugin, and they did not get it. (2026-08-15)
       error: `Could not download Proffieboard Plugin ${version}. Check your internet connection and try again.`,
     };
@@ -1134,7 +1134,7 @@ async function uninstallCore(onLog, version) {
  */
 async function cancelCoreInstall(version) {
   // A JMT plugin's tree is "4.6.0-jmt", its own directory: canceling one removes THAT tree and
-  // never the stock tree beside it. Before B-668 the mark was normalised away and this would have
+  // never the stock tree beside it. Before B-668 the mark was normalized away and this would have
   // targeted arduino-data/4.6.0.
   const target = coreVersions.normalizeVersion(version);
   if (!/^\d+\.\d+\.\d+(-jmt)?$/.test(target)) {
@@ -1631,7 +1631,7 @@ async function compile(configContent, fqbn, buildOptions, onLog) {
       return { ok: false, aborted: true, error: 'Compile aborted' };
     }
     onLog('--- Compile failed ---', true);
-    // Capacity comes from the same output being summarised, so it can never
+    // Capacity comes from the same output being summarized, so it can never
     // describe a different board than the one that failed.
     const cleanError = extractCompileError(result.stderr + result.stdout, {
       ..._boardCapacityFrom(result.stdout),
@@ -1682,7 +1682,7 @@ async function benchCompile(configContent, fqbn, buildOptions, optList, onLog) {
 //      are usually cascading from it.
 // Falls back to the last 10 non-empty lines when no `error:` line matches.
 // A line that is an echoed command, not a message. arduino-cli prints the full
-// Compile-failure summarisation moved to ./compileErrors.js so the test suite can
+// Compile-failure summarization moved to ./compileErrors.js so the test suite can
 // import the SAME code it checks - it previously kept a private copy, which passed
 // while this one was broken. See that file's header. (2026-08-15)
 const { extractCompileError } = require('./compileErrors');
@@ -1960,7 +1960,7 @@ function waitForDfuAccessible(onLog, deadlineMs = 25000) {
           // Keep the diagnostic, drop what is not diagnostic. dfu-util prints a copyright and
           // warranty banner on every run, and on a busy machine it also reports failing to open
           // USB devices that have nothing to do with us - a webcam, a keyboard. Verbatim, that
-          // handed a maker a licence notice and someone else's hardware ID as the explanation for
+          // handed a maker a license notice and someone else's hardware ID as the explanation for
           // their flash failing.
           //
           // Anything mentioning OUR ids survives untouched, and so does any other genuine error,
@@ -2252,7 +2252,7 @@ async function runDfuFlash(dfuPath, toolsDir, onLog, expectedSN) {
     // actually present. Since 0483:df11 is the GENERIC STM32 bootloader ID, the unconstrained
     // form can also target a non-Proffieboard STM32 sitting in DFU.
     // When the serial is unknown (manual Bootloader Mode with no port selected) we keep
-    // the old behaviour, because there is nothing better to go on.
+    // the old behavior, because there is nothing better to go on.
     const dfuArgs = ['-d', '1209:6668,0483:df11'];
     if (expectedSN) dfuArgs.push('-S', expectedSN);
     dfuArgs.push('-a', '0', '-s', '0x08000000:leave', '-D', dfuPath);
@@ -2484,7 +2484,7 @@ function fixWebUsbWindows(serial) {
 // back to the instance-path fragment (e.g. "6&1832F585&0&0000"), and handing THAT to
 // `dfu-util -S` would match nothing and fail a flash on a perfectly good board. So only a
 // value that looks like a board serial is allowed to pin anything; anything else is treated
-// as "unknown", which restores the previous behaviour rather than breaking the flash.
+// as "unknown", which restores the previous behavior rather than breaking the flash.
 const _isBoardSerial = (sn) => typeof sn === 'string' && /^[0-9A-Fa-f]{12}$/.test(sn.trim());
 
 // expectedSN is the serial of the board the USER selected. It pins the flash to that

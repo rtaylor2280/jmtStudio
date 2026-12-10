@@ -28,14 +28,14 @@ ok('the summary still reads it as auto',
 // ── The offer retires when the run is being abandoned, and comes back afterwards. ──
 // Ruled 2026-10-06: *"we don't have auto eject after cancel."* So a tick left live during a
 // cancel is a promise the cancel path will not keep - the same shape as the quick-import box
-// beside it, which has greyed since 2026-10-05. The ask was for it on consistency grounds; it holds
+// beside it, which has grayed since 2026-10-05. The ask was for it on consistency grounds; it holds
 // on its own grounds too.
 const cancelAt = H.indexOf('const _bulkBeginCancel = ');
 const cancelEnd = H.indexOf('};', cancelAt);
 const cancelFn = (cancelAt > 0 && cancelEnd > cancelAt) ? H.slice(cancelAt, cancelEnd) : '';
 ok('CONTROL: the cancel-handler slice is non-empty', cancelFn.length > 200,
    'an empty slice passes everything vacuously');
-ok('canceling greys the eject offer as well as the quick-import offer',
+ok('canceling grays the eject offer as well as the quick-import offer',
    /els\.ejectBox\.disabled = true/.test(cancelFn) && /els\.ejectWrap\.style\.opacity = '0\.5'/.test(cancelFn),
    'the eject box stays live through a cancel - it offers an eject that will not happen');
 ok('canceling DISABLES rather than unchecks it',
@@ -43,16 +43,16 @@ ok('canceling DISABLES rather than unchecks it',
    'clearing one box while merely dimming the other reads as the app changing his answer rather '
    + 'than retiring the question');
 
-// A set with no matching reset is session-sticky: ONE cancel would leave the offer greyed for
+// A set with no matching reset is session-sticky: ONE cancel would leave the offer grayed for
 // every import after it, on a card that is perfectly ejectable. Named four times this session.
 const closeAt = H.indexOf('const closeModal = ');
 const closeEnd = H.indexOf('\n  const ', closeAt + 10);
 const closeFn = (closeAt > 0 && closeEnd > closeAt) ? H.slice(closeAt, closeEnd) : '';
 ok('CONTROL: the closeModal slice is non-empty', closeFn.length > 200,
    'an empty slice passes everything vacuously');
-ok('closeModal restores what the cancel greyed',
+ok('closeModal restores what the cancel grayed',
    /els\.ejectBox\.disabled = false/.test(closeFn) && /els\.ejectWrap\.style\.opacity = ''/.test(closeFn),
-   'the grey survives the modal - one cancel disables the eject offer for the rest of the session');
+   'the gray survives the modal - one cancel disables the eject offer for the rest of the session');
 
 console.log(bad ? ('\nbulk-eject-withdrawn: ' + bad + ' FAILED') : '\nbulk-eject-withdrawn: all checks passed');
 process.exit(bad ? 1 : 0);

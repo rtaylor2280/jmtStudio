@@ -380,7 +380,7 @@ function buildForSource(userData, uuid, appVersion, opts) {
   //   August came back acquired today. Carry them.
   //
   //   THE IDENTITY. A rebuilt export can never match the vendor's archive
-  //   bytes, so the app cannot recognise its own export as the same source.
+  //   bytes, so the app cannot recognize its own export as the same source.
   //   Carrying the ORIGINAL hashes is what makes "if I didn't delete first, it
   //   should know that it's imported" answerable.
   //
@@ -399,7 +399,7 @@ function buildForSource(userData, uuid, appVersion, opts) {
     // IT IS CARRIED UNDER EVERY NAME THE APP CURRENTLY KEEPS IT UNDER. The same
     // value has accumulated three (purchaseDate / acquisitionDate /
     // sourceFileDate) plus a routing map and a legacy fallback, and picking which
-    // ones "matter" is exactly the per-field judgement that dropped
+    // ones "matter" is exactly the per-field judgment that dropped
     // acquisitionDate and left a restored source with a blank Acquired where the
     // original had 2025-08-21. Carry what was THERE, not what is READ.
     // (Collapsing the three names to one is its own job, deliberately not here.)
@@ -426,7 +426,7 @@ function buildForSource(userData, uuid, appVersion, opts) {
   // and re-imported should still come back with its own dates and identity.
   const hasProv = !!(provenance.archiveHash || provenance.purchaseDate);
   // A partial import is itself a decision worth carrying, even with no curation
-  // and no provenance: taking 3 of 6 fonts is a choice the restore must honour.
+  // and no provenance: taking 3 of 6 fonts is a choice the restore must honor.
   const hasPartial = importedPaths.length > 0;
   if (!hasSource && !hasEntries && attachments.length === 0 && !hasProv && !hasPartial
       && customized.length === 0 && !picture) return null;
@@ -993,10 +993,10 @@ async function restoreCustomizedEntries(userData, uuid, payload, payloadRootDir,
 // missing recorded value must not be invented into a root key. Here we hold a
 // LIVE candidate, and everywhere else in the app a candidate with no path IS
 // the archive root — `source.extractTo(candidate.path || '', ...)` is the
-// established form. So nullish normalises to '' rather than bailing out.
+// established form. So nullish normalizes to '' rather than bailing out.
 // The previous `candidatePath == null` bail could never fire: the only caller
 // already passed `candidate.path || ''`, so the guard read as a real
-// distinction while doing nothing. Normalising here makes the two agree.
+// distinction while doing nothing. Normalizing here makes the two agree.
 function _rootKey(candidatePath) {
   return candidatePath == null ? '' : candidatePath;
 }

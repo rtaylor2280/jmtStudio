@@ -31,7 +31,7 @@
   // (Reported 2026-09-10 as "the error was pointing me to like 114... totally
   // wrong.")
   //
-  // Rehoused from the bespoke gate in index.html, 2026-09-12. Behaviour is
+  // Rehoused from the bespoke gate in index.html, 2026-09-12. Behavior is
   // unchanged and its QA cases (section 188) still describe it exactly.
   //
   // BOTH DIRECTIONS, as of 2026-09-13 — this closes [B-223], which filed the same
@@ -255,7 +255,7 @@
   // THIS IS THE REGISTRY'S DESIGN TEST. If the mechanism could not carry this
   // check — its per-preset list, its repair, and its courtesy line about the card —
   // the mechanism would be wrong and building three more checks on it would be
-  // building them on sand. Rehoused 2026-09-12, behaviour unchanged.
+  // building them on sand. Rehoused 2026-09-12, behavior unchanged.
   //
   // SEVERITY IS `warn`, AND THAT IS NOT A DEMOTION. The config compiles and flashes;
   // what breaks is the saber talking at you afterwards. That makes it the EXPENSIVE
@@ -412,7 +412,7 @@
       if (req.requires !== true) return null;
 
       // Repair uses a name the config already uses when that is unambiguous, so a
-      // card organised around "MC" does not get a stray ";common" bolted on.
+      // card organized around "MC" does not get a stray ";common" bolted on.
       const repairName = sharedNames.length === 1 ? sharedNames[0] : 'common';
       const one = missing.length === 1;
 
@@ -535,7 +535,7 @@
   // The lesson is NOT "add that filename": any allowlist of prop filenames is a
   // wolf-crier by construction, because anyone may rename a prop or write their
   // own and the rule would then call a working config broken. Filenames are not
-  // evidence about behaviour. So this asks the ONE question it can answer with
+  // evidence about behavior. So this asks the ONE question it can answer with
   // certainty — is there a prop include at all? — and abstains everywhere else.
   //
   // NO FIX IS OFFERED, deliberately. A repair would have to choose WHICH prop the
@@ -1109,7 +1109,7 @@
         return { unsure: 'could not read the selected ProffieOS version' };
       }
 
-      // The prop the judgement was made against. ProffieOS.ino falls back to props/saber.h when a
+      // The prop the judgment was made against. ProffieOS.ino falls back to props/saber.h when a
       // config includes none, so there is always one to name - and naming it is the point: the
       // answer is only true for this version WITH this prop.
       const _propFile = (vpkPropIncludes(ctx.text).map(p => p.split('/').pop())
@@ -1213,7 +1213,7 @@
   // where adding a factory to an OS tree with the app open would have the check
   // flagging a brand-new, perfectly valid name until a restart. That is precisely
   // the false positive this check exists to avoid, reintroduced by the
-  // optimisation. Editing an OS tree is not hypothetical here; the JMT wrapper
+  // optimization. Editing an OS tree is not hypothetical here; the JMT wrapper
   // lives in one.
   //
   // Guarding a stale read would have been the wrong answer to a problem that can
@@ -1357,7 +1357,7 @@
       // are types and can never be a factory. Measured: 0 of 173 real configs
       // define one, and a 3,176-line real Style Library has 141 aliases and none.
       //
-      // AND THE OLD BEHAVIOUR WAS NOT MERELY DEAD, IT WAS A SUPPRESSION PATH.
+      // AND THE OLD BEHAVIOR WAS NOT MERELY DEAD, IT WAS A SUPPRESSION PATH.
       // Reading a name out of a config that has one would accept a factory
       // defined by text that itself cannot build — so we would go SILENT on a
       // broken config, which is the opposite of protecting anyone. Defensive code
@@ -2419,7 +2419,7 @@
   // most-searched pain on the Crucible, 51 threads.
   //
   // THIS CLOSES A LIVE REGRESSION, not a gap. [B-326] shipped 2026-09-06 and
-  // made a shared folder recognised by POSITION rather than by being spelled
+  // made a shared folder recognized by POSITION rather than by being spelled
   // "common" — correct, and the whole point of it. But before that, an unrecognised
   // name made the preset paint red as a missing font: the wrong reason, and a real
   // signal. B-326 removed it and this was never built, so between 09-06 and now a
@@ -2555,7 +2555,7 @@
   // ProffieOS.ino undefines the setting when USB_CLASS_MSC is absent, so the define is
   // written, accepted, compiled away, and the only evidence is that the `sd` serial
   // command does not exist. Removed 2026-09-14, and the reason is a rule about this
-  // file rather than a judgement about that case.
+  // file rather than a judgment about that case.
   //
   // PREFLIGHT IS FOR WHAT BREAKS A COMPILE OR THE SABER. NEVER FOR CONVENIENCE.
   // Every other check here catches something that fails to build or misbehaves on the

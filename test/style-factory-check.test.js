@@ -148,7 +148,7 @@ async function run(ctx) {
     // factory. Measured: 0 of 173 real configs define one, and a 3,176-line real
     // Style Library has 141 aliases and none.
     //
-    // AND THE OLD BEHAVIOUR WAS A SUPPRESSION PATH, not a safeguard: accepting a
+    // AND THE OLD BEHAVIOR WAS A SUPPRESSION PATH, not a safeguard: accepting a
     // name defined by text that itself cannot build means going SILENT on a config
     // that is already broken. Defensive code for an impossible input defends
     // nothing and hides something.
@@ -213,7 +213,7 @@ async function run(ctx) {
 
   // ── 4. the shape limit, asserted rather than hidden ───────────────────
   {
-    // presetParser only recognises a slot whose name contains Style AND Ptr
+    // presetParser only recognizes a slot whose name contains Style AND Ptr
     // (/\b\w*Style\w*Ptr\w*\s*</ — B-321's shape matching). A typo that breaks the
     // shape is invisible HERE: the slot is not seen at all, so the preset reads as
     // having no style and the BLADE COUNT check blocks it instead. Different
@@ -232,7 +232,7 @@ async function run(ctx) {
     // same hour: it saved 117 ms on an action whose next step takes minutes, and
     // bought a staleness window where adding a factory to an OS tree with the app
     // open would flag a brand-new valid name until restart — the exact false
-    // positive this check exists to prevent, reintroduced by the optimisation.
+    // positive this check exists to prevent, reintroduced by the optimization.
     // If someone reintroduces caching, this assertion is what fails.
     //
     // Run the check DIRECTLY, not the whole registry: a first draft counted every

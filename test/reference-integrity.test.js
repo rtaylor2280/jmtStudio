@@ -15,7 +15,7 @@
  * else. Neither is a syntax error, so `node --check` is blind to them, and the
  * renderer's own suites never execute the paths that would throw.
  *
- * THIS IS DELIBERATELY CRUDE. It is not a scope analyser and does not try to
+ * THIS IS DELIBERATELY CRUDE. It is not a scope analyzer and does not try to
  * be — it reads text, so it can only ever be a smoke alarm. Two rules keep it
  * honest:
  *   • It only looks at OUR OWN naming conventions (underscore-prefixed helpers,

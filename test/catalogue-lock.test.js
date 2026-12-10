@@ -1,8 +1,8 @@
 /**
- * [B-701] The locked catalogue answers exactly as the plain one does, for every font at every count of
+ * [B-701] The locked catalog answers exactly as the plain one does, for every font at every count of
  * its sounds, and gives nothing away without them: no names, no fingerprints, no key from too few shares.
  *
- * Uses the real catalogue when local/fontCatalogue.plain.json is here, and a made-up one always.
+ * Uses the real catalog when local/fontCatalogue.plain.json is here, and a made-up one always.
  * Run: node test/catalogue-lock.test.js
  */
 'use strict';
@@ -45,7 +45,7 @@ function sameAnswers(label, data, everyCount = true) {
   const fonts = data.creators.flatMap(c => c.fonts);
   for (const font of fonts) {
     const hashes = font.sounds.map(s => s[1]);
-    // Every count, or the counts around each line the catalogue draws plus a spread between them.
+    // Every count, or the counts around each line the catalog draws plus a spread between them.
     const n = hashes.length;
     const lines = [LOCK_THRESHOLDS.maker, LOCK_THRESHOLDS.font, FILL_AT].map(t => lock.needed(n, t, LOCK_THRESHOLDS.floor));
     const counts = everyCount ? Array.from({ length: n }, (_, i) => i + 1)
@@ -82,7 +82,7 @@ function givesNothingAway(label, data, lockedData) {
   const seen = [...words].filter(w => w && w.length >= 6 && text.includes(w));
   check(`${label}: no name, link, path or fingerprint appears in the locked file`, seen.length === 0, seen.slice(0, 5).join(', '));
 
-  // Precondition: the catalogue gives these fonts' details from their sounds, so a miss below means the lock.
+  // Precondition: the catalog gives these fonts' details from their sounds, so a miss below means the lock.
   const font = data.creators[0].fonts[0];
   const locked = new FontCatalogue(lockedData);
   const all = locked.identify(font.sounds.map(s => s[1]));
@@ -110,18 +110,18 @@ function givesNothingAway(label, data, lockedData) {
   check(`${label}: a fresh lock shares no box names with the last one`, !Object.keys(again.boxes).some(k => k in lockedData.boxes));
 }
 
-const m = sameAnswers('made-up catalogue', madeUp());
-givesNothingAway('made-up catalogue', m.data, m.lockedData);
+const m = sameAnswers('made-up catalog', madeUp());
+givesNothingAway('made-up catalog', m.data, m.lockedData);
 
 const realFile = path.join(__dirname, '..', 'local', 'fontCatalogue.plain.json');
 let real = null;
 try { real = JSON.parse(fs.readFileSync(realFile, 'utf8')); } catch {}
 if (real && real.schema === 1) {
-  const r = sameAnswers('real catalogue', real, false);
-  givesNothingAway('real catalogue', r.data, r.lockedData);
+  const r = sameAnswers('real catalog', real, false);
+  givesNothingAway('real catalog', r.data, r.lockedData);
   console.log(`      locked size ${(JSON.stringify(r.lockedData).length / 1e6).toFixed(2)} MB, plain ${(JSON.stringify(real).length / 1e6).toFixed(2)} MB`);
 } else {
-  console.log('SKIP  real catalogue: local/fontCatalogue.plain.json is not here');
+  console.log('SKIP  real catalog: local/fontCatalogue.plain.json is not here');
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passing');

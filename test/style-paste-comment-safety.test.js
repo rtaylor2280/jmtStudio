@@ -11,7 +11,7 @@
  * The corpus is why this is a bug and not a curiosity: 43,993 style pastes across
  * 196 files produced 30 failures, ALL 30 comment-caused and none malformed. Against
  * vendor style files — the things people paste FROM — 24 of 103 (23%), of which
- * Greyscale Free alone is 18, because the catalogue shares one file template.
+ * Greyscale Free alone is 18, because the catalog shares one file template.
  * And the common trigger is COMMENTED-OUT CODE (`//LockupTrL<Layers<`), not prose,
  * which is why `//` matters as much as block comments.
  *
@@ -42,7 +42,7 @@ function ok(name, cond, extra) {
 }
 
 // Lift the real functions and run them, rather than asserting on their source —
-// the faults were both behavioural, so behaviour is what to test.
+// the faults were both behavioral, so behavior is what to test.
 const lift = (name) => {
   const start = html.indexOf(`function ${name}(`);
   if (start < 0) throw new Error(`${name} not found`);
@@ -130,7 +130,7 @@ function balanced(expr) {
 
   // Defensive half, unmeasured in the corpus: a commented-out StylePtr must not be
   // mistaken for the real one.
-  ok('a commented-out StylePtr is skipped in favour of the live one',
+  ok('a commented-out StylePtr is skipped in favor of the live one',
      _extractStylePtrInner('//StylePtr<Layers<Old>>()\nStylePtr<Layers<New>>()') === 'Layers<New>',
      JSON.stringify(_extractStylePtrInner('//StylePtr<Layers<Old>>()\nStylePtr<Layers<New>>()')));
 

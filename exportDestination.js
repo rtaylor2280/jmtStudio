@@ -97,11 +97,11 @@ function isSlowWriteJob(_fileCountIgnored, totalBytes) {
 // SO THE COUNT LIMB STAYS HERE. Removing it along with the write limb would silently turn
 // the offer into an unconditional delete for exactly the case it was built for: a canceled
 // export that left a few hundred small files on a card.
-// AND THE EVIDENCE IS WEAKER THAN IT LOOKS, WHICH IS WHY IT KEEPS THE OLD BEHAVIOUR RATHER
+// AND THE EVIDENCE IS WEAKER THAN IT LOOKS, WHICH IS WHY IT KEEPS THE OLD BEHAVIOR RATHER
 // THAN A NEW RULE. The ~773 ms per-file figure is cited in the runner as a WRITE cost and in
 // the cleanup block as a DELETE cost; `local/export-doors.md` records that it was measured as
 // a write on 2026-09-19 and that a delete has never been measured. Until one is, this holds
-// the behaviour that was dev-tested instead of inheriting a number from the other operation.
+// the behavior that was dev-tested instead of inheriting a number from the other operation.
 const SLOW_CLEANUP_MIN_FILES = 150;
 
 function isSlowCleanupJob(fileCount, totalBytes) {
@@ -117,7 +117,7 @@ function isSlowCleanupJob(fileCount, totalBytes) {
 // NULL MEANS CANNOT TELL AND MUST READ AS FALSE HERE. transport is Windows-only and
 // degrades to null. This matches what the [B-238] warning path already does - its catch
 // reads "cannot tell: proceed, never block on an unknown device" - so an unmeasurable
-// destination gets the fast, silent behaviour rather than an unnecessary prompt.
+// destination gets the fast, silent behavior rather than an unnecessary prompt.
 const isSlowTransport = (transport) => transport === 'proffieboard';
 
 // ── Free space ───────────────────────────────────────────────────────
@@ -423,7 +423,7 @@ async function describe(destDir, opts = {}) {
   // ── The expensive fact, asked only when it can change something ──
   //
   // `classify` now means ONLY "is this a card attached through a Proffieboard", which is
-  // the ~1,900 ms question. It changes exactly two behaviours - the slow-write warning and
+  // the ~1,900 ms question. It changes exactly two behaviors - the slow-write warning and
   // the cancel-cleanup offer - and both are gated on the same size threshold, so below that
   // threshold the answer cannot alter anything and is not worth waiting for.
   if (opts.classify && (process.platform === 'win32' || process.platform === 'darwin' || process.platform === 'linux')) {
@@ -436,7 +436,7 @@ async function describe(destDir, opts = {}) {
       out.transport = c.transport;
       out.boardSerial = c.boardSerial;
       out.deviceModel = c.model;
-      // Still honoured when it comes back: the association walk reads DriveType off the
+      // Still honored when it comes back: the association walk reads DriveType off the
       // same Win32_LogicalDisk row, so on the paths that do run it this is a free
       // confirmation of what fsutil already said.
       if (typeof c.removable === 'boolean') out.removable = c.removable;
@@ -489,7 +489,7 @@ async function checkFit(destDir, { fileSizes, totalBytes, dirCount = 0, classify
 // WHETHER A WRITE FITS DEPENDS ON THE FREE SPACE, NOT ON THE SIZE OF THE WRITE. A 1 MB copy
 // fails on a card with 500 KB free. The floor reasoned about only one side of the comparison.
 //
-// AND THE THING IT WAS OPTIMISING WAS ALREADY FREE. The fit check is one `statfs` -
+// AND THE THING IT WAS OPTIMIZING WAS ALREADY FREE. The fit check is one `statfs` -
 // measured 0.2-0.7 ms on every transport tried. The expensive question is the device
 // CLASSIFICATION at ~1,900 ms, and that is gated separately by the caller's `classify` flag.
 // Conflating the two produced a threshold that bought nothing and disabled a real check.
@@ -506,7 +506,7 @@ const FIT_CHECK_MIN_BYTES = 0;
 // "we have a message for this already. it shouldn't have tried to go there." The asymmetry is
 // the whole case - a rare false refusal costs a retry; attempting a write we can predict will
 // fail costs a part-written archive on a card. And it lands hardest on backup, because a
-// truncated backup is the artefact someone reaches for on the day everything else went wrong.
+// truncated backup is the artifact someone reaches for on the day everything else went wrong.
 //
 // NO CLUSTER-SIZE REFUSAL. 32 KB cards written through a board were refused here from B-594 on
 // (9 of 9 corrupted on Windows). The cause is the core's USB Mass Storage wrapping
@@ -542,7 +542,7 @@ async function preflight(destDir, {
   // question is about warning, not fitting" - and it was false. It passed no flag, the
   // renderer computed `wantsDevice` from the job size behind its back, and a 1,000 MB early
   // check therefore paid the full association walk for an answer it discarded. A comment
-  // asserting a behaviour the code does not implement is worse than no comment.
+  // asserting a behavior the code does not implement is worse than no comment.
   //
   // The board-card answer alters exactly two things and both are threshold-gated, so the
   // threshold IS the decision. Asking here means no door can forget it and no door can pay

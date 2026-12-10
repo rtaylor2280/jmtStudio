@@ -1,11 +1,11 @@
 // The proffieboard index publishes some core versions with two parts and some
 // with three: 3.6 installs into a directory named `3.6`, 4.6.0 into `4.6.0`.
-// We normalise to three parts everywhere so sorting and comparison behave, but
-// a normalised string handed back to arduino-cli matches nothing, and
+// We normalize to three parts everywhere so sorting and comparison behave, but
+// a normalized string handed back to arduino-cli matches nothing, and
 // `core uninstall proffieboard:stm32l4@3.6.0` removed nothing while reporting
 // no error anyone ever saw.
 //
-// This locks in the split: normalised for our reasoning, the on-disk string for
+// This locks in the split: normalized for our reasoning, the on-disk string for
 // anything spoken to the CLI.
 
 const fs   = require('fs');
@@ -37,7 +37,7 @@ plant('4.6.0');      // three-part, as the system tree has it
 plant('2.2', false); // present but incomplete: no boards.txt
 
 try {
-  check('two-part dir resolves from a normalised query',
+  check('two-part dir resolves from a normalized query',
         cv.installedVersionString(root, '3.6.0'), '3.6');
   check('two-part dir resolves from its own raw string',
         cv.installedVersionString(root, '3.6'), '3.6');
@@ -52,9 +52,9 @@ try {
   check('a missing tree returns null rather than throwing',
         cv.installedVersionString(path.join(root, 'nope'), '3.6.0'), null);
 
-  // The companion invariant: listInstalled keeps reporting NORMALISED strings,
+  // The companion invariant: listInstalled keeps reporting NORMALIZED strings,
   // because everything else compares and sorts on those.
-  check('listInstalled still normalises',
+  check('listInstalled still normalizes',
         cv.listInstalled(root).join(','), '3.6.0,4.6.0');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
