@@ -119,7 +119,7 @@ check('both doors tell the viewer where the file came from',
 check('a text file is checked for style code', /_sfRenderDocStyleActions\(kind === 'text' \? content : '', fileName\);/.test(html));
 check('Add needs a Style Library, a font, and no copy already there',
   /const ctx = \(_stylesFileImported && _sfDocStyleContext\(\)\) \|\| null;/.test(html) && /btn\.style\.display = ctx \? '' : 'none';\s*btn\.disabled = !!have;/.test(html));
-check('adding offers the Last used style', /_openAddFontStyle\(form, \(name\) => \{ _sfOfferPairFonts\(ctx\.fonts, name\); \}\);/.test(html)
+check('adding offers the Last used style', /_openAddFontStyle\(form, async \(name\) => \{\s*await _sfOfferPairFonts\(ctx\.fonts, name\);/.test(html)
   // [B-738] a changed style also clears the colors saved with the old one
   && /\{ linkedStyleLibraryEntry: styleName, linkedStyleColors: '' \}\s*: \{ linkedStyleLibraryEntry: styleName \}/.test(html)
   && /updateEntryMeta\(\{ currentName: name, updates \}\)/.test(html) && /_sfDetailEdit\.lastUsedStyleName = styleName;/.test(html));

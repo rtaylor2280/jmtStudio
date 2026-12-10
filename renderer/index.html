@@ -56857,7 +56857,7 @@ require(['vs/editor/editor.main'], function () {
           const sm = (m.sourceUuid && _sfAllSourcesByUuid[m.sourceUuid] && _sfAllSourcesByUuid[m.sourceUuid].meta) || {};
           // An open font window's tags are the ones on screen, saved or not.
           const tags = (_sfDetailEdit && _sfDetailEdit.name === e.name) ? _sfDetailEdit.tags : (m.tags || []);
-          return { fonts: [e.name], fontName: e.name, creator: m.author || sm.vendor || '',
+          return { fonts: [e.name], fontName: e.name, knownFont: true, creator: m.author || sm.vendor || '',
             link: m.linkUrl || sm.linkUrl || '', tags, fileLabel: `the ${e.name} font's ${o.path}` };
         }
         if (o.kind === 'source') {
@@ -56867,6 +56867,10 @@ require(['vs/editor/editor.main'], function () {
           fonts.forEach(f => (f.meta.tags || []).forEach(t => { if (!tags.includes(t)) tags.push(t); }));
           const label = sm.bundleName || String(sm.originalName || '').replace(/\.zip$/i, '') || 'this';
           return { fonts: fonts.map(f => f.name), fontName: fonts.length === 1 ? fonts[0].name : label,
+            // [B-743] One font in the source, however many fonts were made from it: a customized
+            // copy and a folder added as a version keep its candidatePath. The import's older-version
+            // folders (alternateVersion) are the same font too. Several fonts is a bundle.
+            knownFont: new Set(fonts.filter(f => !f.meta.alternateVersion).map(f => f.meta.candidatePath || '')).size === 1,
             creator: sm.vendor || (fonts[0] && fonts[0].meta.author) || '', link: sm.linkUrl || '',
             tags, fileLabel: `the ${label} source's ${o.path}` };
         }
@@ -56973,6 +56977,63 @@ require(['vs/editor/editor.main'], function () {
         }
         await _sfPairFontsWithStyle(todo, styleName);
       };
+      // [B-743] A style just added from a font that a preset in the open config uses goes onto that
+      // preset's blade 1. Black (the app's placeholder) is filled straight away, as it would have been
+      // had the style been the font's Last used style before the font went into the preset; a blade 1
+      // holding another style is offered the swap. Only for a known font: the font's own folder, or a
+      // source of one font (its copies and versions included). A bundle's file names no font.
+      const _sfPresetsUsingFonts = (fontNames) => {
+        const out = [];
+        if (typeof editor === 'undefined' || !editor || typeof presetParser === 'undefined' || !presetParser) return out;
+        let parsed;
+        try { parsed = presetParser.parsePresets(editor.getValue()); } catch { return out; }
+        (parsed.arrays || []).forEach((arr, ai) => (arr.presets || []).forEach((p, pi) => {
+          const pieces = String((p && p.font) || '').split(';').map(s => s.trim());
+          if (fontNames.some(n => pieces.includes(n))) out.push({ ai, pi, p });
+        }));
+        return out;
+      };
+      const _sfPutNewStyleOnPresets = async (ctx, styleName) => {
+        if (!ctx || !ctx.knownFont || !styleName) return;
+        if (!_stylesLinked) return;   // the name could not compile in this config [B-210]
+        const lib = (typeof window._getLibraryStyles === 'function') ? window._getLibraryStyles() : [];
+        if (!lib.includes(styleName)) return;
+        const expr = _jmtStyleSlotExpr(styleName);
+        const slotOf = (x) => x.p.styles && x.p.styles[0];
+        const isFill = (x) => { const s = slotOf(x); return !!(s && s.startLine && _jmtIsPlaceholderStyleExpr(s.expr)); };
+        // A slot's expr is what sits inside StylePtr<...>, so this style there reads Name or Name<...>.
+        const isThis = (e) => { const t = String(e || '').trim(); return t === styleName || t.startsWith(styleName + '<'); };
+        const isSwap = (x) => { const s = slotOf(x); const e = String((s && s.expr) || '').trim();
+          return !!(s && s.startLine && e && !_jmtIsPlaceholderStyleExpr(e) && !isThis(e)); };
+        const hits = _sfPresetsUsingFonts(ctx.fonts);
+        const swaps = hits.filter(isSwap);
+        let swapOk = false;
+        if (swaps.length) {
+          const label = (x) => `<strong>${_sfEscape(x.p.displayName || x.p.font || `Preset ${x.pi + 1}`)}</strong>`;
+          const list = swaps.length === 1 ? label(swaps[0])
+            : swaps.slice(0, -1).map(label).join(', ') + `${swaps.length > 2 ? ',' : ''} and ${label(swaps[swaps.length - 1])}`;
+          const choice = await promptConfirm({
+            title: `Update the ${swaps.length === 1 ? 'preset' : 'presets'} using this font?`,
+            messageHtml: `The ${list} ${swaps.length === 1 ? 'preset uses' : 'presets use'} this font in the open config. `
+              + `Replace blade 1's style with the <strong>${_sfEscape(styleName)}</strong> style?`,
+            cancelText: 'Keep the current style',
+            confirmText: 'Replace', confirmKind: 'primary',
+            closeX: true,
+          });
+          swapOk = choice === 'confirm';
+        }
+        // Read the config again: it may have changed while the question was up.
+        const edits = [];
+        for (const x of _sfPresetsUsingFonts(ctx.fonts)) {
+          if (!(isFill(x) || (swapOk && isSwap(x)))) continue;
+          const s = slotOf(x);
+          edits.push({ range: { startLineNumber: s.startLine, startColumn: s.startCol + 1,
+            endLineNumber: s.endLine, endColumn: s.endCol + 1 }, text: expr });
+        }
+        if (!edits.length) return;
+        window._atomicEdit(editor, 'font-style-to-preset', edits);
+        if (typeof _scheduleRebuild === 'function') _scheduleRebuild();
+      };
       _sfDocViewerEls.stylePick?.addEventListener('change', _sfSyncDocAddLabel);
       // Use as Last used style: the click is the answer, so no question; the fonts not using it yet.
       document.getElementById('sf-doc-viewer-use-style')?.addEventListener('click', async () => {
@@ -57013,7 +57074,10 @@ require(['vs/editor/editor.main'], function () {
         _sfDocViewerStashedModalIds = [];
         _sfHideDocViewer();
         const addModal = document.getElementById('modal-add-style');
-        _openAddFontStyle(form, (name) => { _sfOfferPairFonts(ctx.fonts, name); });
+        _openAddFontStyle(form, async (name) => {
+          await _sfOfferPairFonts(ctx.fonts, name);
+          await _sfPutNewStyleOnPresets(ctx, name);   // [B-743]
+        });
         const mo = new MutationObserver(() => {
           if (addModal.classList.contains('active')) return;
           mo.disconnect();
