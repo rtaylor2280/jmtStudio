@@ -24,7 +24,7 @@ const fn = (name) => {
 };
 const constLine = (name) => (html.match(new RegExp(`^const ${name} *= .*$`, 'm')) || [''])[0];
 const consts = ['_SL_JMT_DEPENDENT_SYMBOLS', '_SL_CHARGING_SYMBOL_RE', '_SL_PIXEL_RELAY_SYMBOLS', '_SL_PIXEL_RELAY_SYMBOL_RE'];
-const names = ['_classifyStyleEntries', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta',
+const names = ['_isFettVersionTag', '_classifyStyleEntries', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta',
   '_findUsingExprEnd', '_sortHelpersFirst', '_dedupeAndCheckTemplates', '_buildSegments'];
 const missing = [...consts.filter((c) => !constLine(c)), ...names.filter((n) => !fn(n))];
 check('located', !missing.length, missing.join(', '));

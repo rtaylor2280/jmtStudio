@@ -28,7 +28,7 @@ const fn = (name) => {
 
 console.log('1. the file format');
 const build = new Function(fn('_buildStyleBlock') + '\nreturn _buildStyleBlock;')();
-const parse = new Function(fn('_parseStyleMeta') + '\nreturn _parseStyleMeta;')();
+const parse = new Function(fn('_isFettVersionTag') + '\n' + fn('_parseStyleMeta') + '\nreturn _parseStyleMeta;')();
 check('located', !!build && !!parse);
 const withCreator = build('AstralProjection', 'Layers<Black>', 'Fett263 LavaLamp (Primary Blade) OS7 Style', ['free'], 'https://example.com', '', 'BVM Sabers');
 check('a creator is written first, above source', /\*\/\n\/\/ creator: BVM Sabers\n\/\/ source: Fett263 LavaLamp/.test(withCreator), withCreator);
@@ -77,7 +77,7 @@ check('Creator suggestions share the Sound Fonts list: known vendors, every font
   /window\._sfGetKnownVendors\?\.\(\) \|\| \[\]\)\.forEach\(v => add\(v\.name\)\)/.test(html)
   && /\(window\._sfEntriesCache \|\| \[\]\)\.forEach\(e => add\(e\?\.meta\?\.author\)\)/.test(html)
   && /fullStyles\.forEach\(e => add\(e\?\.meta\?\.userCreator\)\)/.test(html));
-check('Add Style passes the creator to the writer', /_buildStyleBlock\(name, expr, source, tags, url, notes, creator\)/.test(html));
+check('Add Style passes the creator to the writer', /_buildStyleBlock\(name, expr, source, tags, url, notes, creator, _addStyleOsVersion\)/.test(html));
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);

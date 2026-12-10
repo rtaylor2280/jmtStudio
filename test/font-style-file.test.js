@@ -26,7 +26,7 @@ const fn = (name) => {
   }
   return '';
 };
-const names = ['_parseClipboardStyle', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
+const names = ['_isFettVersionTag', '_parseClipboardStyle', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
   '_styleNameFromDisplay', '_findFileStyles', '_fileCopyrightLines', '_fontStyleForm', '_styleCodeKey', '_libraryStyleWithCode',
   '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_styleTemplateLine', '_styleLeadStart',
   '_styleCodeKeyNoSegments', '_styleExprHead', '_splitArgsRaw', '_segmentRank'];
@@ -94,7 +94,9 @@ check('the link is the file\'s own page when it gives one',
   const f3 = e.form(noUrl, font('Astral-Projection', 'BVM Sabers', 'bladestyle.txt', { link: '', website: 'https://bvmsabers.com' }));
   check('and never the creator\'s website', f3.url === '', f3.url);
 }
-check('the font\'s tags come in, with the OS version', fb.tags.join(',') === 'free,Sith,OS7.14 v3.01p', fb.tags.join(','));
+// [B-786] The Fett263 version line is kept with the style, not made a tag.
+check('the font\'s tags come in, without the Fett263 version line', fb.tags.join(',') === 'free,Sith', fb.tags.join(','));
+check('...which is kept as the style\'s version', fb.osVersion === 'OS7.14 v3.01p', fb.osVersion);
 check('notes end with where it came from', /From the Astral-Projection font's bladestyle\.txt$/.test(fb.notes), fb.notes);
 const fg = e.form(g[0].parsed, font('Skotos', 'Greyscale Fonts', 'proffie_blade_style.txt', { website: '' }));
 check('no Fett263 header: Source is the creator', fg.source === 'Greyscale Fonts' && fg.name === 'Skotos', JSON.stringify(fg));
