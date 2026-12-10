@@ -1,0 +1,177 @@
+// The Proffie Style Viewer in its own window: every Test Style in the app opens a style here.
+// The viewer is a web page (viewer.jmtfoundry.com); a library font goes with the style when the
+// door knows one, served read-only through jmt-font://<token>/ with an index.json of its files.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const VIEWER_URL = process.env.JMT_STYLE_VIEWER_URL || 'https://viewer.jmtfoundry.com/';
+const SCHEME = 'jmt-font';
+const PARTITION = 'persist:jmt-styleviewer';
+// The files the viewer reads from a font: its sounds and its config.ini.
+const SERVED = /\.(wav|ini)$/i;
+
+// The library folder for a font named as a preset names it ("Defect" or "Defect;common"):
+// the first name that is a library font, by folder name, then any case, then a former name.
+function resolveFontDir(libraryRoot, spec) {
+  const names = String(spec || '').split(';').map((s) => s.trim()).filter(Boolean);
+  if (!names.length || !fs.existsSync(libraryRoot)) return null;
+  let folders = null;
+  const list = () => folders || (folders = fs.readdirSync(libraryRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory()).map((d) => d.name));
+  for (const name of names) {
+    if (list().includes(name)) return path.join(libraryRoot, name);
+    const lower = name.toLowerCase();
+    const anyCase = list().find((f) => f.toLowerCase() === lower);
+    if (anyCase) return path.join(libraryRoot, anyCase);
+    for (const f of list()) {
+      try {
+        const meta = JSON.parse(fs.readFileSync(path.join(libraryRoot, f, 'meta.json'), 'utf8'));
+        if ((meta.formerNames || []).some((n) => String(n).toLowerCase() === lower)) return path.join(libraryRoot, f);
+      } catch {}
+    }
+  }
+  return null;
+}
+
+// Every sound and config.ini in a font folder, as forward-slash paths relative to it.
+function listFontFiles(dir) {
+  const out = [];
+  const walk = (d, rel) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), r);
+      else if (SERVED.test(e.name)) out.push(r);
+    }
+  };
+  walk(dir, '');
+  return out;
+}
+
+// The file a jmt-font:// path names inside the font folder, or null for anything outside it or
+// not a sound or config.ini.
+function fileInFont(dir, rel) {
+  let decoded;
+  try { decoded = decodeURIComponent(String(rel || '')).replace(/^\/+/, ''); } catch { return null; }
+  if (!decoded || !SERVED.test(decoded)) return null;
+  const root = path.resolve(dir);
+  const full = path.resolve(root, decoded);
+  if (!full.startsWith(root + path.sep)) return null;
+  return full;
+}
+
+// The viewer's window size for a given width: the blade area at 2.4 to 1 plus the controls
+// below it, so the page fills the window with no empty space.
+const ASPECT = 2.4;
+const GUTTER = 22;       // the page's margin on each side of the blade area, together
+const BELOW = 98;        // the button row, the credit line and the margins under the blade area
+function contentSizeFor(width) {
+  const w = Math.round(width);
+  return { width: w, height: Math.round((w - GUTTER) / ASPECT + BELOW) };
+}
+
+let _win = null;
+const _fonts = new Map();   // token -> font folder, for the font the window was last opened with
+let _handled = false;
+
+function _serveFonts(ses) {
+  if (_handled) return;
+  _handled = true;
+  ses.protocol.handle(SCHEME, async (req) => {
+    const headers = { 'Access-Control-Allow-Origin': '*' };
+    let u;
+    try { u = new URL(req.url); } catch { return new Response('', { status: 400, headers }); }
+    const dir = _fonts.get(u.hostname);
+    if (!dir) return new Response('', { status: 404, headers });
+    if (u.pathname === '/index.json') {
+      return new Response(JSON.stringify({ files: listFontFiles(dir) }),
+        { headers: { ...headers, 'Content-Type': 'application/json' } });
+    }
+    const full = fileInFont(dir, u.pathname);
+    if (!full) return new Response('', { status: 404, headers });
+    try {
+      const body = await fs.promises.readFile(full);
+      const type = /\.wav$/i.test(full) ? 'audio/wav' : 'text/plain';
+      return new Response(body, { headers: { ...headers, 'Content-Type': type } });
+    } catch {
+      return new Response('', { status: 404, headers });
+    }
+  });
+}
+
+// Opens (or reuses) the viewer window with `style`, and `font` when given and in the library.
+// `parent` is the app window, `libraryRoot` the sound font library folder.
+async function open({ parent, style, font, libraryRoot, background, icon, keepWith }) {
+  const { BrowserWindow, session, shell, screen } = require('electron');
+  const ses = session.fromPartition(PARTITION);
+  _serveFonts(ses);
+  _fonts.clear();
+  let fontBase = '';
+  const dir = font ? resolveFontDir(libraryRoot, font) : null;
+  if (dir) {
+    const token = crypto.randomBytes(8).toString('hex');
+    _fonts.set(token, dir);
+    fontBase = `${SCHEME}://${token}/`;
+  }
+  const url = VIEWER_URL + '?S=' + encodeURIComponent(String(style || ''))
+    + (fontBase ? '&font=' + encodeURIComponent(fontBase) : '');
+  // The window's title names the font that is playing.
+  const title = 'Proffie Style Viewer' + (dir ? ' - ' + path.basename(dir) : '');
+
+  if (_win && !_win.isDestroyed()) {
+    _win.setTitle(title);
+    await _win.loadURL(url).catch(() => {});
+    _win.show();
+    _win.focus();
+    return { ok: true, font: dir ? path.basename(dir) : '' };
+  }
+  // Wide enough to see the blade well, within the screen the app is on.
+  let bounds = contentSizeFor(1100);
+  try {
+    const area = screen.getDisplayMatching(parent.getBounds()).workArea;
+    const width = Math.max(720, Math.min(1280, Math.round(area.width * 0.7)));
+    bounds = contentSizeFor(width);
+    if (bounds.height > area.height - 80) bounds = contentSizeFor((area.height - 80 - BELOW) * ASPECT + GUTTER);
+    bounds.x = Math.round(area.x + (area.width - bounds.width) / 2);
+    bounds.y = Math.round(area.y + (area.height - bounds.height) / 2);
+  } catch {}
+  const bw = new BrowserWindow({
+    parent, ...bounds, useContentSize: true, title,
+    autoHideMenuBar: true, ...(icon || {}), backgroundColor: background || '#000000',
+    webPreferences: {
+      partition: PARTITION, sandbox: true, contextIsolation: true,
+      // The font's sounds play as the page opens, with no click first.
+      autoplayPolicy: 'no-user-gesture-required',
+    },
+  });
+  _win = bw;
+  if (keepWith) keepWith(bw);
+  bw.on('page-title-updated', (ev) => ev.preventDefault());
+  // Links on the page (the credit line) open in the browser; the window stays on the viewer.
+  const viewerOrigin = new URL(VIEWER_URL).origin;
+  bw.webContents.setWindowOpenHandler(({ url: to }) => {
+    if (/^https:\/\//i.test(to)) shell.openExternal(to).catch(() => {});
+    return { action: 'deny' };
+  });
+  bw.webContents.on('will-navigate', (ev, to) => {
+    let origin = '';
+    try { origin = new URL(to).origin; } catch {}
+    if (origin === viewerOrigin) return;
+    ev.preventDefault();
+    if (/^https:\/\//i.test(to)) shell.openExternal(to).catch(() => {});
+  });
+  bw.on('closed', () => { if (_win === bw) _win = null; _fonts.clear(); });
+  await bw.loadURL(url).catch(() => {});
+  return { ok: true, font: dir ? path.basename(dir) : '' };
+}
+
+// jmt-font:// has to be named before the app is ready, so fetch() can read it from the page.
+function registerScheme(protocol) {
+  protocol.registerSchemesAsPrivileged([{
+    scheme: SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+  }]);
+}
+
+module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, VIEWER_URL };

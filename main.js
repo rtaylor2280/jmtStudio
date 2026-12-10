@@ -99,6 +99,9 @@ function addRecentFile(filePath) {
   Store.set('recentFiles', files);
 }
 
+// The style viewer reads a library font's sounds through jmt-font://, named before the app is ready.
+require('./styleViewer').registerScheme(require('electron').protocol);
+
 // ── Window ─────────────────────────────────────────────
 // Every BrowserWindow we open spreads this. macOS takes its icon from the app
 // bundle, so it deliberately contributes nothing there; Windows and Linux fall
@@ -7010,6 +7013,18 @@ ipcMain.handle('linkCapture:open', async (event, { url, fonts, allLabel, forName
 ipcMain.handle('linkCapture:close', () => {
   try { if (_captureBrowser && !_captureBrowser.isDestroyed()) _captureBrowser.close(); } catch {}
   return { ok: true };
+});
+
+// ── The style viewer [B-785] ──
+// Every Test Style opens the style in the Proffie Style Viewer window, with the font's sounds when
+// the door knows the font and the library has it.
+ipcMain.handle('styleViewer:open', async (_event, { style, font } = {}) => {
+  if (!style || typeof style !== 'string') return { ok: false };
+  return require('./styleViewer').open({
+    parent: win, style, font: typeof font === 'string' ? font : '',
+    libraryRoot: require('./soundFontEntries').entriesRoot(app.getPath('userData')),
+    background: '#000000', icon: WINDOW_ICON, keepWith: _keepWithStudio,
+  });
 });
 
 // ── A style builder in the in-app browser [B-756] ──

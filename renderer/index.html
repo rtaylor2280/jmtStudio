@@ -6047,7 +6047,7 @@
       </div>
       <button class="modal-btn-cancel" id="btn-style-detail-paste-code" title="Replace this style's code from the clipboard. Keeps the name, source, tags, and notes. Undo with Ctrl+Z.">Paste Code</button>
       <button class="modal-btn-cancel" id="btn-style-detail-add-segment" title="Add a style segment to this style. It goes where the segment belongs; Save keeps it.">Add Segment &#9662;</button>
-      <button class="modal-btn-cancel" id="btn-style-detail-test" title="Open this style, as it is on screen, in the online ProffieOS style editor. Your Style Library helpers are written in.">Test Style</button>
+      <button class="modal-btn-cancel" id="btn-style-detail-test" data-test-style>Test Style</button>
       <button class="modal-btn-cancel" id="btn-detail-undo" title="Undo (Ctrl+Z)">&#8634;</button>
       <button class="modal-btn-cancel" id="btn-detail-redo" title="Redo (Ctrl+Y)">&#8635;</button>
       <div style="flex:1"></div>
@@ -7157,7 +7157,7 @@
     <div class="sf-doc-viewer-actions" id="sf-doc-viewer-style-actions" style="display:none">
       <select id="sf-doc-viewer-style-pick" title="This file holds more than one style" style="display:none"></select>
       <button class="modal-btn-cancel" id="sf-doc-viewer-copy-style" type="button" title="Copy the style code">Copy style</button>
-      <button class="modal-btn-cancel" id="sf-doc-viewer-test-style" type="button" title="See this style in the online ProffieOS style editor before adding it">Test style</button>
+      <button class="modal-btn-cancel" id="sf-doc-viewer-test-style" type="button" data-test-style>Test style</button>
       <button class="modal-btn-cancel" id="sf-doc-viewer-use-style" type="button" style="display:none">Use as Last used style</button>
       <button class="modal-btn-primary" id="sf-doc-viewer-add-style" type="button">Add to Style Library</button>
     </div>
@@ -16054,8 +16054,8 @@ async function _sdOpenDoc(filePath, name, opts = {}) {
             setTimeout(() => { btn.textContent = 'Copy style'; }, 1500);
           });
         } },
-        { label: 'Test style', keepOpen: true, title: 'See this style in the online ProffieOS style editor before adding it',
-          onClick: () => _testStyleInEditor(styles[pick].code) },
+        { label: 'Test style', keepOpen: true, title: _TEST_STYLE_TIP,
+          onClick: () => _testStyle(styles[pick].code) },
         { label: 'Add to Style Library', primary: true, ref: (b) => { addBtn = b; }, onClick: () => {
           const s = styles[pick];
           if (_libraryStyleWithCode(s.parsed.expr)) {
@@ -23780,10 +23780,12 @@ function _composeCopyStyleExpr(name, usingCode) {
   return placeholders.length ? { expr, placeholders } : { expr };
 }
 
-// ── TEST STYLE [B-575] ───────────────────────────────────────────────────────────
-// Opens a style in the online ProffieOS style editor, which draws it: the style goes in the URL as
-// ?S=<expression>, the format the editor's own share links use (tested by hand 2026-10-28 with a
-// 3,409-character style). Callable from anywhere: window._testStyleInEditor(style).
+// ── TEST STYLE [B-575, B-785] ───────────────────────────────────────────────────────
+// Opens a style in the Proffie Style Viewer window (styleViewer.js), which draws it: the style goes
+// in the URL as ?S=<expression>, as the ProffieOS style editor's own share links do. Every door
+// that tests a style calls _testStyle, and a right-click menu row comes from _testStyleMenuItem;
+// both take the door's font, when it knows one, so the viewer plays its sounds.
+// Callable from anywhere: window._testStyle(style, { font }).
 //
 // Takes a style in any form the app holds one: StylePtr<...>() with or without its arguments, a
 // `using X = ...;` line, a bare expression, or a Style Library name. The editor knows ProffieOS's
@@ -23792,7 +23794,9 @@ function _composeCopyStyleExpr(name, usingCode) {
 // or else the default, as Copy Style does for one entry.
 // Comments stay: the editor accepts them (verified 2026-08-16).
 // A 4,805-character URL opened through shell.openExternal on Windows, 2026-10-28.
-const _STYLE_EDITOR_URL = 'https://fredrik.hubbe.net/lightsaber/style_editor_beta.html?S=';
+// The words every Test door shows, in one place.
+const _TEST_STYLE_LABEL = 'Test in style viewer';
+const _TEST_STYLE_TIP = 'Open it in the Proffie Style Viewer';
 
 // The top-level comma-separated pieces of a template argument list.
 function _splitTemplateArgs(s) {
@@ -24005,36 +24009,42 @@ function _applyStyleArgs(expr, args) {
   return out;
 }
 
-// The editor takes the expression alone, so the StylePtr's arguments are written into it first.
-async function _testStyleInEditor(style, opts) {
+// The viewer takes the expression alone, so the StylePtr's arguments are written into it first.
+// opts.font: the font the door is showing (a library font name, or a preset's font such as
+// "Defect;common"); the viewer plays it when the library has it.
+async function _testStyle(style, opts) {
   opts = opts || {};
   const r = _independentStyle(style);
   if (r.error) { promptError('Cannot test this style', r.error); return false; }
   // Comments come out first: a labeled argument puts one inside the arithmetic, `(32768 * 100) /
-  // /* START_MS*/ 10000`, which would keep it from being worked out, and the editor lays the style
+  // /* START_MS*/ 10000`, which would keep it from being worked out, and the viewer lays the style
   // out afresh anyway.
   let forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/\s+/g, ' ').trim());
-  // The credit goes on top as one comment, which the editor keeps through its own edits. Comments
+  // The credit goes on top as one comment, which the viewer keeps with the style. Comments
   // inside the style still come out. [B-714]
   const credit = _styleCreditLines(style, r.used, opts.creditFrom ? [opts.creditFrom] : []);
   if (credit.length) forEditor = `/* ${credit.map(l => l.replace(/\*\//g, '* /')).join('\n')} */\n${forEditor}`;
-  try { await window.electronAPI.openExternal(_STYLE_EDITOR_URL + encodeURIComponent(forEditor)); }
-  catch (e) { promptError('Cannot open the style editor', (e && e.message) || String(e)); return false; }
+  try { await window.electronAPI.openStyleViewer({ style: forEditor, font: String(opts.font || '') }); }
+  catch (e) { promptError('Cannot open the style viewer', (e && e.message) || String(e)); return false; }
   return true;
 }
-window._testStyleInEditor = _testStyleInEditor;
+window._testStyle = _testStyle;
+// Static Test buttons get the shared tooltip.
+document.querySelectorAll('[data-test-style]').forEach((b) => { b.title = _TEST_STYLE_TIP; });
 
 // The Test Style row, shared by every right-click menu that offers it. `style` is the style or a
-// function returning it at click time; `close` takes the menu down first.
-function _testStyleMenuItem(style, close) {
+// function returning it at click time; `close` takes the menu down first; `font`, a font name or a
+// function returning one, when the menu belongs to a font or a preset.
+function _testStyleMenuItem(style, close, font) {
   const d = document.createElement('div');
   d.className = 'preset-ctx-item';
-  d.textContent = 'Test in style editor';
-  d.title = 'Open it in the online ProffieOS style editor, with your Style Library helpers written in';
+  d.textContent = _TEST_STYLE_LABEL;
+  d.title = _TEST_STYLE_TIP;
   d.addEventListener('mousedown', (ev) => {
     ev.stopPropagation(); ev.preventDefault();
     if (close) close();
-    _testStyleInEditor(typeof style === 'function' ? style() : style);
+    _testStyle(typeof style === 'function' ? style() : style,
+      { font: typeof font === 'function' ? font() : font });
   });
   return d;
 }
@@ -27431,7 +27441,7 @@ function _buildStylesVisual() {
       <button class="card-delete-btn" title="Delete style">&#10005;</button>
       <div class="style-card-top">
         <div class="style-card-name">${name}</div>
-        <button class="sf-card-link style-card-test" title="Open it in the online ProffieOS style editor">Test</button>
+        <button class="sf-card-link style-card-test" title="${_TEST_STYLE_TIP}">Test</button>
         ${cardUrl ? `<button class="sf-card-link style-card-url" title="${escAttr(cardUrl)}">Link</button>` : ''}
       </div>
       ${creator       ? `<div class="style-card-source style-card-creator">${escAttr(creator)}</div>` : ''}
@@ -27469,7 +27479,7 @@ function _buildStylesVisual() {
     });
     card.querySelector('.style-card-test').addEventListener('click', e => {
       e.stopPropagation();
-      _testStyleInEditor(name);
+      _testStyle(name);
     });
     if (cardUrl) {
       card.querySelector('.style-card-url').addEventListener('click', e => {
@@ -28510,7 +28520,7 @@ document.getElementById('btn-style-detail-test').addEventListener('click', () =>
   const { prefix, code } = _splitTemplatePrefix(_stylesDetailEditor.getValue().trim());
   // The body alone: a `using` line naming a library style would be read from the library, not the screen.
   const body = code.replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
-  _testStyleInEditor(prefix && _detailName ? _detailName : body, { creditFrom: _detailName });
+  _testStyle(prefix && _detailName ? _detailName : body, { creditFrom: _detailName });
 });
 document.getElementById('btn-styles-view-code').addEventListener('click',   () => _switchStylesView('code'));
 // Visual has no Save, so Code view's unsaved edits are settled before leaving it. [B-574]
@@ -41496,7 +41506,8 @@ require(['vs/editor/editor.main'], function () {
           } else {
             _sfEntryDetailEls.lastStyleRow.style.display = '';
             const stored = (_sfDetailEdit.lastUsedStyleName || '').trim();
-            // [B-783] Read-only: set by configs. The name opens the style when the library has it.
+            // [B-783] Read-only: set by configs. When the library has the style, the name tests it in
+            // the style viewer with this font's sounds. [B-785]
             const disp = _sfEntryDetailEls.lastStyleDisplay;
             if (disp) {
               const inLib = !!stored && styles.includes(stored);
@@ -41505,7 +41516,7 @@ require(['vs/editor/editor.main'], function () {
               disp.classList.toggle('sf-last-style-link', inLib);
               disp.classList.toggle('sf-last-style-none', !stored);   // dim italic, as "(empty)" is
               disp.title = inLib
-                ? `Open ${stored}. Right-click to test or remove it.`
+                ? `Test ${stored} in the style viewer with this font. Right-click to open or remove it.`
                 : 'Set from the configs that use this font.';
             }
           }
@@ -43220,7 +43231,10 @@ require(['vs/editor/editor.main'], function () {
           document.getElementById('modal-sf-entry-detail')?.classList.add('active');
         }).observe(sd, { attributes: true, attributeFilter: ['class'] });
       }
-      _sfEntryDetailEls.lastStyleDisplay?.addEventListener('click', () => _sfOpenLastStyle());
+      _sfEntryDetailEls.lastStyleDisplay?.addEventListener('click', () => {
+        const name = _sfLastStyleInLib();
+        if (name) _testStyle(name, { font: (_sfDetailEdit && _sfDetailEdit.name) || '' });
+      });
       _sfEntryDetailEls.lastStyleDisplay?.addEventListener('contextmenu', (e) => {
         if (!_sfDetailEdit || !(_sfDetailEdit.lastUsedStyleName || '').trim()) return;
         e.preventDefault();
@@ -43238,7 +43252,7 @@ require(['vs/editor/editor.main'], function () {
         const name = _sfLastStyleInLib();
         if (name) {
           mkItem('Open', '', _sfOpenLastStyle);
-          menu.appendChild(_testStyleMenuItem(name, close));
+          menu.appendChild(_testStyleMenuItem(name, close, () => (_sfDetailEdit && _sfDetailEdit.name) || ''));
           const sp = document.createElement('div'); sp.className = 'preset-ctx-separator'; menu.appendChild(sp);
         }
         mkItem('Remove', 'danger', () => _sfCommitLastStyle(''));
@@ -57149,7 +57163,9 @@ require(['vs/editor/editor.main'], function () {
       // Test Style [B-575]: the picked style as the creator wrote it.
       document.getElementById('sf-doc-viewer-test-style')?.addEventListener('click', () => {
         const s = _sfDocPickedStyle();
-        if (s) _testStyleInEditor(s.code);
+        // The file's font, when it is one font (a source made into several has no single one).
+        const c = _sfDocStyleContext();
+        if (s) _testStyle(s.code, { font: c && c.knownFont && c.fonts.length ? c.fonts[0] : '' });
       });
       _sfDocViewerEls.copyStyle?.addEventListener('click', () => {
         const s = _sfDocPickedStyle();
@@ -68714,8 +68730,8 @@ function _getFreshFieldRange(fieldName) {
         const b = document.createElement('button');
         b.className = 'preset-mode-switch';
         b.textContent = 'Test Style';
-        b.title = 'Open this blade\'s style in the online ProffieOS style editor, with your Style Library helpers written in';
-        b.addEventListener('click', e => { e.stopPropagation(); _testStyleInEditor(getText()); });
+        b.title = _TEST_STYLE_TIP;
+        b.addEventListener('click', e => { e.stopPropagation(); _testStyle(getText(), { font: preset?.font || '' }); });
         return b;
       };
       if (_canTestBlade) {
@@ -71425,7 +71441,7 @@ function _getFreshFieldRange(fieldName) {
           sep.className = 'preset-ctx-separator';
           menu.appendChild(sep);
         }
-        const testItem = _testStyleMenuItem(() => _getFullSlotTextFromEditor(slot), _hidePresetContextMenu);
+        const testItem = _testStyleMenuItem(() => _getFullSlotTextFromEditor(slot), _hidePresetContextMenu, () => preset?.font || '');
         testItem.addEventListener('mouseenter', hideSubs);
         menu.appendChild(testItem);
       }

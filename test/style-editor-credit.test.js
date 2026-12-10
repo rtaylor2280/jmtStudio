@@ -43,7 +43,7 @@ ok('Test style puts the credit on top as one comment',
    && /if \(credit\.length\) forEditor = `\/\* \$\{credit\.map\(l => l\.replace\(\/\\\*\\\/\/g, '\* \/'\)\)\.join\('\\n'\)\} \*\/\\n\$\{forEditor\}`;/.test(html));
 ok('comments inside the style still come out', /let forEditor = _foldConstArgs\(_applyStyleArgs\(r\.expr, r\.args\)\.replace\(\/\\\/\\\*\[\\s\\S\]\*\?\\\*\\\/\/g, ' '\)/.test(html));
 ok('the independent style lists the library styles written in', /used: used\.map\(n => libEntries\.get\(n\)\)\.filter\(Boolean\)/.test(html));
-ok('the style window passes its own name for the credit', /_testStyleInEditor\(prefix && _detailName \? _detailName : body, \{ creditFrom: _detailName \}\)/.test(html));
+ok('the style window passes its own name for the credit', /_testStyle\(prefix && _detailName \? _detailName : body, \{ creditFrom: _detailName \}\)/.test(html));
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
-console.log('\nall style editor credit tests passed');
+console.log('\nall style viewer credit tests passed');
