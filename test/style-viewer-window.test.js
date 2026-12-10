@@ -58,6 +58,8 @@ try {
     /ipcMain\.handle\('styleViewer:open'/.test(main) && /libraryRoot: require\('\.\/soundFontEntries'\)\.entriesRoot\(app\.getPath\('userData'\)\)/.test(main)
     && /openStyleViewer: \(opts\) => invoke\('styleViewer:open', opts\)/.test(preload));
   const src = fs.readFileSync(path.join(__dirname, '..', 'styleViewer.js'), 'utf8');
+  check('the title names the font and that it plays from this computer',
+    /'Proffie Style Viewer' \+ \(dir \? ' - ' \+ path\.basename\(dir\) \+ ' \(played from this computer\)' : ''\)/.test(src));
   check("sound plays without a click, and links leave for the browser", /autoplayPolicy: 'no-user-gesture-required'/.test(src)
     && /setWindowOpenHandler/.test(src) && /will-navigate/.test(src));
 } finally {
