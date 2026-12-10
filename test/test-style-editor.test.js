@@ -1,9 +1,10 @@
-// Test Style: any style opens in Fredrik's online style editor, its library helpers written in. [B-575]
+// Test Style: any style opens in the Proffie Style Viewer window, its library helpers written in, with
+// the door's font when it knows one. [B-575, B-785]
 //
 // Runs the real code out of renderer/index.html against a small library:
 //   1. every form a style comes in (StylePtr with and without arguments, using, bare, a library name);
 //   2. helpers and wrappers expanded, template arguments filled from the use or the default;
-//   3. the URL is the editor's ?S= format, and a value with no default is refused, not guessed.
+//   3. the style goes to the viewer with the door's font, and a value with no default is refused, not guessed.
 'use strict';
 
 const fs = require('fs');
@@ -25,11 +26,11 @@ const fn = (name) => {
   }
   return '';
 };
-const names = ['_splitTemplateArgs', '_independentStyle', '_testStyleInEditor', '_getHelperTemplateParams', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_styleIndex', '_styleIndexed',
+const names = ['_splitTemplateArgs', '_independentStyle', '_testStyle', '_getHelperTemplateParams', '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_styleIndex', '_styleIndexed',
   '_parseStyleMeta', '_styleCodeStart', '_extractStylePtrInner', '_findUsingExprEnd', '_foldConstArgs', '_applyStyleArgs', '_styleCreditLines', '_fileCopyrightLines'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
-const consts = ['_STYLE_EDITOR_URL', '_COPY_STYLE_INNER_PLACEHOLDER'].map((c) => (html.match(new RegExp(`^const ${c} = .*$`, 'm')) || [''])[0]);
+const consts = ['_COPY_STYLE_INNER_PLACEHOLDER'].map((c) => (html.match(new RegExp(`^const ${c} = .*$`, 'm')) || [''])[0]);
 
 const LIB = `/*------ Glow ------*/
 using Glow = AudioFlicker<Blue,Cyan>;
@@ -49,9 +50,9 @@ using UsesGlow = Layers<Glow,InOutTrL<TrWipe<300>,TrWipeIn<500>>>;
 const out = { opened: null, errors: [] };
 const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null; let _styleIdx = null;
   ${consts.join('\n')}
-  ${names.map((n) => (n === '_testStyleInEditor' ? 'async ' : '') + fn(n)).join('\n')}
-  return { forEditor: _independentStyle, test: _testStyleInEditor };`)(LIB,
-  { electronAPI: { openExternal: async (u) => { out.opened = u; } } }, (t, m) => out.errors.push(m));
+  ${names.map((n) => (n === '_testStyle' ? 'async ' : '') + fn(n)).join('\n')}
+  return { forEditor: _independentStyle, test: _testStyle };`)(LIB,
+  { electronAPI: { openStyleViewer: async (o) => { out.opened = o; } } }, (t, m) => out.errors.push(m));
 const ex = (s) => env.forEditor(s).expr;
 
 console.log('1. every form a style comes in');
@@ -78,7 +79,7 @@ check('no arguments: an empty ()', env.forEditor('StylePtr<Glow>()').style === '
 console.log('2b. where it is offered');
 check('the style window: Test Style between Paste Code (and Add Segment [B-177]) and undo, testing the code on screen',
   /id="btn-style-detail-paste-code"[^\n]*\n\s*<button class="modal-btn-cancel" id="btn-style-detail-add-segment"[^\n]*\n\s*<button class="modal-btn-cancel" id="btn-style-detail-test"[^\n]*\n\s*<button class="modal-btn-cancel" id="btn-detail-undo"/.test(html)
-  && /_testStyleInEditor\(prefix && _detailName \? _detailName : body, \{ creditFrom: _detailName \}\);/.test(html));
+  && /_testStyle\(prefix && _detailName \? _detailName : body, \{ creditFrom: _detailName \}\);/.test(html));
 check('the style window is one row: Copy ▾ (Copy Style, Copy Function) then Paste Code, Add Segment, Test Style, undo/redo',
   /id="btn-style-detail-copy-menu"[^>]*>Copy &#9662;<\/button>\s*<div id="style-detail-copy-dropdown" class="styles-tag-dropdown"[^>]*>\s*<button class="styles-tag-dropdown-item" id="btn-style-detail-copy-style"[\s\S]{0,300}id="btn-style-detail-copy"[\s\S]{0,200}<\/div>\s*<\/div>\s*<button class="modal-btn-cancel" id="btn-style-detail-paste-code"/.test(html)
   && (html.match(/_flashDetailCopied/g) || []).length >= 3);
@@ -86,7 +87,7 @@ check('a style card\'s right-click, with or without a config open: the config it
   /if \(hasConfig\) \{\s*const addItem = document\.createElement\('div'\);/.test(html) && /\} \/\/ hasConfig/.test(html)
   && /const testItem = _testStyleMenuItem\(styleName, closeAll\);/.test(html));
 check("a font's style file in the viewer: the picked style", /id="sf-doc-viewer-copy-style"[^\n]*\n\s*<button class="modal-btn-cancel" id="sf-doc-viewer-test-style"/.test(html)
-  && /if \(s\) _testStyleInEditor\(s\.code\);/.test(html));
+  && /if \(s\) _testStyle\(s\.code, \{ font: c && c\.knownFont && c\.fonts\.length \? c\.fonts\[0\] : '' \}\);/.test(html));
 check('the open blade: a Test Style text button in each mode\'s row, not on the name row, not for a ref or a follower',
   /const _canTestBlade = slot\.type !== 'ref' && !_slotIsFollowingHere\(preset, slotIdx\);/.test(html)
   && /_mkBladeTestBtn\(\(\) => ta\.value\.trim\(\) \|\| _getFullSlotTextFromEditor\(slot\) \|\| fullSlotText\)/.test(html)
@@ -94,7 +95,16 @@ check('the open blade: a Test Style text button in each mode\'s row, not on the 
   && /tpSection, customLink, libTestBtn, libLinkRow, primaryRow, advBtn\]/.test(html)
   && /if \(libTestBtn\)  libTestBtn\.style\.display   = 'inline-block';/.test(html) && /if \(libTestBtn\)  libTestBtn\.style\.display   = 'none';/.test(html)
   && !/testBtn\.textContent = 'Test';/.test(html));
-check('a blade\'s right-click', /const testItem = _testStyleMenuItem\(\(\) => _getFullSlotTextFromEditor\(slot\), _hidePresetContextMenu\);/.test(html));
+check('a blade\'s right-click, with the preset\'s font', /const testItem = _testStyleMenuItem\(\(\) => _getFullSlotTextFromEditor\(slot\), _hidePresetContextMenu, \(\) => preset\?\.font \|\| ''\);/.test(html));
+check('the blade\'s Test Style button, with the preset\'s font', /_testStyle\(getText\(\), \{ font: preset\?\.font \|\| '' \}\)/.test(html));
+check('a font\'s Last used style: the name tests it with the font, and its menu row does too',
+  /if \(name\) _testStyle\(name, \{ font: \(_sfDetailEdit && _sfDetailEdit\.name\) \|\| '' \}\);/.test(html)
+  && /_testStyleMenuItem\(name, close, \(\) => \(_sfDetailEdit && _sfDetailEdit\.name\) \|\| ''\)/.test(html));
+check('every door says the same: the menu row, the buttons and the card take the shared words',
+  /d\.textContent = _TEST_STYLE_LABEL;\s*d\.title = _TEST_STYLE_TIP;/.test(html)
+  && (html.match(/data-test-style>/g) || []).length === 2
+  && /style-card-test" title="\$\{_TEST_STYLE_TIP\}"/.test(html)
+  && !/online ProffieOS style editor/.test(html) && !/_testStyleInEditor|_STYLE_EDITOR_URL/.test(html));
 
 console.log('2c. arithmetic the editor cannot read');
 {
@@ -107,7 +117,7 @@ console.log('2c. arithmetic the editor cannot read');
   check('a name or a comment in it: left alone', fold('Int<START_MS*2>') === 'Int<START_MS*2>' && fold('Mix<Int<3>,/* 2 */ 5>') === 'Mix<Int<3>,/* 2 */ 5>');
   check('Test Style sends the worked-out form, comments out first',
     html.includes("let forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\\/\\*[\\s\\S]*?\\*\\//g, ' ')")
-    && /encodeURIComponent\(forEditor\)/.test(html));
+    && /openStyleViewer\(\{ style: forEditor, font: String\(opts\.font \|\| ''\) \}\)/.test(html));
 }
 
 console.log("2d. the preset's colors, written in");
@@ -126,10 +136,13 @@ console.log("2d. the preset's colors, written in");
   check('Test Style writes them in before the link', /_foldConstArgs\(_applyStyleArgs\(r\.expr, r\.args\)\.replace\(/.test(html));
 }
 
-console.log('3. the URL, and refusals');
+console.log('3. what goes to the viewer, and refusals');
 (async () => {
   await env.test('StylePtr<Layers<Glow,Red>>()');
-  check("the editor's ?S= format, encoded", out.opened === 'https://fredrik.hubbe.net/lightsaber/style_editor_beta.html?S=' + encodeURIComponent('Layers<AudioFlicker<Blue,Cyan>,Red>'), out.opened);
+  check('the independent style, and no font from a door that has none',
+    out.opened && out.opened.style === 'Layers<AudioFlicker<Blue,Cyan>,Red>' && out.opened.font === '', JSON.stringify(out.opened));
+  await env.test('StylePtr<Layers<Glow,Red>>()', { font: 'Defect;common' });
+  check('the door\'s font goes with it', out.opened && out.opened.font === 'Defect;common', JSON.stringify(out.opened));
   out.opened = null;
   const ok = await env.test('NeedsSpeed');
   check('a value with no default is refused and named, nothing opened', ok === false && out.opened === null && /NeedsSpeed's SPEED/.test(out.errors[0] || ''), JSON.stringify(out));

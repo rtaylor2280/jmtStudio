@@ -6047,7 +6047,7 @@
       </div>
       <button class="modal-btn-cancel" id="btn-style-detail-paste-code" title="Replace this style's code from the clipboard. Keeps the name, source, tags, and notes. Undo with Ctrl+Z.">Paste Code</button>
       <button class="modal-btn-cancel" id="btn-style-detail-add-segment" title="Add a style segment to this style. It goes where the segment belongs; Save keeps it.">Add Segment &#9662;</button>
-      <button class="modal-btn-cancel" id="btn-style-detail-test" title="Open this style, as it is on screen, in the online ProffieOS style editor. Your Style Library helpers are written in.">Test Style</button>
+      <button class="modal-btn-cancel" id="btn-style-detail-test" data-test-style>Test Style</button>
       <button class="modal-btn-cancel" id="btn-detail-undo" title="Undo (Ctrl+Z)">&#8634;</button>
       <button class="modal-btn-cancel" id="btn-detail-redo" title="Redo (Ctrl+Y)">&#8635;</button>
       <div style="flex:1"></div>
@@ -7157,7 +7157,7 @@
     <div class="sf-doc-viewer-actions" id="sf-doc-viewer-style-actions" style="display:none">
       <select id="sf-doc-viewer-style-pick" title="This file holds more than one style" style="display:none"></select>
       <button class="modal-btn-cancel" id="sf-doc-viewer-copy-style" type="button" title="Copy the style code">Copy style</button>
-      <button class="modal-btn-cancel" id="sf-doc-viewer-test-style" type="button" title="See this style in the online ProffieOS style editor before adding it">Test style</button>
+      <button class="modal-btn-cancel" id="sf-doc-viewer-test-style" type="button" data-test-style>Test style</button>
       <button class="modal-btn-cancel" id="sf-doc-viewer-use-style" type="button" style="display:none">Use as Last used style</button>
       <button class="modal-btn-primary" id="sf-doc-viewer-add-style" type="button">Add to Style Library</button>
     </div>
@@ -16054,8 +16054,8 @@ async function _sdOpenDoc(filePath, name, opts = {}) {
             setTimeout(() => { btn.textContent = 'Copy style'; }, 1500);
           });
         } },
-        { label: 'Test style', keepOpen: true, title: 'See this style in the online ProffieOS style editor before adding it',
-          onClick: () => _testStyleInEditor(styles[pick].code) },
+        { label: 'Test style', keepOpen: true, title: _TEST_STYLE_TIP,
+          onClick: () => _testStyle(styles[pick].code) },
         { label: 'Add to Style Library', primary: true, ref: (b) => { addBtn = b; }, onClick: () => {
           const s = styles[pick];
           if (_libraryStyleWithCode(s.parsed.expr)) {
@@ -23159,7 +23159,10 @@ function _normalizeStyleInput(raw) {
 }
 
 // Build the full file block for a new style entry
-function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creator = '') {
+// `osVersion`, the version line from a Fett263 comment, is stored at the end of the tags line,
+// where it has always been kept; reading takes it back out as the version, not a tag. [B-786]
+function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creator = '', osVersion = '') {
+  if (osVersion && !tags.includes(osVersion)) tags = [...tags, osVersion];
   const dashes = n => '-'.repeat(n);
   const pad    = Math.max(0, Math.floor((74 - name.length - 2) / 2));
   const divider = `/*${dashes(pad)} ${name} ${dashes(74 - pad - name.length - 2)}*/`;
@@ -23181,6 +23184,7 @@ function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creato
 let _addStyleEditor          = null;
 let _addStyleCurrentName     = ''; // tracks name for live sync between field and editor
 let _addStyleConfirmCallback = null; // set by _openAddStyleModalWithExpr, called on confirm
+let _addStyleOsVersion = '';         // the Fett263 version line from the pasted style, stored with it, not a tag [B-786]
 
 function _styleNameFromDisplay(s) {
   return (s || '').replace(/[\s\-]+(.?)/g, (_, c) => c ? c.toUpperCase() : '')
@@ -23194,6 +23198,7 @@ function _clearAddStyleForm() {
   document.getElementById('add-style-source').value = '';
   document.getElementById('add-style-url').value    = '';
   document.getElementById('add-style-tags').value   = '';
+  _addStyleOsVersion = '';
   document.getElementById('add-style-notes').value  = '';
   document.getElementById('add-style-notes-body').style.display  = 'none';
   document.getElementById('add-style-notes-toggle').textContent  = '▶ Notes';
@@ -23775,10 +23780,12 @@ function _composeCopyStyleExpr(name, usingCode) {
   return placeholders.length ? { expr, placeholders } : { expr };
 }
 
-// ── TEST STYLE [B-575] ───────────────────────────────────────────────────────────
-// Opens a style in the online ProffieOS style editor, which draws it: the style goes in the URL as
-// ?S=<expression>, the format the editor's own share links use (tested by hand 2026-10-28 with a
-// 3,409-character style). Callable from anywhere: window._testStyleInEditor(style).
+// ── TEST STYLE [B-575, B-785] ───────────────────────────────────────────────────────
+// Opens a style in the Proffie Style Viewer window (styleViewer.js), which draws it: the style goes
+// in the URL as ?S=<expression>, as the ProffieOS style editor's own share links do. Every door
+// that tests a style calls _testStyle, and a right-click menu row comes from _testStyleMenuItem;
+// both take the door's font, when it knows one, so the viewer plays its sounds.
+// Callable from anywhere: window._testStyle(style, { font }).
 //
 // Takes a style in any form the app holds one: StylePtr<...>() with or without its arguments, a
 // `using X = ...;` line, a bare expression, or a Style Library name. The editor knows ProffieOS's
@@ -23787,7 +23794,9 @@ function _composeCopyStyleExpr(name, usingCode) {
 // or else the default, as Copy Style does for one entry.
 // Comments stay: the editor accepts them (verified 2026-08-16).
 // A 4,805-character URL opened through shell.openExternal on Windows, 2026-10-28.
-const _STYLE_EDITOR_URL = 'https://fredrik.hubbe.net/lightsaber/style_editor_beta.html?S=';
+// The words every Test door shows, in one place.
+const _TEST_STYLE_LABEL = 'Test in style viewer';
+const _TEST_STYLE_TIP = 'Open it in the Proffie Style Viewer';
 
 // The top-level comma-separated pieces of a template argument list.
 function _splitTemplateArgs(s) {
@@ -24000,36 +24009,42 @@ function _applyStyleArgs(expr, args) {
   return out;
 }
 
-// The editor takes the expression alone, so the StylePtr's arguments are written into it first.
-async function _testStyleInEditor(style, opts) {
+// The viewer takes the expression alone, so the StylePtr's arguments are written into it first.
+// opts.font: the font the door is showing (a library font name, or a preset's font such as
+// "Defect;common"); the viewer plays it when the library has it.
+async function _testStyle(style, opts) {
   opts = opts || {};
   const r = _independentStyle(style);
   if (r.error) { promptError('Cannot test this style', r.error); return false; }
   // Comments come out first: a labeled argument puts one inside the arithmetic, `(32768 * 100) /
-  // /* START_MS*/ 10000`, which would keep it from being worked out, and the editor lays the style
+  // /* START_MS*/ 10000`, which would keep it from being worked out, and the viewer lays the style
   // out afresh anyway.
   let forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/\s+/g, ' ').trim());
-  // The credit goes on top as one comment, which the editor keeps through its own edits. Comments
+  // The credit goes on top as one comment, which the viewer keeps with the style. Comments
   // inside the style still come out. [B-714]
   const credit = _styleCreditLines(style, r.used, opts.creditFrom ? [opts.creditFrom] : []);
   if (credit.length) forEditor = `/* ${credit.map(l => l.replace(/\*\//g, '* /')).join('\n')} */\n${forEditor}`;
-  try { await window.electronAPI.openExternal(_STYLE_EDITOR_URL + encodeURIComponent(forEditor)); }
-  catch (e) { promptError('Cannot open the style editor', (e && e.message) || String(e)); return false; }
+  try { await window.electronAPI.openStyleViewer({ style: forEditor, font: String(opts.font || '') }); }
+  catch (e) { promptError('Cannot open the style viewer', (e && e.message) || String(e)); return false; }
   return true;
 }
-window._testStyleInEditor = _testStyleInEditor;
+window._testStyle = _testStyle;
+// Static Test buttons get the shared tooltip.
+document.querySelectorAll('[data-test-style]').forEach((b) => { b.title = _TEST_STYLE_TIP; });
 
 // The Test Style row, shared by every right-click menu that offers it. `style` is the style or a
-// function returning it at click time; `close` takes the menu down first.
-function _testStyleMenuItem(style, close) {
+// function returning it at click time; `close` takes the menu down first; `font`, a font name or a
+// function returning one, when the menu belongs to a font or a preset.
+function _testStyleMenuItem(style, close, font) {
   const d = document.createElement('div');
   d.className = 'preset-ctx-item';
-  d.textContent = 'Test in style editor';
-  d.title = 'Open it in the online ProffieOS style editor, with your Style Library helpers written in';
+  d.textContent = _TEST_STYLE_LABEL;
+  d.title = _TEST_STYLE_TIP;
   d.addEventListener('mousedown', (ev) => {
     ev.stopPropagation(); ev.preventDefault();
     if (close) close();
-    _testStyleInEditor(typeof style === 'function' ? style() : style);
+    _testStyle(typeof style === 'function' ? style() : style,
+      { font: typeof font === 'function' ? font() : font });
   });
   return d;
 }
@@ -24265,6 +24280,13 @@ function _parseStyleEntries(content) {
   return entries;
 }
 
+// [B-786] The version line in a Fett263 comment block ("OS7.15 v3.44p": ProffieOS target and the
+// Fett263 library version) is not a tag. It stays in the comment block; it is never made a tag, and one saved as
+// a tag is dropped when the tags are read.
+function _isFettVersionTag(t) {
+  return /^OS\d+\.\d+\s+v[\d.]+[a-z]?$/i.test(String(t || '').trim());
+}
+
 // Extract structured metadata from the /*--- ... ---*/ header comment and gap lines
 function _parseStyleMeta(comment, gapText) {
   const meta = { source: '', osVersion: '', url: '', userSource: '', userUrl: '', userTags: null, userNotes: '', templatePrefix: '', userCreator: '', formerNames: [] };
@@ -24319,7 +24341,7 @@ function _parseStyleMeta(comment, gapText) {
       if (t.startsWith('creator:'))     { meta.userCreator = t.slice('creator:'.length).trim(); inNotes = false; }
       else if (t.startsWith('source:')) { meta.userSource = t.slice('source:'.length).trim(); inNotes = false; }
       else if (t.startsWith('url:'))    { meta.userUrl = t.slice('url:'.length).trim(); inNotes = false; }
-      else if (t.startsWith('tags:'))   { const raw = t.slice('tags:'.length).trim(); meta.userTags = raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : []; inNotes = false; }
+      else if (t.startsWith('tags:'))   { const raw = t.slice('tags:'.length).trim(); const all = raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : []; meta.userTags = all.filter(s => !_isFettVersionTag(s)); if (!meta.osVersion) meta.osVersion = all.find(_isFettVersionTag) || ''; inNotes = false; }
       // Names this style had before a rename: before the notes branch, so a notes block does not take it. [B-651]
       else if (t.startsWith('formerly:')) { meta.formerNames = t.slice('formerly:'.length).split(',').map(x => x.trim()).filter(Boolean); inNotes = false; }
       else if (t.startsWith('notes:'))  { noteLines.push(t.slice('notes:'.length).trim()); inNotes = true; }
@@ -27419,7 +27441,7 @@ function _buildStylesVisual() {
       <button class="card-delete-btn" title="Delete style">&#10005;</button>
       <div class="style-card-top">
         <div class="style-card-name">${name}</div>
-        <button class="sf-card-link style-card-test" title="Open it in the online ProffieOS style editor">Test</button>
+        <button class="sf-card-link style-card-test" title="${_TEST_STYLE_TIP}">Test</button>
         ${cardUrl ? `<button class="sf-card-link style-card-url" title="${escAttr(cardUrl)}">Link</button>` : ''}
       </div>
       ${creator       ? `<div class="style-card-source style-card-creator">${escAttr(creator)}</div>` : ''}
@@ -27457,7 +27479,7 @@ function _buildStylesVisual() {
     });
     card.querySelector('.style-card-test').addEventListener('click', e => {
       e.stopPropagation();
-      _testStyleInEditor(name);
+      _testStyle(name);
     });
     if (cardUrl) {
       card.querySelector('.style-card-url').addEventListener('click', e => {
@@ -27750,12 +27772,8 @@ function _openStyleDetail(entry) {
 
   // Source: userSource takes priority, falls back to fett263 source
   _detailSource = meta.userSource || meta.source || '';
-  // Tags: userTags if previously saved, else seed only OS version (effects are separate/read-only)
-  if (meta.userTags !== null) {
-    _detailTags = [...meta.userTags];
-  } else {
-    _detailTags = meta.osVersion ? [meta.osVersion] : [];
-  }
+  // Tags: userTags if previously saved, else none (effects are separate/read-only) [B-786]
+  _detailTags = meta.userTags !== null ? [...meta.userTags] : [];
 
   // Name field
   document.getElementById('style-detail-name').textContent  = name;
@@ -27919,7 +27937,12 @@ async function _saveDetail() {
   if (_detailCreator)     metaLines.push(`// creator: ${_detailCreator}`);
   if (_detailSource)      metaLines.push(`// source: ${_detailSource}`);
   if (_detailUrl)         metaLines.push(`// url: ${_detailUrl}`);
-  if (_detailTags.length) metaLines.push(`// tags: ${_detailTags.join(', ')}`);
+  {
+    // The Fett263 version line rides at the end of the tags line, out of sight as a tag. [B-786]
+    const _os = (_detailEntry && _detailEntry.meta && _detailEntry.meta.osVersion) || '';
+    const _stored = _os && !_detailTags.includes(_os) ? [..._detailTags, _os] : _detailTags;
+    if (_stored.length) metaLines.push(`// tags: ${_stored.join(', ')}`);
+  }
   if (_detailNotes.trim()) {
     const noteLines = _detailNotes.trim().split('\n');
     metaLines.push(`// notes: ${noteLines[0]}`);
@@ -28497,7 +28520,7 @@ document.getElementById('btn-style-detail-test').addEventListener('click', () =>
   const { prefix, code } = _splitTemplatePrefix(_stylesDetailEditor.getValue().trim());
   // The body alone: a `using` line naming a library style would be read from the library, not the screen.
   const body = code.replace(/^\s*using\s+[^=]+=\s*/, '').replace(/;\s*$/, '');
-  _testStyleInEditor(prefix && _detailName ? _detailName : body, { creditFrom: _detailName });
+  _testStyle(prefix && _detailName ? _detailName : body, { creditFrom: _detailName });
 });
 document.getElementById('btn-styles-view-code').addEventListener('click',   () => _switchStylesView('code'));
 // Visual has no Save, so Code view's unsaved edits are settled before leaving it. [B-574]
@@ -29667,7 +29690,7 @@ function _parseClipboardStyle(text) {
         if (!result.url) result.url = line.replace(/^url:/i, '').trim();
       } else if (/^tags:/i.test(line)) {
         // No `tags:` branch existed at all, so tags were lost on every round trip
-        // even once the `//` was allowed for. The only tag path was osVersion below.
+        // even once the `//` was allowed for.
         if (!result.tags) result.tags = line.replace(/^tags:/i, '').trim();
       } else if (/^notes:/i.test(line)) {
         // Keep the text, drop the label — it used to land in the field verbatim.
@@ -29790,10 +29813,9 @@ function _fontStyleForm(parsed, ctx, n = 0, count = 1) {
   // creator, not as the Link (ruled 2026-10-29, replacing "the link is the creator's site").
   const url = parsed.url || String(ctx.link || '').trim() || '';
   const tags = [];
-  const addTag = (t) => { t = String(t || '').trim(); if (t && !tags.some(x => x.toLowerCase() === t.toLowerCase())) tags.push(t); };
+  const addTag = (t) => { t = String(t || '').trim(); if (t && !_isFettVersionTag(t) && !tags.some(x => x.toLowerCase() === t.toLowerCase())) tags.push(t); };
   (ctx.tags || []).forEach(addTag);
   String(parsed.tags || '').split(',').forEach(addTag);
-  addTag(parsed.osVersion);
   const notes = [];
   if (parsed.url && parsed.url !== url) notes.push(parsed.url);
   if (parsed.notes) notes.push(parsed.notes);
@@ -29802,7 +29824,8 @@ function _fontStyleForm(parsed, ctx, n = 0, count = 1) {
     if (l.toLowerCase() !== credited && !notes.some(x => x.includes(l))) notes.push(l);
   }
   if (ctx.fileLabel) notes.push(`From ${ctx.fileLabel}`);
-  return { name, creator, source: parsed.source || creator, url, tags, notes: notes.join('\n'), expr: parsed.expr };
+  return { name, creator, source: parsed.source || creator, url, tags, notes: notes.join('\n'), expr: parsed.expr,
+    osVersion: parsed.osVersion || '' };
 }
 
 // The library style whose code matches, ignoring layout and comments, or ''. A font's style
@@ -29857,7 +29880,7 @@ function _openAddFontStyle(form, onAdded) {
   _openAddStyleModal();
   _addStyleConfirmCallback = onAdded || null;
   _applyParsedStyleResult({ name: form.name, expr: form.expr, source: form.source, url: form.url,
-    tags: form.tags.join(', '), osVersion: '', notes: form.notes });
+    tags: form.tags.join(', '), osVersion: form.osVersion || '', notes: form.notes });
   document.getElementById('add-style-creator').value = form.creator || '';
 }
 
@@ -30041,6 +30064,7 @@ document.getElementById('add-style-name').addEventListener('input', () => {
 // Paste & Parse
 function _applyParsedStyleResult(parsed) {
   if (!parsed.expr) return;
+  _addStyleOsVersion = parsed.osVersion || '';
 
   const rawContent    = parsed.name ? `using ${parsed.name} = ${parsed.expr};` : parsed.expr;
   const editorContent = _formatStyleCode(rawContent);
@@ -30058,15 +30082,12 @@ function _applyParsedStyleResult(parsed) {
   document.getElementById('add-style-name').value   = _addStyleCurrentName;
   if (parsed.source) document.getElementById('add-style-source').value = parsed.source;
   if (parsed.url)    document.getElementById('add-style-url').value    = parsed.url;
-  // Parsed `tags:` plus the OS version sniffed from a bare `OS8.10 …` line, deduped
-  // and order-preserving. Before [B-458] only osVersion reached the field, so a tag
-  // list written by our own exporter was dropped on the way back in.
+  // Parsed `tags:`, deduped and order-preserving; a Fett263 version line is not a tag [B-786].
   const tags = [];
   for (const t of String(parsed.tags || '').split(',')) {
     const v = t.trim();
-    if (v && !tags.includes(v)) tags.push(v);
+    if (v && !_isFettVersionTag(v) && !tags.includes(v)) tags.push(v);
   }
-  if (parsed.osVersion && !tags.includes(parsed.osVersion)) tags.push(parsed.osVersion);
   if (tags.length)   document.getElementById('add-style-tags').value   = tags.join(', ');
   if (parsed.notes) {
     document.getElementById('add-style-notes').value = parsed.notes;
@@ -30251,7 +30272,7 @@ document.getElementById('btn-add-style-confirm').addEventListener('click', async
   const hadCallback     = !!_addStyleConfirmCallback;
 
   const creator = document.getElementById('add-style-creator').value.trim();
-  const block = _buildStyleBlock(name, expr, source, tags, url, notes, creator);
+  const block = _buildStyleBlock(name, expr, source, tags, url, notes, creator, _addStyleOsVersion);
   _stylesUndoPush(`add ${name}`);
   _stylesEditorInstance.setValue(_stylesEditorInstance.getValue() + block);
   _stylesChanged();
@@ -30348,11 +30369,12 @@ document.getElementById('btn-style-detail-copy-style').addEventListener('click',
       const meta = _detailEntry.meta;
       const source = meta.userSource || meta.source;
       const url    = meta.userUrl    || meta.url;
-      const osTags = (meta.userTags  || []).filter(t => /^OS\d/.test(t));
+      // The Fett263 version line, kept from the comment or from a tag it was once saved as [B-786].
+      const osLine = meta.osVersion || (meta.userTags || []).find(t => /^OS\d/.test(t)) || '';
       const notes  = meta.userNotes;
       const lines  = source ? [`/* copyright ${source}`] : ['/*'];
       if (url)    lines.push(url);
-      if (osTags.length) lines.push(osTags[0]);
+      if (osLine) lines.push(osLine);
       if (notes)  lines.push(...notes.split('\n'));
       lines.push('*/');
       comment = lines.join('\n');
@@ -41484,7 +41506,8 @@ require(['vs/editor/editor.main'], function () {
           } else {
             _sfEntryDetailEls.lastStyleRow.style.display = '';
             const stored = (_sfDetailEdit.lastUsedStyleName || '').trim();
-            // [B-783] Read-only: set by configs. The name opens the style when the library has it.
+            // [B-783] Read-only: set by configs. When the library has the style, the name tests it in
+            // the style viewer with this font's sounds. [B-785]
             const disp = _sfEntryDetailEls.lastStyleDisplay;
             if (disp) {
               const inLib = !!stored && styles.includes(stored);
@@ -41493,7 +41516,7 @@ require(['vs/editor/editor.main'], function () {
               disp.classList.toggle('sf-last-style-link', inLib);
               disp.classList.toggle('sf-last-style-none', !stored);   // dim italic, as "(empty)" is
               disp.title = inLib
-                ? `Open ${stored}. Right-click to test or remove it.`
+                ? `Test ${stored} in the style viewer with this font. Right-click to open or remove it.`
                 : 'Set from the configs that use this font.';
             }
           }
@@ -43208,7 +43231,10 @@ require(['vs/editor/editor.main'], function () {
           document.getElementById('modal-sf-entry-detail')?.classList.add('active');
         }).observe(sd, { attributes: true, attributeFilter: ['class'] });
       }
-      _sfEntryDetailEls.lastStyleDisplay?.addEventListener('click', () => _sfOpenLastStyle());
+      _sfEntryDetailEls.lastStyleDisplay?.addEventListener('click', () => {
+        const name = _sfLastStyleInLib();
+        if (name) _testStyle(name, { font: (_sfDetailEdit && _sfDetailEdit.name) || '' });
+      });
       _sfEntryDetailEls.lastStyleDisplay?.addEventListener('contextmenu', (e) => {
         if (!_sfDetailEdit || !(_sfDetailEdit.lastUsedStyleName || '').trim()) return;
         e.preventDefault();
@@ -43226,7 +43252,7 @@ require(['vs/editor/editor.main'], function () {
         const name = _sfLastStyleInLib();
         if (name) {
           mkItem('Open', '', _sfOpenLastStyle);
-          menu.appendChild(_testStyleMenuItem(name, close));
+          menu.appendChild(_testStyleMenuItem(name, close, () => (_sfDetailEdit && _sfDetailEdit.name) || ''));
           const sp = document.createElement('div'); sp.className = 'preset-ctx-separator'; menu.appendChild(sp);
         }
         mkItem('Remove', 'danger', () => _sfCommitLastStyle(''));
@@ -57137,7 +57163,9 @@ require(['vs/editor/editor.main'], function () {
       // Test Style [B-575]: the picked style as the creator wrote it.
       document.getElementById('sf-doc-viewer-test-style')?.addEventListener('click', () => {
         const s = _sfDocPickedStyle();
-        if (s) _testStyleInEditor(s.code);
+        // The file's font, when it is one font (a source made into several has no single one).
+        const c = _sfDocStyleContext();
+        if (s) _testStyle(s.code, { font: c && c.knownFont && c.fonts.length ? c.fonts[0] : '' });
       });
       _sfDocViewerEls.copyStyle?.addEventListener('click', () => {
         const s = _sfDocPickedStyle();
@@ -64057,8 +64085,8 @@ require(['vs/editor/editor.main'], function () {
           // Every use is this style, so a credit on any of them is its credit. The earliest one wins.
           const p = row.uses.map(u => _parseClipboardStyle(_getFullSlotTextFromEditor(u.slot) || ''))
             .find(c => c.source || c.url || c.osVersion || c.tags || c.notes) || {};
-          const tags = [...new Set([...String(p.tags || '').split(','), p.osVersion || ''].map(s => s.trim()).filter(Boolean))];
-          blocks += _buildStyleBlock(name, _normalizeStyleInput(`using ${name} = ${row.expr};`).expr, p.source || _configOwnName(), tags, p.url || '', p.notes || '');
+          const tags = [...new Set(String(p.tags || '').split(',').map(s => s.trim()).filter(s => s && !_isFettVersionTag(s)))];
+          blocks += _buildStyleBlock(name, _normalizeStyleInput(`using ${name} = ${row.expr};`).expr, p.source || _configOwnName(), tags, p.url || '', p.notes || '', '', p.osVersion || '');
         }
         for (const use of row.uses) {
           const range = _slotRange(use.slot);
@@ -68702,8 +68730,8 @@ function _getFreshFieldRange(fieldName) {
         const b = document.createElement('button');
         b.className = 'preset-mode-switch';
         b.textContent = 'Test Style';
-        b.title = 'Open this blade\'s style in the online ProffieOS style editor, with your Style Library helpers written in';
-        b.addEventListener('click', e => { e.stopPropagation(); _testStyleInEditor(getText()); });
+        b.title = _TEST_STYLE_TIP;
+        b.addEventListener('click', e => { e.stopPropagation(); _testStyle(getText(), { font: preset?.font || '' }); });
         return b;
       };
       if (_canTestBlade) {
@@ -71413,7 +71441,7 @@ function _getFreshFieldRange(fieldName) {
           sep.className = 'preset-ctx-separator';
           menu.appendChild(sep);
         }
-        const testItem = _testStyleMenuItem(() => _getFullSlotTextFromEditor(slot), _hidePresetContextMenu);
+        const testItem = _testStyleMenuItem(() => _getFullSlotTextFromEditor(slot), _hidePresetContextMenu, () => preset?.font || '');
         testItem.addEventListener('mouseenter', hideSubs);
         menu.appendChild(testItem);
       }

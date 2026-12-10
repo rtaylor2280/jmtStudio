@@ -273,6 +273,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('dfu:setupStatus', handler);
   },
   openExternal: (url) => invoke('shell:openExternal', url),
+  openStyleViewer: (opts) => invoke('styleViewer:open', opts),
   scanSdCards: () => invoke('sdcard:scan'),
   pickFolder: () => invoke('sdcard:pickFolder'),
   scanPath: (p) => invoke('sdcard:scanPath', p),

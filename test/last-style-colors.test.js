@@ -66,10 +66,10 @@ check('a font window Save writes colors only when the style changed there',
 check('the font window shows no color dots for it', !/sf-last-style-colors/.test(HTML));
 check('...and no pencil or picker to change it',
   !/btn-sf-last-style-edit|sf-detail-last-style-combo|sf-detail-last-style-input/.test(HTML));
-check('its name opens the style, and its menu is Open, Test, Remove',
+check('its name tests the style with this font [B-785], and its menu is Open, Test, Remove',
   /disp\.classList\.toggle\('sf-last-style-link', inLib\);/.test(HTML)
-  && /lastStyleDisplay\?\.addEventListener\('click', \(\) => _sfOpenLastStyle\(\)\);/.test(HTML)
-  && /mkItem\('Open', '', _sfOpenLastStyle\);\s*menu\.appendChild\(_testStyleMenuItem\(name, close\)\);/.test(HTML)
+  && /lastStyleDisplay\?\.addEventListener\('click', \(\) => \{\s*const name = _sfLastStyleInLib\(\);\s*if \(name\) _testStyle\(name, \{ font: \(_sfDetailEdit && _sfDetailEdit\.name\) \|\| '' \}\);/.test(HTML)
+  && /mkItem\('Open', '', _sfOpenLastStyle\);\s*menu\.appendChild\(_testStyleMenuItem\(name, close, \(\) => \(_sfDetailEdit && _sfDetailEdit\.name\) \|\| ''\)\);/.test(HTML)
   && /mkItem\('Remove', 'danger', \(\) => _sfCommitLastStyle\(''\)\);/.test(HTML));
 check('(none) is dim italic, as (empty) is',
   /\.sf-last-style-none \{ color: var\(--c-text-dim\); font-style: italic; \}/.test(HTML)

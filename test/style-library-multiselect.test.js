@@ -134,7 +134,7 @@ check('typing one is refused in both boxes', (html.match(/if \(_isStyleAppTag\((
 check('a card keeps every effect for the filter', /const effectsHtml = effects\.map\(e => \{/.test(html) && !/effects\.slice\(0, 10\)/.test(html));
 check('only the ones filtered by are drawn', /\.style-effect-chip:not\(\.active\) \{ display: none; \}/.test(html) && /\.style-card-effects:not\(:has\(\.style-effect-chip\.active\)\) \{ display: none; \}/.test(html));
 check('the bar hides in Code view', /const visual = _stylesViewMode === 'visual';/.test(html) && /_syncStylesBulkBar\(\);   \/\/ the selection's buttons are Visual's/.test(html));
-check('Test and Link on the card', /class="sf-card-link style-card-test"/.test(html) && /class="sf-card-link style-card-url"/.test(html) && /_testStyleInEditor\(name\);/.test(html));
+check('Test and Link on the card', /class="sf-card-link style-card-test"/.test(html) && /class="sf-card-link style-card-url"/.test(html) && /_testStyle\(name\);/.test(html));
 
 {
   const site = new Function('window', `${fn('_creatorWebsite')}\nreturn _creatorWebsite;`)({ _sfGetKnownVendors: () => [{ name: 'JayDalorian', website: 'https://jaydalorian.com/' }] });
