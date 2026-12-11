@@ -64854,6 +64854,20 @@ require(['vs/editor/editor.main'], function () {
         if (_entry && window._jmtShowFontInLibrary) {
           mkItem('↗ Show in library', '', () => window._jmtShowFontInLibrary(_entry.name));
         }
+        // One live preset: its first blade's style opens in the Proffie Style Viewer, as the
+        // blade's own Test door does.
+        if (liveCount === 1 && arr) {
+          const _pi = [..._selectedLive][0];
+          const _p = arr.presets[_pi];
+          const _si = _p && Array.isArray(_p.styles) ? _p.styles.findIndex(s => s && s.type !== 'ref') : -1;
+          if (_si >= 0) {
+            const _slot = _p.styles[_si];
+            const t = _testStyleMenuItem(() => _getFullSlotTextFromEditor(_slot), _hidePresetContextMenu, () => _p.font || '',
+              () => ({ arrayIndex: _activeArrayIndex, presetIndex: _pi, bladeIndex: _si }), () => _p.track || '');
+            t.textContent = '▶ Test style';
+            menu.appendChild(t);
+          }
+        }
       }
 
       mkSep();
