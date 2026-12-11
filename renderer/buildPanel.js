@@ -785,6 +785,7 @@ async function initBuildPanel() {
 // rule - the preflight dialog and the build modal each close it as they paint. The only closes
 // here are terminal ones: a cancel, or a gate the user declined.
 let _gateCanceled = false;
+window.isCompileGateCanceled = () => _gateCanceled;
 
 function setGatePhase(on) {
   if (typeof showBusy !== 'function') return;
@@ -808,6 +809,7 @@ let _compileOnly = false;
 
 async function doCompile(opts) {
   if (isBusy) return;
+  _gateCanceled = false;   // a new click is a new run; an earlier Cancel ended only its own
   _compileOnly = !!(opts && opts.compileOnly);
   // [B-470] A CLICK DURING THE CACHE CHECK IS REFUSED. The button stays enabled while the check
   // runs, because disabling it blinked it on every config switch (tried and reverted 2026-10-21),

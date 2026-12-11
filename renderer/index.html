@@ -11821,7 +11821,8 @@ window.runPreflight = async function () {
 
   let ctx = makeCtx();
   let res = await window.preflight.run(ctx);
-
+  // Canceled while the checks ran: show nothing; the compile stops.
+  if (window.isCompileGateCanceled?.()) return false;
 
   // A check that threw is a check that said nothing. It must never take the
   // compile with it — the user asked to build, and our inability to read their
