@@ -2238,7 +2238,59 @@ function makeTermEmu(onFlush) {
   };
 }
 
-async function runDfuFlash(dfuPath, toolsDir, onLog, expectedSN) {
+// [B-029] The chip a build is made for, from its FQBN: L452 on a V3, L433 on a V2 or V1.
+function chipForFqbn(fqbn) {
+  const f = String(fqbn || '');
+  if (/L452/i.test(f)) return 'L452';
+  if (/L433/i.test(f)) return 'L433';
+  return null;
+}
+const _CHIP_BOARD = { L452: 'Proffieboard V3', L433: 'Proffieboard V2 (or V1)' };
+function _boardNameForFqbn(fqbn) {
+  const f = String(fqbn || '');
+  if (/L452/i.test(f)) return 'Proffieboard V3';
+  if (/ProffieboardV2-L433/i.test(f)) return 'Proffieboard V2';
+  if (/L433/i.test(f)) return 'Proffieboard V1';
+  return null;
+}
+
+// [B-029] The chip of the board in bootloader mode, from the flash size its ROM bootloader reports
+// (512 KB on the L452, 256 KB on the L433). Null when it cannot be read.
+async function bootloaderChip(serial) {
+  if (!serial) return null;
+  const bf = require('./boardForensics');
+  const flash = bf.parseDfuListing(await bf.dfuList(), serial).find(r => r.alt === 0);
+  const gen = flash ? bf.generationForFlashSize(flash.size) : null;
+  return gen === 'V3' ? 'L452' : gen === 'V2' ? 'L433' : null;
+}
+
+// [B-029] Before anything is written: a build for one chip never goes onto the other. A board that
+// cannot be read is not a mismatch. Returns the result to hand back when the flash stops, or null
+// to go on.
+async function _boardMismatchStop(guard, expectedSN, onLog) {
+  if (!guard || !guard.fqbn || !expectedSN) return null;
+  const built = chipForFqbn(guard.fqbn);
+  if (!built) return null;
+  let found = null;
+  try { found = await bootloaderChip(expectedSN); } catch {}
+  if (!found) return null;
+  if (found === built) {
+    onLog(`Board check: ${expectedSN} is a ${_CHIP_BOARD[found]}, as this firmware is built for.`, false);
+    return null;
+  }
+  const builtName = _boardNameForFqbn(guard.fqbn), foundName = _CHIP_BOARD[found];
+  const msg = `Nothing was flashed. This firmware is built for a ${builtName}, and the board in bootloader mode `
+            + `(${expectedSN}) is a ${foundName}. On the wrong board every pad and power channel is mapped wrong.`;
+  onLog(msg, true);
+  if (guard.leaveOnMismatch) {
+    try { await require('./boardForensics').leaveBootloader(expectedSN); } catch {}
+  }
+  return { ok: false, error: msg, boardMismatch: { built: builtName, found: foundName, serial: expectedSN } };
+}
+
+async function runDfuFlash(dfuPath, toolsDir, onLog, expectedSN, guard = null) {
+  const stop = await _boardMismatchStop(guard, expectedSN, onLog);
+  if (stop) return stop;
   onLog(expectedSN ? `Flashing firmware to board ${expectedSN}...` : 'Flashing firmware...', false);
   ensureExecutable(getDfuUtilPath());
 
@@ -2491,6 +2543,8 @@ const _isBoardSerial = (sn) => typeof sn === 'string' && /^[0-9A-Fa-f]{12}$/.tes
 // board (see runDfuFlash) and lets us refuse when a different one is in the bootloader.
 async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
   onLog('--- Flash started ---', false);
+  // [B-029] A mismatched board is let back out of the bootloader, so it is left as it was.
+  const guard = { fqbn, leaveOnMismatch: true };
   if (expectedSN && !_isBoardSerial(expectedSN)) expectedSN = null;
 
   if (!port) {
@@ -2550,7 +2604,7 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
       const target = _resolveTarget(already.serials);
       if (target.error) return target.error;
       onLog('Board is already in bootloader mode - flashing directly.', false);
-      return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn)), flashedSN: target.sn || null };
+      return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn, guard)), flashedSN: target.sn || null };
     }
     let msg;
     if (resetResult.cause === 'port-locked') {
@@ -2581,7 +2635,7 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
   if (acc.openable) {
     const target = _resolveTarget(acc.serials);
     if (target.error) return target.error;
-    return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn)), flashedSN: target.sn || null };
+    return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn, guard)), flashedSN: target.sn || null };
   }
 
   if (acc.wrongDriver) {
@@ -2601,8 +2655,8 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
     // `-l` and usually succeeds here. Only a genuine failure means the driver
     // is actually wrong/missing and we should offer the setup flow.
     onLog('Attempting flash directly...', false);
-    const direct = await runDfuFlash(dfuPath, toolsDir, onLog, expectedSN);
-    if (direct.ok || direct.needsDfuDriver) return direct;
+    const direct = await runDfuFlash(dfuPath, toolsDir, onLog, expectedSN, guard);
+    if (direct.ok || direct.needsDfuDriver || direct.boardMismatch) return direct;
     // Real access failure. runDfuFlash only flags needsDfuDriver on Linux
     // (udev); on Windows set it here so we still route into the driver-setup
     // flow for a genuinely broken driver state.
@@ -2624,7 +2678,7 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
  * onLog(line, isError) streams output back to renderer.
  * Returns { ok, error? }
  */
-async function flashDFU(onLog, sourceDir, expectedSN = null) {
+async function flashDFU(onLog, sourceDir, expectedSN = null, opts = {}) {
   onLog('--- DFU Flash started ---', false);
 
   const prep = await prepareFirmware(onLog, sourceDir);
@@ -2632,7 +2686,9 @@ async function flashDFU(onLog, sourceDir, expectedSN = null) {
 
   // The board's serial, from dfu-util's own list, pins the flash to it as the regular flash does.
   if (expectedSN && !_isBoardSerial(expectedSN)) expectedSN = null;
-  return { ...(await runDfuFlash(prep.dfuPath, prep.toolsDir, onLog, expectedSN || undefined)), flashedSN: expectedSN || null };
+  // [B-029] The user put the board in the bootloader, so on a mismatch it stays there.
+  const guard = { fqbn: opts.fqbn || null, leaveOnMismatch: false };
+  return { ...(await runDfuFlash(prep.dfuPath, prep.toolsDir, onLog, expectedSN || undefined, guard)), flashedSN: expectedSN || null };
 }
 
 // ── Extract readable flash error ───────────────────────
@@ -2820,6 +2876,8 @@ module.exports = {
   benchCompile,
   flash,
   flashDFU,
+  chipForFqbn,
+  bootloaderChip,
   detectDFU,
   ensureDfuDriver,
   checkWebUsbWindows,

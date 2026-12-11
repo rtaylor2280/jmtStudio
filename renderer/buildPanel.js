@@ -2614,7 +2614,20 @@ function _refreshFlashProvenance(currentConfigHash, currentBuildPkgHash, isKnown
     : 'Flashed from a different version of this config.';
 }
 
-function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sourceChanged, interrupted, coreVersion, osVersion, addonsVersion, compiledFqbn, compiledUsb }) {
+// [B-029] The board in bootloader mode is not the one the firmware is built for, so nothing was
+// flashed, and nothing can be: the dialog's one button closes it and the flash window behind it.
+async function _showBoardMismatch(m) {
+  await window.promptConfirm({
+    title: 'This firmware is for a different board',
+    message: `This firmware is built for a ${m.built}, and the connected board (${m.serial}) is a ${m.found}. `
+           + `Nothing was flashed. On the wrong board every pad and power channel is mapped wrong, `
+           + `which can damage what is wired to it. Pick the right board and compile again.`,
+    confirmText: 'Close', confirmKind: 'danger', hideCancel: true,
+  });
+  el('bm-close')?.click();
+}
+
+function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sourceChanged, interrupted, coreVersion, osVersion, addonsVersion, compiledFqbn, compiledUsb, boardMismatch }) {
   if (type === 'compile') {
     if (ok) {
       compileSuccess = true;
@@ -2723,6 +2736,15 @@ function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sour
         // wiped before it is ever seen. Hand it to the modal instead - that is the surface the user
         // is actually looking at when this happens.
         _dfuPortNote = note;
+      }
+      if (boardMismatch) {
+        _flashTargetPort = null;
+        _flashTargetSN   = null;
+        finishBuildModal(false, '✗ Not Flashed', error);
+        if (error) appendLog(`
+⚠ ${error}`, true);
+        _showBoardMismatch(boardMismatch);
+        return;
       }
       // Auto-recovery: touch reset succeeded and the board IS in DFU, but the WinUSB
       // driver isn't bound on this USB instance. Switch to DFU mode and run the driver
@@ -5211,7 +5233,7 @@ async function doFlashDFU() {
   setStatus('flash', 'pending', 'Flashing via DFU...');
   _typeFlashHint(_sdFlash);
 
-  await window.electronAPI.flashDFU(_currentBuildDir, _dfuFlashSN, _flashRecordInfo());   // [B-661] the build's real folder, as the normal flash does
+  await window.electronAPI.flashDFU(_currentBuildDir, _dfuFlashSN, _flashRecordInfo(), selectedFqbn);   // [B-661] the build's real folder, as the normal flash does
   setBusy(false);
   // onBuildDone handles success/failure via IPC
 }
