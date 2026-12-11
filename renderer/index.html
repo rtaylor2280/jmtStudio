@@ -23148,10 +23148,17 @@ function _styleCodeStart(src) {
 
 // Normalize any paste format → { name, expr } where expr has no `using`/semicolon wrapper
 function _normalizeStyleInput(raw) {
-  const text = raw.trim();
+  let text = raw.trim();
+  // A template<...> line above the using is kept as written and set aside.
+  let template = '';
+  if (/^template\s*</.test(text)) {
+    const u = text.search(/\busing\s+\w+\s*=/);
+    template = _templateHeadBefore(text, u);
+    if (template) text = text.slice(u).trim();
+  }
   // Already a using statement
   const usingM = text.match(/^using\s+(\w+)\s*=\s*([\s\S]+?)\s*;?\s*$/);
-  if (usingM) return { name: usingM[1], expr: _flattenExpr(usingM[2]) };
+  if (usingM) return { name: usingM[1], expr: _flattenExpr(usingM[2]), template };
   // *StylePtr<Expr>() — any variant
   if (/\b\w*Style\w*Ptr\w*\s*</.test(text)) {
     const inner = _extractStylePtrInner(text);
@@ -23164,7 +23171,7 @@ function _normalizeStyleInput(raw) {
 // Build the full file block for a new style entry
 // `osVersion`, the version line from a Fett263 comment, is stored at the end of the tags line,
 // where it has always been kept; reading takes it back out as the version, not a tag. [B-786]
-function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creator = '', osVersion = '') {
+function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creator = '', osVersion = '', template = '') {
   if (osVersion && !tags.includes(osVersion)) tags = [...tags, osVersion];
   const dashes = n => '-'.repeat(n);
   const pad    = Math.max(0, Math.floor((74 - name.length - 2) / 2));
@@ -23179,6 +23186,7 @@ function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creato
     lines.push(`// notes: ${noteLines[0]}`);
     for (let i = 1; i < noteLines.length; i++) lines.push(`// ${noteLines[i]}`);
   }
+  if (template) lines.push(template);
   lines.push(`using ${name} = ${expr};`);
   lines.push(`/*\nAdd to preset as StylePtr<${name}>()\n${dashes(74)}*/`);
   return '\n' + lines.join('\n') + '\n';
@@ -24134,6 +24142,28 @@ function _styleDefinitionAt(text, usingIdx) {
 // style. The one definition for the Style Library and the Config Manager alike. -1: not a wrapper. [B-768]
 function _wrapperInnerIndex(params) {
   return (params || []).findIndex(p => p.type === 'class' && p.required);
+}
+
+// The `template<...>` line written just before the `using` at usingIdx, as written; '' when there is none.
+function _templateHeadBefore(text, usingIdx) {
+  if (usingIdx < 0) return '';
+  const lookbackStart = Math.max(0, usingIdx - 500);
+  const lookback = text.slice(lookbackStart, usingIdx);
+  const templateIdx = lookback.lastIndexOf('template');
+  if (templateIdx < 0) return '';
+  const start = lookbackStart + templateIdx;
+  let i = start + 'template'.length;
+  while (i < usingIdx && /\s/.test(text[i])) i++;
+  if (text[i] !== '<') return '';
+  let depth = 0;
+  for (; i < usingIdx; i++) {
+    if (text[i] === '<') depth++;
+    else if (text[i] === '>' && --depth === 0) break;
+  }
+  if (depth !== 0 || i >= usingIdx) return '';
+  // Only whitespace between the closing `>` and the `using`.
+  if (text.slice(i + 1, usingIdx).trim()) return '';
+  return text.slice(start, i + 1);
 }
 
 // The template<...> parameters written just before the `using` at usingIdx, in any text. [B-768]
@@ -29648,7 +29678,7 @@ function _findUsingExprEnd(text, from) {
 // Parse clipboard content into structured style fields
 function _parseClipboardStyle(text) {
   const raw = text.trim();
-  const result = { name: '', expr: '', source: '', url: '', osVersion: '', tags: '', notes: '' };
+  const result = { name: '', expr: '', source: '', url: '', osVersion: '', tags: '', notes: '', template: '' };
 
   // A HEADER COMMENT COMES BEFORE THE CODE. AN INLINE ONE IS PART OF IT. [B-458]
   //
@@ -29742,6 +29772,7 @@ function _parseClipboardStyle(text) {
   const usingHead = raw.match(/\busing\s+(\w+)[^\w\s=;]*\s*=\s*/);
   if (usingHead) {
     if (!result.name) result.name = usingHead[1];
+    result.template = _templateHeadBefore(raw, usingHead.index);
     // Terminate at the real statement ';', not one buried in a comment.
     const exprStart = usingHead.index + usingHead[0].length;
     const semi = _findUsingExprEnd(raw, exprStart);
@@ -30093,7 +30124,7 @@ function _applyParsedStyleResult(parsed) {
   _addStyleOsVersion = parsed.osVersion || '';
 
   const rawContent    = parsed.name ? `using ${parsed.name} = ${parsed.expr};` : parsed.expr;
-  const editorContent = _formatStyleCode(rawContent);
+  const editorContent = (parsed.name && parsed.template ? parsed.template + '\n' : '') + _formatStyleCode(rawContent);
   if (_addStyleEditor) {
     _addStyleEditor.setValue(editorContent);
     _addStyleEditor.setScrollPosition({ scrollTop: 0 });
@@ -30252,7 +30283,7 @@ document.addEventListener('keydown', e => {
 
 document.getElementById('btn-add-style-confirm').addEventListener('click', async () => {
   if (!_addStyleEditor || !_stylesEditorInstance) return;
-  const { expr } = _normalizeStyleInput(_addStyleEditor.getValue());
+  const { expr, template } = _normalizeStyleInput(_addStyleEditor.getValue());
   const name   = document.getElementById('add-style-name').value.trim();
   const source = document.getElementById('add-style-source').value.trim();
   const url    = document.getElementById('add-style-url').value.trim();
@@ -30298,7 +30329,7 @@ document.getElementById('btn-add-style-confirm').addEventListener('click', async
   const hadCallback     = !!_addStyleConfirmCallback;
 
   const creator = document.getElementById('add-style-creator').value.trim();
-  const block = _buildStyleBlock(name, expr, source, tags, url, notes, creator, _addStyleOsVersion);
+  const block = _buildStyleBlock(name, expr, source, tags, url, notes, creator, _addStyleOsVersion, template);
   _stylesUndoPush(`add ${name}`);
   _stylesEditorInstance.setValue(_stylesEditorInstance.getValue() + block);
   _stylesChanged();
