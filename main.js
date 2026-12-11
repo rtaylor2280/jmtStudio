@@ -7029,6 +7029,8 @@ ipcMain.handle('styleViewer:open', async (_event, { style, font, presets, newFon
 // The viewer's page says it can take a preset step in place. [B-787]
 ipcMain.on('styleViewer:canSwap', (event) => { require('./styleViewer').markCanSwap(event.sender); });
 ipcMain.on('styleViewer:helpOpen', (event, open) => { require('./styleViewer').setHelpOpen(event.sender, open); });
+ipcMain.on('styleViewer:canRetract', (event) => { require('./styleViewer').markCanRetract(event.sender); });
+ipcMain.on('styleViewer:closeNow', (event) => { require('./styleViewer').closeNow(event.sender); });
 // The viewer asks for the next or previous preset; the app window answers by opening it. [B-787]
 ipcMain.on('styleViewer:step', (event, dir) => {
   if (!require('./styleViewer').isViewer(event.sender)) return;

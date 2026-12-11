@@ -178,7 +178,22 @@ async function open({ parent, style, font, libraryRoot, background, icon, preset
   // It only shows a style, so the app stays usable behind it (a click there closes it, below); it
   // stays out of the taskbar, and the app comes forward when it closes.
   try { bw.setSkipTaskbar(true); } catch {}
-  bw.on('close', () => { try { if (parent && !parent.isDestroyed()) parent.focus(); } catch {} });
+  // The window's X retracts a lit blade first and closes when the retraction ends; Escape and a
+  // click back on the app close it at once (closeAtOnce). A page that cannot retract, or a
+  // retraction that never reports back, closes it at once. [B-791]
+  let atOnce = false, retracting = false;
+  const closeAtOnce = () => { atOnce = true; if (!bw.isDestroyed()) bw.close(); };
+  bw._closeAtOnce = closeAtOnce;
+  bw.on('close', (ev) => {
+    if (!atOnce && !retracting && _canRetract && !_appQuitting && !(parent && parent.isDestroyed())) {
+      ev.preventDefault();
+      retracting = true;
+      bw.webContents.send('styleViewer:retract');
+      setTimeout(closeAtOnce, 4000);
+      return;
+    }
+    try { if (parent && !parent.isDestroyed()) parent.focus(); } catch {}
+  });
   bw.on('page-title-updated', (ev) => ev.preventDefault());
   // Links on the page (the credit line) open in the browser; the window stays on the viewer.
   const viewerOrigin = new URL(VIEWER_URL).origin;
@@ -200,16 +215,16 @@ async function open({ parent, style, font, libraryRoot, background, icon, preset
     if (input.type !== 'keyDown' || input.key !== 'Escape') return;
     ev.preventDefault();
     if (_helpOpen) { _helpOpen = false; bw.webContents.send('styleViewer:closeHelp'); return; }
-    bw.close();
+    closeAtOnce();
   });
-  bw.webContents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) _helpOpen = false; });
+  bw.webContents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { _helpOpen = false; _canRetract = false; } });
   // When it loses focus, the window that has it now decides: the app's closes it.
   bw.on('blur', () => {
     setTimeout(() => {
-      if (!bw.isDestroyed() && parent && BrowserWindow.getFocusedWindow() === parent) bw.close();
+      if (!bw.isDestroyed() && parent && BrowserWindow.getFocusedWindow() === parent) closeAtOnce();
     }, 0);
   });
-  bw.on('closed', () => { if (_win === bw) _win = null; _canSwap = false; _fonts.clear(); tellApp(false); });
+  bw.on('closed', () => { if (_win === bw) _win = null; _canSwap = false; _canRetract = false; _fonts.clear(); tellApp(false); });
   _canSwap = false;
   tellApp(true);
   await bw.loadURL(url).catch(() => {});
@@ -237,10 +252,18 @@ function trackInFont(dir, track) {
 let _canSwap = false;
 // Whether the page's help sheet is open, as the page last said.
 let _helpOpen = false;
+// Set when the page says it can retract the blade before the window closes. [B-791]
+let _canRetract = false;
+function markCanRetract(webContents) { if (isViewer(webContents)) _canRetract = true; }
+// The page's retraction has ended: the window closes now.
+function closeNow(webContents) { if (isViewer(webContents) && _win._closeAtOnce) _win._closeAtOnce(); }
+// While the app quits, the viewer closes at once.
+let _appQuitting = false;
+try { require('electron').app.on('before-quit', () => { _appQuitting = true; }); } catch {}
 function setHelpOpen(webContents, open) { if (isViewer(webContents)) _helpOpen = !!open; }
 function markCanSwap(webContents) { if (isViewer(webContents)) _canSwap = true; }
 
 // True for the viewer window's page, the only sender a preset step is taken from.
 function isViewer(webContents) { return !!(_win && !_win.isDestroyed() && _win.webContents === webContents); }
 
-module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, isViewer, markCanSwap, setHelpOpen, trackInFont, VIEWER_URL };
+module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, isViewer, markCanSwap, markCanRetract, closeNow, setHelpOpen, trackInFont, VIEWER_URL };

@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('jmtStudio', {
   // The sheet opening and closing, so Escape closes the sheet before the window.
   helpOpen: (open) => ipcRenderer.send('styleViewer:helpOpen', !!open),
   onCloseHelp: (cb) => { ipcRenderer.on('styleViewer:closeHelp', () => cb()); },
+  // The window's X: the page retracts a lit blade, then says to close. [B-791]
+  onRetract: (cb) => {
+    ipcRenderer.on('styleViewer:retract', () => cb());
+    ipcRenderer.send('styleViewer:canRetract');
+  },
+  closeNow: () => ipcRenderer.send('styleViewer:closeNow'),
   // The page says it can take a swap; the app then sends steps here rather than reloading it.
   onSwap: (cb) => {
     ipcRenderer.on('styleViewer:swap', (_e, d) => cb(d));

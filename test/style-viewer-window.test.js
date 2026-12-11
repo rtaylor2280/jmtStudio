@@ -58,8 +58,11 @@ try {
     /ipcMain\.handle\('styleViewer:open'/.test(main) && /libraryRoot: require\('\.\/soundFontEntries'\)\.entriesRoot\(app\.getPath\('userData'\)\)/.test(main)
     && /openStyleViewer: \(opts\) => invoke\('styleViewer:open', opts\)/.test(preload));
   const src = fs.readFileSync(path.join(__dirname, '..', 'styleViewer.js'), 'utf8');
-  check('Escape, or a click back on the app, closes it', /input\.key !== 'Escape'\) return;/.test(src) && /\n    bw\.close\(\);\n  \}\);/.test(src.replace(/\r\n/g, '\n'))
-    && /bw\.on\('blur'/.test(src) && /BrowserWindow\.getFocusedWindow\(\) === parent\) bw\.close\(\)/.test(src));
+  check('Escape, or a click back on the app, closes it at once', /input\.key !== 'Escape'\) return;/.test(src) && /\n    closeAtOnce\(\);\n  \}\);/.test(src.replace(/\r\n/g, '\n'))
+    && /bw\.on\('blur'/.test(src) && /BrowserWindow\.getFocusedWindow\(\) === parent\) closeAtOnce\(\)/.test(src));
+  // [B-791] The X retracts a lit blade first, only when the page can, and never holds up a quit.
+  check('the X asks the page to retract first, and closes at once otherwise', /if \(!atOnce && !retracting && _canRetract && !_appQuitting/.test(src)
+    && /bw\.webContents\.send\('styleViewer:retract'\)/.test(src) && /setTimeout\(closeAtOnce, 4000\)/.test(src));
   check('the title names the font and that it plays from this computer',
     /'Proffie Style Viewer' \+ \(dir \? ' - ' \+ path\.basename\(dir\) \+ ' \(played from this computer\)' : ''\)/.test(src));
   check("sound plays without a click, and links leave for the browser", /autoplayPolicy: 'no-user-gesture-required'/.test(src)
