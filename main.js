@@ -7023,7 +7023,7 @@ ipcMain.handle('styleViewer:open', async (_event, { style, font } = {}) => {
   return require('./styleViewer').open({
     parent: win, style, font: typeof font === 'string' ? font : '',
     libraryRoot: require('./soundFontEntries').entriesRoot(app.getPath('userData')),
-    background: '#000000', icon: WINDOW_ICON, keepWith: _keepWithStudio,
+    background: '#000000', icon: WINDOW_ICON,
   });
 });
 
