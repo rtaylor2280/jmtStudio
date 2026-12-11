@@ -35,7 +35,17 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
-const { fontShapeOf } = require('./proffieFontShape');
+const { fontShapeOf, EFFECT_NAMES } = require('./proffieFontShape');
+// A font's own folder (an effect folder or altNNN), which is never a font by itself. [B-793]
+const isFontOwnFolderName = (name) => EFFECT_NAMES.has(String(name).toLowerCase()) || /^alt\d{3}$/i.test(name);
+// Or by what is in it: every sound named after the folder (drag/drag01.wav, drag02.wav). [B-793]
+function isFontOwnFolder(absDir, name) {
+  if (isFontOwnFolderName(name)) return true;
+  let wavs = [];
+  try { wavs = fs.readdirSync(absDir).filter(n => /\.wav$/i.test(n) && !isNoiseName(n)); } catch { return false; }
+  const stem = String(name).toLowerCase();
+  return wavs.length > 0 && wavs.every(n => n.toLowerCase().replace(/[\s_(]*\d*\)?\.wav$/, '') === stem);
+}
 const path = require('path');
 const { cleanSuggestedName, cleanFolderName } = require('./soundFontNameClean');
 const soundFontSources = require('./soundFontSources');
@@ -134,6 +144,7 @@ function classifyChildrenAt(absDir) {
     if (isNoiseName(e.name)) continue;
     const full = path.join(absDir, e.name);
     if (e.isDirectory()) {
+      if (isFontOwnFolder(full, e.name)) continue;   // loose effect sounds are not a font [B-793]
       if (looksLikeCommonDir(e.name)) {
         commonChildren.push({ name: e.name, absPath: full });
       } else if (looksLikeTracksDir(e.name)) {
@@ -410,7 +421,12 @@ function scanForBulkImport({ rootDir }) {
   }
   // If the picked root itself IS a Proffie shape, emit as solo and skip
   // descent. Common single-font-folder case from "Import folder" workflow.
-  if (looksLikeProffieDir(rootDir)) {
+  // [B-793] Not when fonts sit in folders directly inside it (a card whose root holds one font's
+  // loose files beside its other fonts): the picked folder is what holds the fonts, its loose
+  // sounds are not a font, and the fonts inside are imported one by one.
+  const _rootHoldsFonts = looksLikeProffieDir(rootDir)
+    && classifyChildrenAt(rootDir).proffieChildren.length > 0;
+  if (looksLikeProffieDir(rootDir) && !_rootHoldsFonts) {
     const _nm = folderSourceName(rootDir, path.basename(rootDir), false);
     ctx.results.sources.push({
       kind: 'folder-solo',

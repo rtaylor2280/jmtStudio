@@ -24,7 +24,9 @@ const INNER_ZIP_SEP = '!';
 // this rule would now fill, and the cache is authoritative until the
 // version moves — so the detection change is only half a change without
 // this line.
-const CANDIDATES_SCHEMA_VERSION = 3;
+// 4 (2026-12-11): a font in a folder inside another font is its own font, and the outer
+// font's candidate names the folders it leaves out (excludeDirs). [B-793]
+const CANDIDATES_SCHEMA_VERSION = 4;
 
 // Sound Fonts — candidate detection (Phase 1, slice 4).
 //
@@ -477,6 +479,11 @@ function isNonFontFolderName(name) {
   return NON_FONT_FOLDER_NAMES.has(String(name).toLowerCase()) || NON_FONT_BUNDLE_NAME.test(String(name));
 }
 function _leafName(dir) { return dir ? dir.split('/').filter(Boolean).pop() || '' : ''; }
+// Whether the folder at `dir` is a Proffie font by the same test the walker uses. [B-793]
+function _isFontDir(byParent, dir) {
+  const ch = byParent.get(dir) || [];
+  return looksLikeProffieFont(ch.filter(c => c.isDir), ch.filter(c => !c.isDir), byParent);
+}
 
 // Walk down from startDir looking for Proffie-font roots. Returns an
 // array of paths — empty when nothing matches, one entry when there's a
@@ -540,14 +547,25 @@ function walkForCandidates(byParent, currentDir, candidates, fallbackName) {
     for (let i = segments.length - 1; i >= 0; i--) {
       if (!identifyBoard(segments[i])) { name = segments[i]; break; }
     }
-    candidates.push({
+    // [B-793] A whole font in a folder of its own inside this one (a card whose root is a font,
+    // with the other fonts in folders beside its files) is its own font, not this font's files.
+    // A font's own folders never count: effect folders, altNNN, board folders, extras.
+    const nestedFonts = childFolders.filter(f => !EFFECT_NAMES.has(f.name.toLowerCase())
+      && !/^alt\d{3}$/i.test(f.name) && !identifyBoard(f.name) && !isNonFontFolderName(f.name)
+      && _isFontDir(byParent, f.fileName));
+    const cand = {
       name,
       path: currentDir,
-      wavCount: countWavsUnder(byParent, currentDir),
+      wavCount: countWavsUnder(byParent, currentDir)
+        - nestedFonts.reduce((n, f) => n + countWavsUnder(byParent, f.fileName), 0),
       multiBoard: false,
       otherFlavors: [],
       nested: false,
-    });
+    };
+    // Source-relative folders this font's files leave out; the entry is built without them.
+    if (nestedFonts.length) cand.excludeDirs = nestedFonts.map(f => f.fileName);
+    candidates.push(cand);
+    for (const f of nestedFonts) walkForCandidates(byParent, f.fileName, candidates, fallbackName);
     return;
   }
 
