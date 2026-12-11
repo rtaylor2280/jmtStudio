@@ -274,6 +274,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   openExternal: (url) => invoke('shell:openExternal', url),
   openStyleViewer: (opts) => invoke('styleViewer:open', opts),
+  onStyleViewerState: (cb) => {
+    const handler = (_e, state) => cb(state);
+    ipcRenderer.on('styleViewer:state', handler);
+    return () => ipcRenderer.removeListener('styleViewer:state', handler);
+  },
+  onStyleViewerStep: (cb) => {
+    const handler = (_e, dir) => cb(dir);
+    ipcRenderer.on('styleViewer:step', handler);
+    return () => ipcRenderer.removeListener('styleViewer:step', handler);
+  },
   scanSdCards: () => invoke('sdcard:scan'),
   pickFolder: () => invoke('sdcard:pickFolder'),
   scanPath: (p) => invoke('sdcard:scanPath', p),

@@ -24027,18 +24027,35 @@ async function _testStyle(style, opts) {
   // inside the style still come out. [B-714]
   const credit = _styleCreditLines(style, r.used, opts.creditFrom ? [opts.creditFrom] : []);
   if (credit.length) forEditor = `/* ${credit.map(l => l.replace(/\*\//g, '* /')).join('\n')} */\n${forEditor}`;
-  try { await window.electronAPI.openStyleViewer({ style: forEditor, font: String(opts.font || '') }); }
+  // From a preset, the viewer's keys step through the presets (opts.preset: { arrayIndex,
+  // presetIndex, bladeIndex }); from any other door they do nothing. [B-787]
+  window._viewerPresetCtx = opts.preset || null;
+  try { await window.electronAPI.openStyleViewer({ style: forEditor, font: String(opts.font || ''), presets: !!opts.preset, newFont: !!opts.newFont, track: String(opts.track || '') }); }
   catch (e) { promptError('Cannot open the style viewer', (e && e.message) || String(e)); return false; }
   return true;
 }
 window._testStyle = _testStyle;
+window.electronAPI?.onStyleViewerStep?.((dir) => { if (window._viewerPresetCtx && window._stepViewerPreset) window._stepViewerPreset(dir); });
+// The app dims while the viewer is open, for focus; a click on it brings the app back and the
+// viewer closes, as any click on the app does. [B-787]
+window.electronAPI?.onStyleViewerState?.(({ open } = {}) => {
+  let dim = document.getElementById('style-viewer-dim');
+  if (!dim) {
+    dim = document.createElement('div');
+    dim.id = 'style-viewer-dim';
+    dim.style.cssText = 'position:fixed;inset:0;z-index:10500;background:var(--c-overlay);display:none;';
+    dim.addEventListener('mousedown', () => { dim.style.display = 'none'; });
+    document.body.appendChild(dim);
+  }
+  dim.style.display = open ? 'block' : 'none';
+});
 // Static Test buttons get the shared tooltip.
 document.querySelectorAll('[data-test-style]').forEach((b) => { b.title = _TEST_STYLE_TIP; });
 
 // The Test Style row, shared by every right-click menu that offers it. `style` is the style or a
 // function returning it at click time; `close` takes the menu down first; `font`, a font name or a
 // function returning one, when the menu belongs to a font or a preset.
-function _testStyleMenuItem(style, close, font) {
+function _testStyleMenuItem(style, close, font, preset, track) {
   const d = document.createElement('div');
   d.className = 'preset-ctx-item';
   d.textContent = _TEST_STYLE_LABEL;
@@ -24047,7 +24064,8 @@ function _testStyleMenuItem(style, close, font) {
     ev.stopPropagation(); ev.preventDefault();
     if (close) close();
     _testStyle(typeof style === 'function' ? style() : style,
-      { font: typeof font === 'function' ? font() : font });
+      { font: typeof font === 'function' ? font() : font, preset: typeof preset === 'function' ? preset() : preset,
+        track: typeof track === 'function' ? track() : track });
   });
   return d;
 }
@@ -63472,6 +63490,31 @@ require(['vs/editor/editor.main'], function () {
 
     // Returns the full text for a slot from the Monaco editor, including any
     // immediately-preceding /* ... */ comment block (e.g. Fett263 copyright headers).
+    // The viewer, opened from a preset, steps to the next (1) or previous (-1) preset of the same
+    // list, wrapping as the saber does, and shows the same blade's style with that preset's font;
+    // a preset whose blade has no style of its own here (a ref, or following another) is passed
+    // over. The viewer plays the new font's font sound and stays off. [B-787]
+    window._stepViewerPreset = function (dir) {
+      const ctx = window._viewerPresetCtx;
+      const arr = ctx && _parseResult?.arrays?.[ctx.arrayIndex];
+      const n = arr?.presets?.length || 0;
+      if (!n) return;
+      for (let i = 1; i <= n; i++) {
+        const idx = (((ctx.presetIndex + dir * i) % n) + n) % n;
+        const p = arr.presets[idx];
+        const slot = p?.styles?.[ctx.bladeIndex];
+        if (!slot || slot.type === 'ref' || _slotIsFollowingHere(p, ctx.bladeIndex)) continue;
+        const text = _getFullSlotTextFromEditor(slot);
+        if (!text) continue;
+        _testStyle(text, { font: p.font || '', track: p.track || '', newFont: true,
+          preset: { arrayIndex: ctx.arrayIndex, presetIndex: idx, bladeIndex: ctx.bladeIndex } });
+        // The app's own selection follows, so the preset on screen is the one playing; after the
+        // swap is on its way, so redrawing the list does not hold up the font sound.
+        if (ctx.arrayIndex === _activeArrayIndex) setTimeout(() => _selectPreset(arr, idx), 0);
+        return;
+      }
+    };
+
     function _getFullSlotTextFromEditor(slot) {
       if (!editor || !slot.startLine) return null;
       return editor.getModel().getValueInRange({
@@ -68738,7 +68781,7 @@ function _getFreshFieldRange(fieldName) {
         b.className = 'preset-mode-switch';
         b.textContent = 'Test Style';
         b.title = _TEST_STYLE_TIP;
-        b.addEventListener('click', e => { e.stopPropagation(); _testStyle(getText(), { font: preset?.font || '' }); });
+        b.addEventListener('click', e => { e.stopPropagation(); _testStyle(getText(), { font: preset?.font || '', track: preset?.track || '', preset: { arrayIndex: _activeArrayIndex, presetIndex: _selectedPresetIndex, bladeIndex: slotIdx } }); });
         return b;
       };
       if (_canTestBlade) {
@@ -71448,7 +71491,8 @@ function _getFreshFieldRange(fieldName) {
           sep.className = 'preset-ctx-separator';
           menu.appendChild(sep);
         }
-        const testItem = _testStyleMenuItem(() => _getFullSlotTextFromEditor(slot), _hidePresetContextMenu, () => preset?.font || '');
+        const testItem = _testStyleMenuItem(() => _getFullSlotTextFromEditor(slot), _hidePresetContextMenu, () => preset?.font || '',
+          () => ({ arrayIndex: _activeArrayIndex, presetIndex: presetIdx, bladeIndex: slotIdx }), () => preset?.track || '');
         testItem.addEventListener('mouseenter', hideSubs);
         menu.appendChild(testItem);
       }
