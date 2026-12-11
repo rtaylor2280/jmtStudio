@@ -386,6 +386,12 @@ app.whenReady().then(() => {
     const pu = soundFontAttachments.pruneUnlinkedAttachments(app.getPath('userData'));
     if (pu && pu.removed.length) console.log(`[startup] removed ${pu.removed.length} receipt(s) no source holds`);
   } catch {}
+  // [B-502] A font folder a kill left half made is removed first, so the pool files only it
+  // linked are released just below.
+  try {
+    const ic = soundFontEntries.sweepInterruptedCreates(app.getPath('userData'));
+    if (ic && ic.removed.length) console.log(`[startup] removed ${ic.removed.length} half-made font folder(s): ${ic.removed.join(', ')}`);
+  } catch {}
   // The same for the pool: a pooled file nothing uses any more, left by a delete that did not
   // release it (deleting a common folder did not, before 2026-10-20).
   try {

@@ -52,6 +52,36 @@ function ensureEntriesRoot(userData) {
   return root;
 }
 
+// [B-502] A font folder being built has a marker beside it in the library folder,
+// .creating-<name>, from before its first file until its meta.json is written. A kill in
+// between leaves the marker, and sweepInterruptedCreates removes the half-made folder at the
+// next start-up. A folder with no marker is never touched by the sweep.
+function _creatingMarker(root, name) { return path.join(root, `.creating-${name}`); }
+function _markCreating(root, name) { fs.writeFileSync(_creatingMarker(root, name), ''); }
+function _clearCreating(root, name) { try { fs.rmSync(_creatingMarker(root, name), { force: true }); } catch {} }
+
+// [B-502] At start-up, before the pool releases what nothing uses: a marked folder with no
+// meta.json was never a font, so it goes, and the pool files only it linked are then released.
+// A marked folder that has its meta.json was finished before the kill, so only the marker goes.
+function sweepInterruptedCreates(userData) {
+  const root = entriesRoot(userData);
+  const out = { removed: [], cleared: 0 };
+  let names;
+  try { names = fs.readdirSync(root); } catch { return out; }
+  for (const f of names) {
+    if (!f.startsWith('.creating-')) continue;
+    const name = f.slice('.creating-'.length);
+    const dir = path.join(root, name);
+    if (name && fs.existsSync(dir) && !fs.existsSync(path.join(dir, 'meta.json'))) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); out.removed.push(name); } catch { continue; }
+    } else {
+      out.cleared++;
+    }
+    _clearCreating(root, name);
+  }
+  return out;
+}
+
 // Central per-file manifest store, kept OUTSIDE entry/source folders so it can never
 // export to an SD card. Keyed by uuid: entries/<entryUuid>.json (the live current state
 // of a library font), sources/<sourceUuid>.json (the static source version). See
@@ -446,6 +476,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
   };
 
   try {
+    _markCreating(root, entryName);
     fs.mkdirSync(entryDir, { recursive: true });
     emit('extracting', { percent: 0 });
 
@@ -602,6 +633,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
     }
 
     fs.writeFileSync(path.join(entryDir, 'meta.json'), JSON.stringify(meta, null, 2));
+    _clearCreating(root, entryName);
 
     // Stamp the content hash at creation so future surveyMerge /
     // exportBackup calls can skip the per-item tree walk and read the
@@ -674,6 +706,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
   } catch (err) {
     // Cleanup partial entry so the library stays consistent.
     try { fs.rmSync(entryDir, { recursive: true, force: true }); } catch {}
+    _clearCreating(root, entryName);
     return { ok: false, error: String(err && err.message || err) };
   }
 }
@@ -839,20 +872,18 @@ async function duplicateEntry({ userData, sourceName, newName, mode = 'current' 
           const d = path.join(dd, ent.name);
           if (ent.isDirectory()) walkCopy(s, d);
           else if (ent.isFile()) {
-            // meta.json IS NEVER LINKED. It is per-entry state, and the caller
-            // rewrites the destination's copy immediately below — through a shared
-            // name that write would land in the ORIGINAL entry's meta and rename a
-            // font nobody touched. The one file here that is written rather than
-            // only read is the one file that must stay private.
-            const isEntryMeta = (sd === srcDir && ent.name === 'meta.json');
+            // meta.json is not copied: the duplicate's own is written below, last, from the
+            // original's meta in memory. Linked, a write through the shared name would land in the
+            // ORIGINAL entry's meta; and a meta.json present before the end would make a folder
+            // half-made by a kill look finished to sweepInterruptedCreates. [B-502]
+            if (sd === srcDir && ent.name === 'meta.json') continue;
             let linked = false;
-            if (!isEntryMeta) {
-              try { fs.linkSync(s, d); linked = true; } catch { linked = false; }
-            }
+            try { fs.linkSync(s, d); linked = true; } catch { linked = false; }
             if (!linked) fs.copyFileSync(s, d);
           }
         }
       };
+      _markCreating(root, sanitized);
       walkCopy(srcDir, destDir);
       // Patch meta: new identity, fresh timestamps, drop the
       // additions log since the duplicated tree IS the new baseline.
@@ -883,10 +914,12 @@ async function duplicateEntry({ userData, sourceName, newName, mode = 'current' 
       delete meta.contentHash;
       delete meta.contentHashedAt;
       fs.writeFileSync(path.join(destDir, 'meta.json'), JSON.stringify(meta, null, 2));
+      _clearCreating(root, sanitized);
       try { recomputeEntryContentHash(userData, sanitized); } catch {}
       return { ok: true, name: sanitized, meta };
     } catch (err) {
       try { fs.rmSync(destDir, { recursive: true, force: true }); } catch {}
+      _clearCreating(root, sanitized);
       return { ok: false, error: String(err && err.message || err) };
     }
   }
@@ -3261,6 +3294,7 @@ function planWorkBytes(plan) {
 }
 
 module.exports = {
+  sweepInterruptedCreates,
   makeVersionTheFont,
   entriesRoot,
   ensureEntriesRoot,
