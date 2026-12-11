@@ -917,7 +917,9 @@ function classifyIncomingCommon(userData, folderPath) {
   const { isOsNoiseName } = require('./osNoise');
   const _clean = (rel) => !String(rel || '').split('/').some((seg) => isOsNoiseName(seg));
   const contentDir = _findCommonSubfolder(folderPath) || folderPath;
-  try { out.contentHash = fh.hashItemDir(contentDir, _clean); } catch { out.contentHash = null; }
+  // Studio's export marker names the pack and is not imported, so it is not part of the content.
+  const _notMarker = _excludeOurMarkers(contentDir);
+  try { out.contentHash = fh.hashItemDir(contentDir, (rel) => _clean(rel) && _notMarker(rel)); } catch { out.contentHash = null; }
   if (!out.contentHash) return out;
   for (const c of listCommons(userData)) {
     let digest = null;

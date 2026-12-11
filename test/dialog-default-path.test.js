@@ -91,7 +91,7 @@ function isGuarded(site) {
 const KNOWN_UNGUARDED = [
   'Import Style Library',
   'Export Style Library',
-  'Replace Style Library',
+  'Append to Style Library',
   'Import Default Template',
   'Choose a proof-of-purchase file',
   'Add files to common folder',

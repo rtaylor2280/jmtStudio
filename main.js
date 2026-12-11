@@ -1052,7 +1052,7 @@ ipcMain.handle('styles:export', async () => {
 });
 ipcMain.handle('styles:replace', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: 'Replace Style Library',
+    title: 'Append to Style Library',
     filters: [{ name: 'Header / Text', extensions: ['h', 'hpp', 'txt'] }],
     properties: ['openFile']
   });

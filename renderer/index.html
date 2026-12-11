@@ -1856,7 +1856,7 @@
   #btn-settings:hover { color: var(--c-text-sub); border-color: var(--c-border-heavy); }
 
   /* ── About modal ── */
-  #modal-about .modal { width: 640px; max-width: 95vw; max-height: 95vh; overflow-y: auto; padding-top: 0; }
+  #modal-about .modal { width: 640px; max-width: 95vw; max-height: calc(100vh - 32px); overflow-y: auto; padding-top: 0; }
   #modal-about .modal::-webkit-scrollbar { width: 6px; }
   #modal-about .modal::-webkit-scrollbar-thumb { background: var(--c-border-strong); border-radius: 3px; }
   #modal-about .about-header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 24px 0 4px; position: sticky; top: 0; background: var(--c-bg-card); z-index: 1; }
@@ -8330,6 +8330,13 @@
         <button class="choice-btn" data-choice="ask">Ask</button><button class="choice-btn" data-choice="always">Always</button><button class="choice-btn" data-choice="never">Never</button>
       </div>
     </div>
+    <div class="settings-item"
+         title="Whether an import adds the styles that came with its fonts to the Style Library.">
+      <span class="settings-item-label">Add the styles that come with imported fonts to the Style Library</span>
+      <div class="theme-selector" id="setting-font-style-add">
+        <button class="choice-btn" data-choice="ask">Ask</button><button class="choice-btn" data-choice="always">Always</button><button class="choice-btn" data-choice="never">Never</button>
+      </div>
+    </div>
     <!-- [B-668] Always: every plugin version gets its JMT version (the 4 GB SD card fix) as the
          default, with no question. Never: it is not offered. The selector still lists both. -->
     <div class="settings-item"
@@ -11821,7 +11828,8 @@ window.runPreflight = async function () {
 
   let ctx = makeCtx();
   let res = await window.preflight.run(ctx);
-
+  // Canceled while the checks ran: show nothing; the compile stops.
+  if (window.isCompileGateCanceled?.()) return false;
 
   // A check that threw is a check that said nothing. It must never take the
   // compile with it — the user asked to build, and our inability to read their
@@ -16018,9 +16026,21 @@ async function _sdOpenDoc(filePath, name, opts = {}) {
   // A styles file (named styles, as Studio's own export writes them): one button that brings
   // them into the Style Library through the same merge as Append. [B-761]
   if (_parseStyleEntries(txt).length) {
+    // Nothing the library lacks: Add is grayed, as on a creator's style file below.
+    // Read only: with no Style Library there is nothing it already has.
+    let _have = null;
+    if (_stylesFileImported) try {
+      const file = await window.electronAPI.readFile(filePath).catch(() => null);
+      const libText = _stylesEditorInstance ? _stylesEditorInstance.getValue() : ((await window.electronAPI.readStylesFile()) || '');
+      const m0 = _mergeIncomingStyles(libText, file && file.content != null ? file.content : txt);
+      if (!m0.text && m0.total) _have = m0.total;
+    } catch {}
+    if (token !== window._sdDocToken) return;
     _sdShowDoc(name, { size: opts.size, text: txt, actions: [{
       label: 'Add to Style Library', primary: true,
-      title: 'Add the styles your library does not have yet',
+      title: _have ? `${_have === 1 ? 'The style is' : `All ${_have} styles are`} already in your Style Library`
+        : 'Add the styles your library does not have yet',
+      ref: (b) => { b.disabled = !!_have; },
       onClick: async () => {
         // The whole file: the preview text is capped at 200 KB.
         const file = await window.electronAPI.readFile(filePath).catch(() => null);
@@ -18369,7 +18389,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       const _note = document.createElement('div');
       _note.className = 'g-corrupt-note';
       _note.title = _refused.map(x => x.relPath).join(', ');
-      _note.innerHTML = `&#9888; ${_parts.join(' and ')} removed from this font. `
+      _note.innerHTML = `&#9888; ${_parts.join(' and ').replace(/^./, (c) => c.toUpperCase())} removed from this font. `
         + `${_refused.length === 1 ? 'It was' : 'They were'} not imported.`;
       const _nw = row.querySelector('.g-name-wrap');
       if (_nw) _nw.appendChild(_note);
@@ -19518,7 +19538,8 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       closeModal(); return false;
     }
     if (!res || !res.ok) { promptError('Analyze failed', (res && res.error) || 'unknown error'); closeModal(); return false; }
-    if (res.canceled) { closeModal(); return false; }
+    // Canceled here too when Cancel was pressed, whatever the analysis reported.
+    if (res.canceled || bulkCanceling) { closeModal(); return false; }
     for (const r of (res.results || [])) {
       const s = plan.sources[r.idx];
       if (!s) continue;
@@ -20746,6 +20767,10 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       compressedBytes: _bulkAnyZip ? _bulkCompressed : 0,
     });
     if (_bulkSize) text += `<br><br>${_bulkSize}`;
+    // [B-795] The styles that came with the fonts it made, settled before the summary shows.
+    const _styleLine = await window._sfOfferImportedStyles?.(sum.imported
+      .flatMap(i => (i.entries || []).filter(x => x && x.ok !== false).map(x => x.name)).filter(Boolean));
+    if (_styleLine) text += `<br><br>${escapeHtml(_styleLine)}`;
     // Reassurance only, never delete-guidance (2026-09-07). The bulk root is
     // THEIR folder, and the scan silently ignores whatever does not match the
     // pattern - artwork, readmes, receipts never enter the plan - so "this
@@ -23147,10 +23172,17 @@ function _styleCodeStart(src) {
 
 // Normalize any paste format → { name, expr } where expr has no `using`/semicolon wrapper
 function _normalizeStyleInput(raw) {
-  const text = raw.trim();
+  let text = raw.trim();
+  // A template<...> line above the using is kept as written and set aside.
+  let template = '';
+  if (/^template\s*</.test(text)) {
+    const u = text.search(/\busing\s+\w+\s*=/);
+    template = _templateHeadBefore(text, u);
+    if (template) text = text.slice(u).trim();
+  }
   // Already a using statement
   const usingM = text.match(/^using\s+(\w+)\s*=\s*([\s\S]+?)\s*;?\s*$/);
-  if (usingM) return { name: usingM[1], expr: _flattenExpr(usingM[2]) };
+  if (usingM) return { name: usingM[1], expr: _flattenExpr(usingM[2]), template };
   // *StylePtr<Expr>() — any variant
   if (/\b\w*Style\w*Ptr\w*\s*</.test(text)) {
     const inner = _extractStylePtrInner(text);
@@ -23163,7 +23195,7 @@ function _normalizeStyleInput(raw) {
 // Build the full file block for a new style entry
 // `osVersion`, the version line from a Fett263 comment, is stored at the end of the tags line,
 // where it has always been kept; reading takes it back out as the version, not a tag. [B-786]
-function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creator = '', osVersion = '') {
+function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creator = '', osVersion = '', template = '') {
   if (osVersion && !tags.includes(osVersion)) tags = [...tags, osVersion];
   const dashes = n => '-'.repeat(n);
   const pad    = Math.max(0, Math.floor((74 - name.length - 2) / 2));
@@ -23178,6 +23210,7 @@ function _buildStyleBlock(name, expr, source, tags, url = '', notes = '', creato
     lines.push(`// notes: ${noteLines[0]}`);
     for (let i = 1; i < noteLines.length; i++) lines.push(`// ${noteLines[i]}`);
   }
+  if (template) lines.push(template);
   lines.push(`using ${name} = ${expr};`);
   lines.push(`/*\nAdd to preset as StylePtr<${name}>()\n${dashes(74)}*/`);
   return '\n' + lines.join('\n') + '\n';
@@ -24133,6 +24166,28 @@ function _styleDefinitionAt(text, usingIdx) {
 // style. The one definition for the Style Library and the Config Manager alike. -1: not a wrapper. [B-768]
 function _wrapperInnerIndex(params) {
   return (params || []).findIndex(p => p.type === 'class' && p.required);
+}
+
+// The `template<...>` line written just before the `using` at usingIdx, as written; '' when there is none.
+function _templateHeadBefore(text, usingIdx) {
+  if (usingIdx < 0) return '';
+  const lookbackStart = Math.max(0, usingIdx - 500);
+  const lookback = text.slice(lookbackStart, usingIdx);
+  const templateIdx = lookback.lastIndexOf('template');
+  if (templateIdx < 0) return '';
+  const start = lookbackStart + templateIdx;
+  let i = start + 'template'.length;
+  while (i < usingIdx && /\s/.test(text[i])) i++;
+  if (text[i] !== '<') return '';
+  let depth = 0;
+  for (; i < usingIdx; i++) {
+    if (text[i] === '<') depth++;
+    else if (text[i] === '>' && --depth === 0) break;
+  }
+  if (depth !== 0 || i >= usingIdx) return '';
+  // Only whitespace between the closing `>` and the `using`.
+  if (text.slice(i + 1, usingIdx).trim()) return '';
+  return text.slice(start, i + 1);
 }
 
 // The template<...> parameters written just before the `using` at usingIdx, in any text. [B-768]
@@ -29647,7 +29702,7 @@ function _findUsingExprEnd(text, from) {
 // Parse clipboard content into structured style fields
 function _parseClipboardStyle(text) {
   const raw = text.trim();
-  const result = { name: '', expr: '', source: '', url: '', osVersion: '', tags: '', notes: '' };
+  const result = { name: '', expr: '', source: '', url: '', osVersion: '', tags: '', notes: '', template: '' };
 
   // A HEADER COMMENT COMES BEFORE THE CODE. AN INLINE ONE IS PART OF IT. [B-458]
   //
@@ -29741,6 +29796,7 @@ function _parseClipboardStyle(text) {
   const usingHead = raw.match(/\busing\s+(\w+)[^\w\s=;]*\s*=\s*/);
   if (usingHead) {
     if (!result.name) result.name = usingHead[1];
+    result.template = _templateHeadBefore(raw, usingHead.index);
     // Terminate at the real statement ';', not one buried in a comment.
     const exprStart = usingHead.index + usingHead[0].length;
     const semi = _findUsingExprEnd(raw, exprStart);
@@ -30092,7 +30148,7 @@ function _applyParsedStyleResult(parsed) {
   _addStyleOsVersion = parsed.osVersion || '';
 
   const rawContent    = parsed.name ? `using ${parsed.name} = ${parsed.expr};` : parsed.expr;
-  const editorContent = _formatStyleCode(rawContent);
+  const editorContent = (parsed.name && parsed.template ? parsed.template + '\n' : '') + _formatStyleCode(rawContent);
   if (_addStyleEditor) {
     _addStyleEditor.setValue(editorContent);
     _addStyleEditor.setScrollPosition({ scrollTop: 0 });
@@ -30251,7 +30307,7 @@ document.addEventListener('keydown', e => {
 
 document.getElementById('btn-add-style-confirm').addEventListener('click', async () => {
   if (!_addStyleEditor || !_stylesEditorInstance) return;
-  const { expr } = _normalizeStyleInput(_addStyleEditor.getValue());
+  const { expr, template } = _normalizeStyleInput(_addStyleEditor.getValue());
   const name   = document.getElementById('add-style-name').value.trim();
   const source = document.getElementById('add-style-source').value.trim();
   const url    = document.getElementById('add-style-url').value.trim();
@@ -30297,7 +30353,7 @@ document.getElementById('btn-add-style-confirm').addEventListener('click', async
   const hadCallback     = !!_addStyleConfirmCallback;
 
   const creator = document.getElementById('add-style-creator').value.trim();
-  const block = _buildStyleBlock(name, expr, source, tags, url, notes, creator, _addStyleOsVersion);
+  const block = _buildStyleBlock(name, expr, source, tags, url, notes, creator, _addStyleOsVersion, template);
   _stylesUndoPush(`add ${name}`);
   _stylesEditorInstance.setValue(_stylesEditorInstance.getValue() + block);
   _stylesChanged();
@@ -37438,6 +37494,7 @@ require(['vs/editor/editor.main'], function () {
         ['setting-images-always-rename', 'imagesAlwaysRename', 'ask'],
         ['setting-font-rename-update', 'fontRenameAlwaysUpdate', 'ask'],
         ['setting-font-style-use', 'fontStyleAlwaysUse', 'ask'],
+        ['setting-font-style-add', 'fontStyleAlwaysAdd', 'ask'],
         ['setting-jmt-plugin', 'jmtPluginChoice', 'ask'],
         ['setting-jmt-switch', 'jmtSwitchChoice', 'ask'],
         ['setting-board-forensics', 'boardForensicsChoice', 'ask'],
@@ -39900,7 +39957,7 @@ require(['vs/editor/editor.main'], function () {
             const _more = _ref.length > _lim ? `<li>and ${_ref.length - _lim} more</li>` : '';
             const _hidden = _prog.filter(x => x.disguised).length;
             _refEl.innerHTML =
-              `<div class="sd-exec-warn-head">&#9888; ${_parts.join(' and ')} `
+              `<div class="sd-exec-warn-head">&#9888; ${_parts.join(' and ').replace(/^./, (c) => c.toUpperCase())} `
               + `${_ref.length === 1 ? 'was' : 'were'} left out of this import.</div>`
               + `<ul class="sd-exec-warn-list">${_rows}${_more}</ul>`
               // The second sentence must match WHAT WAS ACTUALLY REFUSED. A macro-only
@@ -40790,6 +40847,7 @@ require(['vs/editor/editor.main'], function () {
           }
         });
         const failures = [];
+        const createdNames = [];   // [B-795] the fonts this import made, as named in the library
         for (let i = 0; i < picks.length; i++) {
           const pick = picks[i];
           if (_sfImportEls.createLabel) _sfImportEls.createLabel.textContent = `Adding ${pick.name} (${i + 1} of ${picks.length})…`;
@@ -40824,7 +40882,8 @@ require(['vs/editor/editor.main'], function () {
             },
           });
           if (!res || !res.ok) failures.push({ name: pick.name, error: (res && res.error) || 'unknown error' });
-          else if (pick.image) {
+          else createdNames.push(res.name || pick.name);
+          if (res && res.ok && pick.image) {
             // The row's font image, now that the font has a folder: the font window's Paste path.
             const fontName = res.name || pick.name;
             try {
@@ -40925,6 +40984,9 @@ require(['vs/editor/editor.main'], function () {
             compressedBytes: closeoutArchiveBytes,
           }) : '';
           if (_sizeLine) parts.push(_sizeLine);
+          // [B-795] The styles that came with the fonts it made, settled before the close-out shows.
+          const _styleLine = createdNames.length ? await window._sfOfferImportedStyles?.(createdNames) : '';
+          if (_styleLine) parts.push(esc(_styleLine));
           // Restored customized fonts, named ([B-311]). "This zip" is safe as
           // the noun: a sidecar only ever arrives inside a zip export.
           // "also" only when a stock sentence came first; a customized-only
@@ -57084,27 +57146,37 @@ require(['vs/editor/editor.main'], function () {
         window._sfEntriesCache = _sfAllEntries;
       };
       // After an Add: make it the Last used style? A remembered choice, so a style can be added now and
-      // used later (his, 2026-10-28: "I might want to add some but not use them... yet"). Never / Skip /
-      // Use / Always use, and the X is Skip. The question names what it would replace.
-      const _sfOfferPairFonts = async (fontNames, styleName) => {
-        const todo = fontNames.filter(n => {
-          const e = _sfAllEntries.find(x => x.name === n);
-          return ((e && e.meta && e.meta.linkedStyleLibraryEntry) || '') !== styleName;
-        });
-        if (!todo.length) return;
+      // used later. Never / Skip / Use / Always use, and the X is Skip. The question names what it would
+      // replace. `pairs` is [{ font, style }]: one style for a font (or a source's fonts), or each font an
+      // import brought a style with, asked once. Resolves to the pairs that were made. [B-795]
+      const _sfOfferPairs = async (pairs) => {
+        const curOf = (n) => ((_sfAllEntries.find(x => x.name === n) || {}).meta || {}).linkedStyleLibraryEntry || '';
+        const todo = pairs.filter(p => curOf(p.font) !== p.style);
+        if (!todo.length) return [];
         const remembered = await _jmtRememberedChoice('fontStyleAlwaysUse');
-        if (remembered === 'never') return;
+        if (remembered === 'never') return [];
         if (remembered !== 'always') {
-          const current = todo.map(n => ((_sfAllEntries.find(x => x.name === n) || {}).meta || {}).linkedStyleLibraryEntry || '')
-            .filter(Boolean);
-          const who = todo.length === 1 ? `<strong>${_sfEscape(todo[0])}</strong>` : `the ${todo.length} fonts made from this source`;
-          const replaces = !current.length ? ''
-            : todo.length === 1 ? ` It replaces <strong>${_sfEscape(current[0])}</strong>.`
-            : ` It replaces the Last used style on ${current.length} of them.`;
+          const current = todo.map(p => curOf(p.font)).filter(Boolean);
+          const styles = [...new Set(todo.map(p => p.style))];
+          let title, messageHtml;
+          if (styles.length === 1) {
+            const who = todo.length === 1 ? `<strong>${_sfEscape(todo[0].font)}</strong>` : `the ${todo.length} fonts made from this source`;
+            const replaces = !current.length ? ''
+              : todo.length === 1 ? ` It replaces <strong>${_sfEscape(current[0])}</strong>.`
+              : ` It replaces the Last used style on ${current.length} of them.`;
+            title = 'Use it as the Last used style?';
+            messageHtml = `<strong>${_sfEscape(styles[0])}</strong> is in the Style Library. Make it the Last used style for ${who}, `
+              + `so adding ${todo.length === 1 ? 'the font' : 'them'} to a preset brings it along?${replaces}`;
+          } else {
+            // A style named for its font is named once.
+            const rows = todo.map(p => `<strong>${_sfEscape(p.style)}</strong>${p.style === p.font ? '' : ` for ${_sfEscape(p.font)}`}`);
+            title = 'Use them as the Last used styles?';
+            messageHtml = `Make each style the Last used style for the font it came with, so adding the font to a preset `
+              + `brings it along? ${_sfJoinAnd(rows)}.`
+              + (current.length ? ` It replaces the Last used style on ${current.length} of them.` : '');
+          }
           const choice = await promptConfirm({
-            title: 'Use it as the Last used style?',
-            messageHtml: `<strong>${_sfEscape(styleName)}</strong> is in the Style Library. Make it the Last used style for ${who}, `
-              + `so adding ${todo.length === 1 ? 'the font' : 'them'} to a preset brings it along?${replaces}`,
+            title, messageHtml,
             leadText: 'Never use',
             cancelText: 'Skip',
             middleText: 'Use',
@@ -57112,11 +57184,19 @@ require(['vs/editor/editor.main'], function () {
             closeX: true,
           });
           if (choice === 'lead') { try { await window.electronAPI.setSetting('fontStyleAlwaysUse', 'never'); } catch {} }
-          if (choice !== 'middle' && choice !== 'confirm') return;
+          if (choice !== 'middle' && choice !== 'confirm') return [];
           if (choice === 'confirm') { try { await window.electronAPI.setSetting('fontStyleAlwaysUse', 'always'); } catch {} }
         }
-        await _sfPairFontsWithStyle(todo, styleName);
+        for (const style of new Set(todo.map(p => p.style))) {
+          await _sfPairFontsWithStyle(todo.filter(p => p.style === style).map(p => p.font), style);
+        }
+        return todo;
       };
+      const _sfOfferPairFonts = (fontNames, styleName) => _sfOfferPairs(fontNames.map(font => ({ font, style: styleName })));
+      // "A, B, and C", for a list already escaped.
+      const _sfJoinAnd = (items) => items.length <= 1 ? (items[0] || '')
+        : items.length === 2 ? `${items[0]} and ${items[1]}`
+        : `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
       // [B-743] A style just added from a font that a preset in the open config uses goes onto that
       // preset's blade 1. Black (the app's placeholder) is filled straight away, as it would have been
       // had the style been the font's Last used style before the font went into the preset; a blade 1
@@ -57133,46 +57213,184 @@ require(['vs/editor/editor.main'], function () {
         }));
         return out;
       };
-      const _sfPutNewStyleOnPresets = async (ctx, styleName) => {
-        if (!ctx || !ctx.knownFont || !styleName) return;
+      // `items` is [{ fonts, style }]: each style with the fonts it came with. The swap is asked once,
+      // for every preset it would change; no remembered choice ever answers it. [B-795]
+      const _sfPutNewStylesOnPresets = async (items) => {
         if (!_stylesLinked) return;   // the name could not compile in this config [B-210]
         const lib = (typeof window._getLibraryStyles === 'function') ? window._getLibraryStyles() : [];
-        if (!lib.includes(styleName)) return;
-        const expr = _jmtStyleSlotExpr(styleName);
+        items = (items || []).filter(it => it && it.style && it.fonts && it.fonts.length && lib.includes(it.style));
+        if (!items.length) return;
         const slotOf = (x) => x.p.styles && x.p.styles[0];
         const isFill = (x) => { const s = slotOf(x); return !!(s && s.startLine && _jmtIsPlaceholderStyleExpr(s.expr)); };
-        // A slot's expr is what sits inside StylePtr<...>, so this style there reads Name or Name<...>.
-        const isThis = (e) => { const t = String(e || '').trim(); return t === styleName || t.startsWith(styleName + '<'); };
+        // A slot's expr is what sits inside StylePtr<...>, so the style there reads Name or Name<...>.
+        const isThis = (e, style) => { const t = String(e || '').trim(); return t === style || t.startsWith(style + '<'); };
         const isSwap = (x) => { const s = slotOf(x); const e = String((s && s.expr) || '').trim();
-          return !!(s && s.startLine && e && !_jmtIsPlaceholderStyleExpr(e) && !isThis(e)); };
-        const hits = _sfPresetsUsingFonts(ctx.fonts);
-        const swaps = hits.filter(isSwap);
+          return !!(s && s.startLine && e && !_jmtIsPlaceholderStyleExpr(e) && !isThis(e, x.style)); };
+        // Each preset using one of the fonts, with the style its font came with (the first, when it uses two).
+        const hitsNow = () => {
+          const out = [], seen = new Set();
+          for (const it of items) for (const x of _sfPresetsUsingFonts(it.fonts)) {
+            const k = `${x.ai}:${x.pi}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            out.push({ ...x, style: it.style });
+          }
+          return out;
+        };
+        const swaps = hitsNow().filter(isSwap);
         let swapOk = false;
         if (swaps.length) {
           const label = (x) => `<strong>${_sfEscape(x.p.displayName || x.p.font || `Preset ${x.pi + 1}`)}</strong>`;
           const list = swaps.length === 1 ? label(swaps[0])
             : swaps.slice(0, -1).map(label).join(', ') + `${swaps.length > 2 ? ',' : ''} and ${label(swaps[swaps.length - 1])}`;
+          const styles = [...new Set(swaps.map(x => x.style))];
+          const fontWord = styles.length === 1 ? 'this font' : 'these fonts';
           const choice = await promptConfirm({
-            title: `Update the ${swaps.length === 1 ? 'preset' : 'presets'} using this font?`,
-            messageHtml: `The ${list} ${swaps.length === 1 ? 'preset uses' : 'presets use'} this font in the open config. `
-              + `Replace blade 1's style with the <strong>${_sfEscape(styleName)}</strong> style?`,
+            title: `Update the ${swaps.length === 1 ? 'preset' : 'presets'} using ${fontWord}?`,
+            messageHtml: `The ${list} ${swaps.length === 1 ? 'preset uses' : 'presets use'} ${fontWord} in the open config. `
+              + (styles.length === 1
+                ? `Replace blade 1's style with the <strong>${_sfEscape(styles[0])}</strong> style?`
+                : `Replace blade 1's style on each with the style its font came with?`),
             cancelText: 'Keep the current style',
             confirmText: 'Replace', confirmKind: 'primary',
             closeX: true,
           });
-          swapOk = choice === 'confirm';
+          swapOk = choice === true;   // two buttons: true is Replace
         }
         // Read the config again: it may have changed while the question was up.
         const edits = [];
-        for (const x of _sfPresetsUsingFonts(ctx.fonts)) {
+        for (const x of hitsNow()) {
           if (!(isFill(x) || (swapOk && isSwap(x)))) continue;
           const s = slotOf(x);
           edits.push({ range: { startLineNumber: s.startLine, startColumn: s.startCol + 1,
-            endLineNumber: s.endLine, endColumn: s.endCol + 1 }, text: expr });
+            endLineNumber: s.endLine, endColumn: s.endCol + 1 }, text: _jmtStyleSlotExpr(x.style) });
         }
         if (!edits.length) return;
         window._atomicEdit(editor, 'font-style-to-preset', edits);
         if (typeof _scheduleRebuild === 'function') _scheduleRebuild();
+      };
+      const _sfPutNewStyleOnPresets = async (ctx, styleName) => {
+        if (!ctx || !ctx.knownFont || !styleName) return;
+        await _sfPutNewStylesOnPresets([{ fonts: ctx.fonts, style: styleName }]);
+      };
+      // [B-795] The styles that came with the fonts an import just made: asked once (or by the remembered
+      // choice), added straight in as Add Style would fill them, then the Last used style and the open
+      // config's presets as one batch. A style file in the font's own folder only; a config is not one, and
+      // a style already in the library is not added again. Resolves to the line for the import's summary,
+      // '' when nothing was added. Never throws: the import is done whatever happens here.
+      window._sfOfferImportedStyles = async (fontNames) => {
+        try {
+          if (!_stylesFileImported || !Array.isArray(fontNames) || !fontNames.length) return '';
+          try {
+            const er = await window.electronAPI.listEntries();
+            if (er && er.ok && Array.isArray(er.entries)) { _sfAllEntries = er.entries; window._sfEntriesCache = er.entries; }
+          } catch {}
+          try {
+            const sr = await window.electronAPI.listSources();
+            if (sr && sr.ok && Array.isArray(sr.sources)) {
+              _sfAllSourcesByUuid = {};
+              for (const s of sr.sources) _sfAllSourcesByUuid[s.uuid] = s;
+            }
+          } catch {}
+          const found = [];
+          const inLibrary = [];   // [{ font, style }]: a style that came with the font and is already in the library
+          const seen = new Map();   // style code -> its entry in found
+          for (const font of [...new Set(fontNames)]) {
+            const e = _sfAllEntries.find(x => x.name === font);
+            if (!e) continue;
+            let docs = [];
+            try { const dr = await window.electronAPI.listEntryDocs({ name: font }); docs = (dr && dr.ok && dr.docs) || []; } catch {}
+            for (const d of docs) {
+              if (!_sfIsTextReadable(d.fileName) || (d.size || 0) > 512 * 1024) continue;
+              let text = '';
+              try {
+                const r = await window.electronAPI.readEntryDocBytes({ name: font, path: d.fileName });
+                if (!r || !r.ok) continue;
+                text = _sfDecodeBytes(Uint8Array.from(r.bytes || []));
+              } catch { continue; }
+              if (/\.rtf$/i.test(d.fileName)) text = _sfStripRtf(text);
+              if (/(CONFIG_TOP|proffieboard_v\d|#include\s+"proffieboard)/i.test(text)) continue;   // a config
+              const styles = _findFileStyles(text);
+              const m = e.meta || {};
+              const sm = (m.sourceUuid && _sfAllSourcesByUuid[m.sourceUuid] && _sfAllSourcesByUuid[m.sourceUuid].meta) || {};
+              styles.forEach((s, i) => {
+                const key = _styleCodeKey(s.parsed.expr);
+                if (!key) return;
+                // Already in the library: nothing to add, and the font can still use it.
+                const have = _libraryStyleWithCode(s.parsed.expr);
+                if (have) { inLibrary.push({ font, style: have }); return; }
+                // The same style from another font of this import: added once, used by both.
+                if (seen.has(key)) { seen.get(key).alsoFonts.push(font); return; }
+                const f = { font, alsoFonts: [], form: _fontStyleForm(s.parsed, { fontName: font, creator: m.author || sm.vendor || '',
+                  link: m.linkUrl || sm.linkUrl || '', tags: m.tags || [], fileName: d.fileName,
+                  copyright: _fileCopyrightLines(text), fileLabel: `the ${font} font's ${d.fileName}` }, i, styles.length) };
+                seen.set(key, f);
+                found.push(f);
+              });
+            }
+          }
+          if (!found.length && !inLibrary.length) return '';
+          const added = [];
+          const fontsWith = [...new Set(found.flatMap(f => [f.font, ...f.alsoFonts]))];
+          const remembered = found.length ? await _jmtRememberedChoice('fontStyleAlwaysAdd') : 'never';
+          let addOk = remembered === 'always';
+          if (found.length && remembered !== 'always' && remembered !== 'never') {
+            const who = _sfJoinAnd(fontsWith.map(n => `<strong>${_sfEscape(n)}</strong>`));
+            const what = found.length === 1 ? 'a style' : `${found.length} styles`;
+            const choice = await promptConfirm({
+              title: found.length === 1 ? 'Add included style?' : 'Add included styles?',
+              messageHtml: `${who} came with ${what} that ${found.length === 1 ? 'is' : 'are'} not in your Style Library. `
+                + `Add ${found.length === 1 ? 'it' : 'them'}?`,
+              leadText: 'Never add',
+              cancelText: 'Not now',
+              middleText: 'Add',
+              confirmText: 'Always add', confirmKind: 'primary',
+              closeX: true,
+            });
+            if (choice === 'lead') { try { await window.electronAPI.setSetting('fontStyleAlwaysAdd', 'never'); } catch {} }
+            if (choice === 'confirm') { try { await window.electronAPI.setSetting('fontStyleAlwaysAdd', 'always'); } catch {} }
+            addOk = choice === 'middle' || choice === 'confirm';
+          }
+          if (addOk) {
+            // Straight in, each named and filled as Add Style fills it; a taken name gets the next number.
+            const libText = _stylesEditorInstance ? _stylesEditorInstance.getValue() : ((await window.electronAPI.readStylesFile()) || '');
+            const taken = new Set(_parseStyleEntries(libText).map(x => x.name));
+            let blocks = '';
+            for (const f of found) {
+              let name = f.form.name;
+              if (!name || _styleNameError(name)) continue;
+              if (taken.has(name)) { let n = 2; while (taken.has(`${name}_${n}`)) n++; name = `${name}_${n}`; }
+              taken.add(name);
+              blocks += _buildStyleBlock(name, f.form.expr, f.form.source, f.form.tags, f.form.url, f.form.notes,
+                f.form.creator, f.form.osVersion);
+              for (const font of [f.font, ...f.alsoFonts]) added.push({ font, style: name });
+            }
+            if (blocks) await _addMergedStyles(blocks, 'add styles from an import', { save: true });
+          }
+          // A font's first style is the one it is paired with: the first one added, else the first the
+          // library already had.
+          const firsts = [];
+          for (const a of [...added, ...inLibrary]) if (!firsts.some(x => x.font === a.font)) firsts.push(a);
+          if (!firsts.length) return '';
+          const paired = await _sfOfferPairs(firsts);
+          await _sfPutNewStylesOnPresets(firsts.map(a => ({ fonts: [a.font], style: a.style })));
+          const parts = [];
+          const addedNames = [...new Set(added.map(a => a.style))];
+          if (addedNames.length) {
+            parts.push(`Added ${addedNames.length === 1 ? 'a style' : `${addedNames.length} styles`} to the Style Library: `
+              + `${_sfJoinAnd(addedNames)}.`);
+          }
+          if (paired.length) {
+            parts.push(paired.length === 1
+              ? `${paired[0].font} now uses ${paired[0].style} as its Last used style.`
+              : `${paired.length} fonts now use their style as their Last used style: `
+                + `${_sfJoinAnd(paired.map(p => p.style === p.font ? p.font : `${p.font} (${p.style})`))}.`);
+          }
+          return parts.join(' ');
+        } catch (err) {
+          console.warn('[B-795] styles from an import:', err);
+          return '';
+        }
       };
       _sfDocViewerEls.stylePick?.addEventListener('change', _sfSyncDocAddLabel);
       // Use as Last used style: the click is the answer, so no question; the fonts not using it yet.

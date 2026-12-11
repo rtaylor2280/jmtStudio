@@ -1151,6 +1151,8 @@ async function copyFolderRecursive(srcDir, destDir, onFile, opts) {
     const srcPath = path.join(srcDir, e.name);
     const destPath = path.join(destDir, e.name);
     if (e.isDirectory()) {
+      // A folder that is a font of its own is left out of this one. [B-793]
+      if (opts && opts.skipDirs && opts.skipDirs.has(path.resolve(srcPath).toLowerCase())) continue;
       await copyFolderRecursive(srcPath, destPath, onFile, opts);
     } else if (e.isFile()) {
       let linked = false;
@@ -2485,6 +2487,9 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
         if (onProgress) onProgress({ fileCount, totalBytes, currentFile: path.basename(srcDir) });
         return { fileCount, totalBytes };
       }
+      // `opts.exclude`: source-relative folders inside this one that are fonts of their own. [B-793]
+      const _skip = Array.isArray(opts && opts.exclude) && opts.exclude.length
+        ? new Set(opts.exclude.map(p => path.resolve(folderRoot, _normalizeSubPath(p)).toLowerCase())) : null;
       await copyFolderRecursive(srcDir, destDir, (srcFile) => {
         // THE PER-FILE CHECK LIVES HERE, not at the function entry where it started - see the
         // note up top. This callback fires once per file, which is exactly the granularity the
@@ -2493,7 +2498,7 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
         fileCount++;
         try { totalBytes += fs.statSync(srcFile).size; } catch {}
         if (onProgress) onProgress({ fileCount, totalBytes, currentFile: path.relative(srcDir, srcFile) });
-      }, opts);
+      }, _skip ? { ...opts, skipDirs: _skip } : opts);
       return { fileCount, totalBytes };
     },
 

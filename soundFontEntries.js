@@ -505,7 +505,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
       // the option is a request, not a requirement.
       result = await source.extractTo(candidate.path || '', entryDir, (p) => {
         emit('extracting', p);
-      }, { link: true });
+      }, { link: true, exclude: Array.isArray(candidate.excludeDirs) ? candidate.excludeDirs : [] });   // [B-793]
     }
 
     // Tags array. When the caller supplies metadata.tags, that wins (the
