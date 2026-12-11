@@ -78,6 +78,18 @@ let _handled = false;
 function _serveFonts(ses) {
   if (_handled) return;
   _handled = true;
+  // A GIF recorded in the viewer is saved where the person picks, starting in Downloads with the
+  // name the viewer gave it. [B-790]
+  ses.on('will-download', (_e, item) => {
+    try {
+      const { app } = require('electron');
+      item.setSaveDialogOptions({
+        title: 'Save the GIF',
+        defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
+        filters: [{ name: 'GIF image', extensions: ['gif'] }],
+      });
+    } catch {}
+  });
   ses.protocol.handle(SCHEME, async (req) => {
     const headers = { 'Access-Control-Allow-Origin': '*' };
     let u;
