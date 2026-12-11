@@ -1254,6 +1254,7 @@ ipcMain.handle('toolchain:flash', async (_, { port, fqbn, expectedSN, sourceDir,
     buildPkgHash: (record && record.buildPkgHash) || null, usb: (record && record.usb) || null,
     flashId: entry ? entry.id : null, firmwareSha256: entry ? entry.firmwareSha256 : null,
     needsDfuDriver: !!result.needsDfuDriver, wrongBoard: !!result.wrongBoard, retriable: !!result.retriable,
+    boardMismatch: result.boardMismatch || null,
     appVersion: app.getVersion(), log: tail,
   });
 
@@ -9804,7 +9805,7 @@ ipcMain.handle('webusb:fix',   async (_e, serial) => {
   return r;
 });
 
-ipcMain.handle('dfu:flash', async (_e, { sourceDir, serial = null, record = null } = {}) => {
+ipcMain.handle('dfu:flash', async (_e, { sourceDir, serial = null, record = null, fqbn = null } = {}) => {
   const _log = makeLogger();
   const tail = [];
   const log = (line, isError) => { tail.push((isError ? '! ' : '') + line); if (tail.length > 60) tail.shift(); return _log(line, isError); };
@@ -9818,11 +9819,12 @@ ipcMain.handle('dfu:flash', async (_e, { sourceDir, serial = null, record = null
   // [B-661] WHERE THE BUILD IS, same as toolchain:flash (B-216). Without it a bootloader flash
   // read the fresh-compile folder: 'No .elf file found' after a cache restore, or worse, an
   // older build that happened to be sitting there, flashed and reported as success.
-  const result = await toolchain.flashDFU(log, sourceDir, serial);
+  const result = await toolchain.flashDFU(log, sourceDir, serial, { fqbn });
   // [B-543] Recorded and logged under the serial dfu-util reported before the flash.
   const entry = result.ok && serial ? _recordFlash(serial, null, record) : null;
   if (serial) boardForensics.logEvent(app.getPath('userData'), serial, 'flash', {
     mode: 'bootloader', ok: !!result.ok, error: result.ok ? null : (result.error || null), fromCache: !!sourceDir,
+    boardMismatch: result.boardMismatch || null,
     durationMs: Date.now() - t0, configName: (record && record.configName) || null,
     configHash: (record && record.configHash) || null, buildPkgHash: (record && record.buildPkgHash) || null,
     usb: (record && record.usb) || null, flashId: entry ? entry.id : null,

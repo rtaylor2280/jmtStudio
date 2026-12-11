@@ -1116,4 +1116,5 @@ module.exports = {
   querySerial, capture, restore,
   boardDir, readBoard, boardSummary, boardRecords, setOfferDeclined, presetText,
   recordFlash, putBlob, getBlob, flashFirmware, adoptIntoStore, firmwareStamp, sameStamp, buildStamp, logEvent, readEvents, dfuSerials, dfuFirmwareStamp,
+  dfuList, leaveBootloader,
 };

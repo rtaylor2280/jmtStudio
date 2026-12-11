@@ -263,7 +263,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // ── DFU ──────────────────────────────────────────────
   detectDFU:    () => invoke('dfu:detect'),
-  flashDFU:     (sourceDir, serial, record) => invoke('dfu:flash', { sourceDir, serial, record }),
+  flashDFU:     (sourceDir, serial, record, fqbn) => invoke('dfu:flash', { sourceDir, serial, record, fqbn }),
   ensureDfuDriver:   () => invoke('dfu:ensureDriver'),
   checkWebUsb:       (serial) => invoke('webusb:check', serial),
   fixWebUsb:         (serial) => invoke('webusb:fix', serial),
