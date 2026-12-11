@@ -48,7 +48,7 @@ using NeedsSpeed = Layers<Stripes<SPEED,100,Red,Blue>>;
 using UsesGlow = Layers<Glow,InOutTrL<TrWipe<300>,TrWipeIn<500>>>;
 `;
 const out = { opened: null, errors: [] };
-const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null; let _styleIdx = null;
+const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null; let _styleIdx = null; let _stylesEditorFilled = true;
   ${consts.join('\n')}
   ${names.map((n) => (n === '_testStyle' ? 'async ' : '') + fn(n)).join('\n')}
   return { forEditor: _independentStyle, test: _testStyle };`)(LIB,
