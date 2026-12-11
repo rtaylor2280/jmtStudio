@@ -21714,6 +21714,7 @@ async function _activateStylesLibrary(content, { showTab = true } = {}) {
   if (showTab) switchTab('styles');
   if (_stylesEditorInstance) {
     _stylesEditorInstance.setValue(content);
+    _stylesEditorFilled = true;
     _stylesUndoReset();
     _setStylesDirty(false);
     _brokenStyleNames.clear();
@@ -23560,6 +23561,7 @@ async function _loadStylesFile() {
   if (_stylesEditorInstance) {
     _stylesEditorInstance.setValue(content);
     _stylesEditorInstance.setScrollPosition({ scrollTop: 0 });
+    _stylesEditorFilled = true;
   }
   _setStylesDirty(didNormalize);
   if (didNormalize && fixes.length) {
@@ -24067,13 +24069,17 @@ function _getHelperTemplateParams(helperName) {
 // the text: an edit to the styles makes a new index, and each answer is worked out again the first
 // time it is asked for.
 let _styleIdx = null;
+// The Style Library editor is created empty and its text read in a moment later; until then the
+// library is read from the file's copy, so nothing that reads it sees an empty library. [B-789]
+let _stylesEditorFilled = false;
 function _styleIndex() {
   // A styles editor is read by its model's version; plain text, by the text itself.
-  const model = _stylesEditorInstance?.getModel?.() || null;
+  const editorReady = _stylesEditorInstance && _stylesEditorFilled;
+  const model = (editorReady && _stylesEditorInstance.getModel?.()) || null;
   const key = model ? `${model.id}:${model.getVersionId()}` : null;
   if (_styleIdx && model && _styleIdx.key === key) return _styleIdx;
   const text = model ? model.getValue()
-    : (_stylesEditorInstance ? _stylesEditorInstance.getValue() : (_silentStylesText || ''));
+    : (editorReady ? _stylesEditorInstance.getValue() : (_silentStylesText || ''));
   if (_styleIdx && !model && _styleIdx.key === null && _styleIdx.text === text) return _styleIdx;
   const at = new Map();
   const re = /\busing\s+(\w+)\s*=/g;
