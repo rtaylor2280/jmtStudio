@@ -57161,7 +57161,7 @@ require(['vs/editor/editor.main'], function () {
             confirmText: 'Replace', confirmKind: 'primary',
             closeX: true,
           });
-          swapOk = choice === 'confirm';
+          swapOk = choice === true;   // two buttons: true is Replace
         }
         // Read the config again: it may have changed while the question was up.
         const edits = [];
