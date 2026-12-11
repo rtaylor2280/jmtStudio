@@ -7018,13 +7018,23 @@ ipcMain.handle('linkCapture:close', () => {
 // ── The style viewer [B-785] ──
 // Every Test Style opens the style in the Proffie Style Viewer window, with the font's sounds when
 // the door knows the font and the library has it.
-ipcMain.handle('styleViewer:open', async (_event, { style, font } = {}) => {
+ipcMain.handle('styleViewer:open', async (_event, { style, font, presets, newFont, track } = {}) => {
   if (!style || typeof style !== 'string') return { ok: false };
   return require('./styleViewer').open({
-    parent: win, style, font: typeof font === 'string' ? font : '',
+    parent: win, style, font: typeof font === 'string' ? font : '', presets: !!presets, newFont: !!newFont, track: typeof track === 'string' ? track : '',
     libraryRoot: require('./soundFontEntries').entriesRoot(app.getPath('userData')),
     background: '#000000', icon: WINDOW_ICON,
   });
+});
+// The viewer's page says it can take a preset step in place. [B-787]
+ipcMain.on('styleViewer:canSwap', (event) => { require('./styleViewer').markCanSwap(event.sender); });
+ipcMain.on('styleViewer:helpOpen', (event, open) => { require('./styleViewer').setHelpOpen(event.sender, open); });
+ipcMain.on('styleViewer:canRetract', (event) => { require('./styleViewer').markCanRetract(event.sender); });
+ipcMain.on('styleViewer:closeNow', (event) => { require('./styleViewer').closeNow(event.sender); });
+// The viewer asks for the next or previous preset; the app window answers by opening it. [B-787]
+ipcMain.on('styleViewer:step', (event, dir) => {
+  if (!require('./styleViewer').isViewer(event.sender)) return;
+  try { if (win && !win.isDestroyed()) win.webContents.send('styleViewer:step', dir === -1 ? -1 : 1); } catch {}
 });
 
 // ── A style builder in the in-app browser [B-756] ──

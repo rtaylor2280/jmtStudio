@@ -55,7 +55,7 @@ const names = ['_jmtStyleSlotExpr', '_libraryStyleUse', '_getHelperTemplateParam
   '_styleIndexed', '_templateParamsBefore', '_wrapperInnerIndex'];
 const missing = names.filter(n => !fn(n));
 ok('the functions are found', !missing.length, missing.join(', '));
-const env = new Function('LIB', `let _stylesEditorInstance = null; let _silentStylesText = LIB; let _styleIdx = null;
+const env = new Function('LIB', `let _stylesEditorInstance = null; let _silentStylesText = LIB; let _styleIdx = null; let _stylesEditorFilled = true;
   ${names.map(fn).join('\n')}
   return { use: _libraryStyleUse, slot: _jmtStyleSlotExpr };`)(LIB);
 

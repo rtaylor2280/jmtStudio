@@ -78,6 +78,18 @@ let _handled = false;
 function _serveFonts(ses) {
   if (_handled) return;
   _handled = true;
+  // A GIF recorded in the viewer is saved where the person picks, starting in Downloads with the
+  // name the viewer gave it. [B-790]
+  ses.on('will-download', (_e, item) => {
+    try {
+      const { app } = require('electron');
+      item.setSaveDialogOptions({
+        title: 'Save the GIF',
+        defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
+        filters: [{ name: 'GIF image', extensions: ['gif'] }],
+      });
+    } catch {}
+  });
   ses.protocol.handle(SCHEME, async (req) => {
     const headers = { 'Access-Control-Allow-Origin': '*' };
     let u;
@@ -101,8 +113,10 @@ function _serveFonts(ses) {
 }
 
 // Opens (or reuses) the viewer window with `style`, and `font` when given and in the library.
-// `parent` is the app window, `libraryRoot` the sound font library folder.
-async function open({ parent, style, font, libraryRoot, background, icon }) {
+// `parent` is the app window, `libraryRoot` the sound font library folder. `presets`: opened from a
+// preset, so the viewer's keys can step through the presets; `newFont`: stepped to from another
+// preset, so the viewer plays the font's font sound and does not ignite. [B-787]
+async function open({ parent, style, font, libraryRoot, background, icon, presets, newFont, track }) {
   const { BrowserWindow, session, shell, screen } = require('electron');
   const ses = session.fromPartition(PARTITION);
   _serveFonts(ses);
@@ -115,11 +129,25 @@ async function open({ parent, style, font, libraryRoot, background, icon }) {
     fontBase = `${SCHEME}://${token}/`;
   }
   const url = VIEWER_URL + '?S=' + encodeURIComponent(String(style || ''))
-    + (fontBase ? '&font=' + encodeURIComponent(fontBase) : '');
+    + (fontBase ? '&font=' + encodeURIComponent(fontBase) : '')
+    + (presets ? '&presets=1' : '') + (newFont ? '&newfont=1' : '')
+    + (trackInFont(dir, track) ? '&track=' + encodeURIComponent(trackInFont(dir, track)) : '');
   // The window's title names the font that is playing, and that it plays from this computer.
   const title = 'Proffie Style Viewer' + (dir ? ' - ' + path.basename(dir) + ' (played from this computer)' : '');
 
+  // The app dims behind the viewer while it is open. [B-787]
+  const tellApp = (open) => { try { if (parent && !parent.isDestroyed()) parent.webContents.send('styleViewer:state', { open }); } catch {} };
+  // A preset step goes to the open page in place when it can take one: the hilt and the picture
+  // stay up, and only the style and the font change.
+  if (newFont && _win && !_win.isDestroyed() && _canSwap) {
+    tellApp(true);
+    _win.setTitle(title);
+    _win.webContents.send('styleViewer:swap', { style: String(style || ''), font: fontBase, track: trackInFont(dir, track) });
+    return { ok: true, font: dir ? path.basename(dir) : '', swapped: true };
+  }
   if (_win && !_win.isDestroyed()) {
+    tellApp(true);
+    _canSwap = false;
     _win.setTitle(title);
     await _win.loadURL(url).catch(() => {});
     _win.show();
@@ -141,6 +169,7 @@ async function open({ parent, style, font, libraryRoot, background, icon }) {
     autoHideMenuBar: true, ...(icon || {}), backgroundColor: background || '#000000',
     webPreferences: {
       partition: PARTITION, sandbox: true, contextIsolation: true,
+      preload: path.join(__dirname, 'styleViewerPreload.js'),
       // The font's sounds play as the page opens, with no click first.
       autoplayPolicy: 'no-user-gesture-required',
     },
@@ -149,7 +178,22 @@ async function open({ parent, style, font, libraryRoot, background, icon }) {
   // It only shows a style, so the app stays usable behind it (a click there closes it, below); it
   // stays out of the taskbar, and the app comes forward when it closes.
   try { bw.setSkipTaskbar(true); } catch {}
-  bw.on('close', () => { try { if (parent && !parent.isDestroyed()) parent.focus(); } catch {} });
+  // The window's X retracts a lit blade first and closes when the retraction ends; Escape and a
+  // click back on the app close it at once (closeAtOnce). A page that cannot retract, or a
+  // retraction that never reports back, closes it at once. [B-791]
+  let atOnce = false, retracting = false;
+  const closeAtOnce = () => { atOnce = true; if (!bw.isDestroyed()) bw.close(); };
+  bw._closeAtOnce = closeAtOnce;
+  bw.on('close', (ev) => {
+    if (!atOnce && !retracting && _canRetract && !_appQuitting && !(parent && parent.isDestroyed())) {
+      ev.preventDefault();
+      retracting = true;
+      bw.webContents.send('styleViewer:retract');
+      setTimeout(closeAtOnce, 4000);
+      return;
+    }
+    try { if (parent && !parent.isDestroyed()) parent.focus(); } catch {}
+  });
   bw.on('page-title-updated', (ev) => ev.preventDefault());
   // Links on the page (the credit line) open in the browser; the window stays on the viewer.
   const viewerOrigin = new URL(VIEWER_URL).origin;
@@ -166,16 +210,23 @@ async function open({ parent, style, font, libraryRoot, background, icon }) {
   });
   // Dismissed as the app's dialogs are: Escape, or a click back on the app's window. Another
   // program coming forward (a link opening in the browser) leaves it open.
+  // With the help sheet open, Escape closes the sheet first. [B-787]
   bw.webContents.on('before-input-event', (ev, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape') { ev.preventDefault(); bw.close(); }
+    if (input.type !== 'keyDown' || input.key !== 'Escape') return;
+    ev.preventDefault();
+    if (_helpOpen) { _helpOpen = false; bw.webContents.send('styleViewer:closeHelp'); return; }
+    closeAtOnce();
   });
+  bw.webContents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { _helpOpen = false; _canRetract = false; } });
   // When it loses focus, the window that has it now decides: the app's closes it.
   bw.on('blur', () => {
     setTimeout(() => {
-      if (!bw.isDestroyed() && parent && BrowserWindow.getFocusedWindow() === parent) bw.close();
+      if (!bw.isDestroyed() && parent && BrowserWindow.getFocusedWindow() === parent) closeAtOnce();
     }, 0);
   });
-  bw.on('closed', () => { if (_win === bw) _win = null; _fonts.clear(); });
+  bw.on('closed', () => { if (_win === bw) _win = null; _canSwap = false; _canRetract = false; _fonts.clear(); tellApp(false); });
+  _canSwap = false;
+  tellApp(true);
   await bw.loadURL(url).catch(() => {});
   return { ok: true, font: dir ? path.basename(dir) : '' };
 }
@@ -188,4 +239,31 @@ function registerScheme(protocol) {
   }]);
 }
 
-module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, VIEWER_URL };
+// A preset's track (a path from the card's top, "OldGlory/tracks/x.wav") as a path inside the
+// font folder ("tracks/x.wav"), or '' when it is not in that folder. [B-787]
+function trackInFont(dir, track) {
+  if (!dir || !track) return '';
+  const parts = String(track).replace(/\\/g, '/').split('/').filter(Boolean);
+  if (parts.length < 2 || parts.includes('..') || parts[0].toLowerCase() !== path.basename(dir).toLowerCase()) return '';
+  return parts.slice(1).join('/');
+}
+
+// Set when the page loaded in the viewer window says it takes a swap (styleViewerPreload.js).
+let _canSwap = false;
+// Whether the page's help sheet is open, as the page last said.
+let _helpOpen = false;
+// Set when the page says it can retract the blade before the window closes. [B-791]
+let _canRetract = false;
+function markCanRetract(webContents) { if (isViewer(webContents)) _canRetract = true; }
+// The page's retraction has ended: the window closes now.
+function closeNow(webContents) { if (isViewer(webContents) && _win._closeAtOnce) _win._closeAtOnce(); }
+// While the app quits, the viewer closes at once.
+let _appQuitting = false;
+try { require('electron').app.on('before-quit', () => { _appQuitting = true; }); } catch {}
+function setHelpOpen(webContents, open) { if (isViewer(webContents)) _helpOpen = !!open; }
+function markCanSwap(webContents) { if (isViewer(webContents)) _canSwap = true; }
+
+// True for the viewer window's page, the only sender a preset step is taken from.
+function isViewer(webContents) { return !!(_win && !_win.isDestroyed() && _win.webContents === webContents); }
+
+module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, isViewer, markCanSwap, markCanRetract, closeNow, setHelpOpen, trackInFont, VIEWER_URL };

@@ -94,7 +94,7 @@ const sandbox = { _stylesEditorInstance: { getValue: () => STYLES },
                   _silentStylesText: '', console };
 vm.createContext(sandbox);
 vm.runInContext(`const _COPY_STYLE_INNER_PLACEHOLDER = ${JSON.stringify(PLACEHOLDER)};`, sandbox);
-vm.runInContext('let _styleIdx = null;\n' + extract('_styleIndex') + '\n' + extract('_styleIndexed') + '\n'
+vm.runInContext('let _styleIdx = null; let _stylesEditorFilled = true;\n' + extract('_styleIndex') + '\n' + extract('_styleIndexed') + '\n'
                 + extract('_getHelperTemplateParams') + '\n' + extract('_templateParamsBefore') + '\n' + extract('_composeCopyStyleExpr'),
                 sandbox);
 const compose = (n, code) => sandbox._composeCopyStyleExpr(n, code);

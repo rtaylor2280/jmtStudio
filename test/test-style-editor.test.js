@@ -48,7 +48,7 @@ using NeedsSpeed = Layers<Stripes<SPEED,100,Red,Blue>>;
 using UsesGlow = Layers<Glow,InOutTrL<TrWipe<300>,TrWipeIn<500>>>;
 `;
 const out = { opened: null, errors: [] };
-const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null; let _styleIdx = null;
+const env = new Function('LIB', 'window', 'promptError', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null; let _styleIdx = null; let _stylesEditorFilled = true;
   ${consts.join('\n')}
   ${names.map((n) => (n === '_testStyle' ? 'async ' : '') + fn(n)).join('\n')}
   return { forEditor: _independentStyle, test: _testStyle };`)(LIB,
@@ -95,8 +95,13 @@ check('the open blade: a Test Style text button in each mode\'s row, not on the 
   && /tpSection, customLink, libTestBtn, libLinkRow, primaryRow, advBtn\]/.test(html)
   && /if \(libTestBtn\)  libTestBtn\.style\.display   = 'inline-block';/.test(html) && /if \(libTestBtn\)  libTestBtn\.style\.display   = 'none';/.test(html)
   && !/testBtn\.textContent = 'Test';/.test(html));
-check('a blade\'s right-click, with the preset\'s font', /const testItem = _testStyleMenuItem\(\(\) => _getFullSlotTextFromEditor\(slot\), _hidePresetContextMenu, \(\) => preset\?\.font \|\| ''\);/.test(html));
-check('the blade\'s Test Style button, with the preset\'s font', /_testStyle\(getText\(\), \{ font: preset\?\.font \|\| '' \}\)/.test(html));
+check('a blade\'s right-click, with the preset\'s font and which preset and blade it is', /const testItem = _testStyleMenuItem\(\(\) => _getFullSlotTextFromEditor\(slot\), _hidePresetContextMenu, \(\) => preset\?\.font \|\| '',\s*\(\) => \(\{ arrayIndex: _activeArrayIndex, presetIndex: presetIdx, bladeIndex: slotIdx \}\), \(\) => preset\?\.track \|\| ''\);/.test(html));
+check('the blade\'s Test Style button, with the preset\'s font and which preset and blade it is', /_testStyle\(getText\(\), \{ font: preset\?\.font \|\| '', track: preset\?\.track \|\| '', preset: \{ arrayIndex: _activeArrayIndex, presetIndex: _selectedPresetIndex, bladeIndex: slotIdx \} \}\)/.test(html));
+// [B-787] Only a preset door lets the viewer step through presets; a step wraps and keeps the blade.
+check('only a preset door turns on preset steps', /window\._viewerPresetCtx = opts\.preset \|\| null;/.test(html)
+  && /presets: !!opts\.preset, newFont: !!opts\.newFont/.test(html));
+check('a step goes to the next or previous preset, wrapping, same blade, and plays the font', /const idx = \(\(\(ctx\.presetIndex \+ dir \* i\) % n\) \+ n\) % n;/.test(html)
+  && /newFont: true,\s*preset: \{ arrayIndex: ctx\.arrayIndex, presetIndex: idx, bladeIndex: ctx\.bladeIndex \}/.test(html));
 check('a font\'s Last used style: the name tests it with the font, and its menu row does too',
   /if \(name\) _testStyle\(name, \{ font: \(_sfDetailEdit && _sfDetailEdit\.name\) \|\| '' \}\);/.test(html)
   && /_testStyleMenuItem\(name, close, \(\) => \(_sfDetailEdit && _sfDetailEdit\.name\) \|\| ''\)/.test(html));
@@ -117,7 +122,7 @@ console.log('2c. arithmetic the editor cannot read');
   check('a name or a comment in it: left alone', fold('Int<START_MS*2>') === 'Int<START_MS*2>' && fold('Mix<Int<3>,/* 2 */ 5>') === 'Mix<Int<3>,/* 2 */ 5>');
   check('Test Style sends the worked-out form, comments out first',
     html.includes("let forEditor = _foldConstArgs(_applyStyleArgs(r.expr, r.args).replace(/\\/\\*[\\s\\S]*?\\*\\//g, ' ')")
-    && /openStyleViewer\(\{ style: forEditor, font: String\(opts\.font \|\| ''\) \}\)/.test(html));
+    && /openStyleViewer\(\{ style: forEditor, font: String\(opts\.font \|\| ''\), presets: !!opts\.preset, newFont: !!opts\.newFont, track: String\(opts\.track \|\| ''\) \}\)/.test(html));
 }
 
 console.log("2d. the preset's colors, written in");
