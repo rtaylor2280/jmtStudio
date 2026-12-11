@@ -19538,7 +19538,8 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       closeModal(); return false;
     }
     if (!res || !res.ok) { promptError('Analyze failed', (res && res.error) || 'unknown error'); closeModal(); return false; }
-    if (res.canceled) { closeModal(); return false; }
+    // Canceled here too when Cancel was pressed, whatever the analysis reported.
+    if (res.canceled || bulkCanceling) { closeModal(); return false; }
     for (const r of (res.results || [])) {
       const s = plan.sources[r.idx];
       if (!s) continue;

@@ -1222,6 +1222,9 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   // two tests is ours, not theirs.
   // [B-314] `sameInBatch` is its own bucket, never folded into `duplicate` — that one
   // means "already in your library", and these are not.
+  // A Cancel during matching, enrichment or the tracks check only ends that loop; it still
+  // means the whole analysis is abandoned.
+  if (shouldCancel()) return { ok: true, canceled: true, results };
   return { ok: true, results, stats: { total, new: newCount, owned: ownedCount, duplicate: dupCount, corrupt: corruptCount, sameInBatch: batchDupCount, tracks } };
 }
 
