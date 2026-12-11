@@ -1856,7 +1856,7 @@
   #btn-settings:hover { color: var(--c-text-sub); border-color: var(--c-border-heavy); }
 
   /* ── About modal ── */
-  #modal-about .modal { width: 640px; max-width: 95vw; max-height: 95vh; overflow-y: auto; padding-top: 0; }
+  #modal-about .modal { width: 640px; max-width: 95vw; max-height: calc(100vh - 32px); overflow-y: auto; padding-top: 0; }
   #modal-about .modal::-webkit-scrollbar { width: 6px; }
   #modal-about .modal::-webkit-scrollbar-thumb { background: var(--c-border-strong); border-radius: 3px; }
   #modal-about .about-header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 24px 0 4px; position: sticky; top: 0; background: var(--c-bg-card); z-index: 1; }
