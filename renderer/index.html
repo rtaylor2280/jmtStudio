@@ -18370,7 +18370,7 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
       const _note = document.createElement('div');
       _note.className = 'g-corrupt-note';
       _note.title = _refused.map(x => x.relPath).join(', ');
-      _note.innerHTML = `&#9888; ${_parts.join(' and ')} removed from this font. `
+      _note.innerHTML = `&#9888; ${_parts.join(' and ').replace(/^./, (c) => c.toUpperCase())} removed from this font. `
         + `${_refused.length === 1 ? 'It was' : 'They were'} not imported.`;
       const _nw = row.querySelector('.g-name-wrap');
       if (_nw) _nw.appendChild(_note);
@@ -39932,7 +39932,7 @@ require(['vs/editor/editor.main'], function () {
             const _more = _ref.length > _lim ? `<li>and ${_ref.length - _lim} more</li>` : '';
             const _hidden = _prog.filter(x => x.disguised).length;
             _refEl.innerHTML =
-              `<div class="sd-exec-warn-head">&#9888; ${_parts.join(' and ')} `
+              `<div class="sd-exec-warn-head">&#9888; ${_parts.join(' and ').replace(/^./, (c) => c.toUpperCase())} `
               + `${_ref.length === 1 ? 'was' : 'were'} left out of this import.</div>`
               + `<ul class="sd-exec-warn-list">${_rows}${_more}</ul>`
               // The second sentence must match WHAT WAS ACTUALLY REFUSED. A macro-only
