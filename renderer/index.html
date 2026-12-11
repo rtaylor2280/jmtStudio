@@ -16019,9 +16019,21 @@ async function _sdOpenDoc(filePath, name, opts = {}) {
   // A styles file (named styles, as Studio's own export writes them): one button that brings
   // them into the Style Library through the same merge as Append. [B-761]
   if (_parseStyleEntries(txt).length) {
+    // Nothing the library lacks: Add is grayed, as on a creator's style file below.
+    // Read only: with no Style Library there is nothing it already has.
+    let _have = null;
+    if (_stylesFileImported) try {
+      const file = await window.electronAPI.readFile(filePath).catch(() => null);
+      const libText = _stylesEditorInstance ? _stylesEditorInstance.getValue() : ((await window.electronAPI.readStylesFile()) || '');
+      const m0 = _mergeIncomingStyles(libText, file && file.content != null ? file.content : txt);
+      if (!m0.text && m0.total) _have = m0.total;
+    } catch {}
+    if (token !== window._sdDocToken) return;
     _sdShowDoc(name, { size: opts.size, text: txt, actions: [{
       label: 'Add to Style Library', primary: true,
-      title: 'Add the styles your library does not have yet',
+      title: _have ? `${_have === 1 ? 'The style is' : `All ${_have} styles are`} already in your Style Library`
+        : 'Add the styles your library does not have yet',
+      ref: (b) => { b.disabled = !!_have; },
       onClick: async () => {
         // The whole file: the preview text is capped at 200 KB.
         const file = await window.electronAPI.readFile(filePath).catch(() => null);
