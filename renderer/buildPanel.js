@@ -5403,9 +5403,13 @@ async function watchForSerialAfterDfu() {
   const start      = Date.now();
   const preDfuPaths = new Set(_portsBeforeDfu);
 
-  while (Date.now() - start < timeout) {
-    await new Promise(r => setTimeout(r, 500));
-    if (!saidSlow && Date.now() - start > slowAfter) {
+  // After the 45 s the window says the board was not seen, and the watch goes on, once a second,
+  // until the window is closed: a board plugged back in then is still picked up. [BUG-014]
+  let late = false;
+  const windowOpen = () => document.getElementById('build-modal').style.display !== 'none';
+  while (Date.now() - start < timeout || (late && windowOpen())) {
+    await new Promise(r => setTimeout(r, late ? 1000 : 500));
+    if (!late && !saidSlow && Date.now() - start > slowAfter) {
       saidSlow = true;
       document.getElementById('bm-status').textContent =
         'Waiting for the board. The first time a board is flashed on this computer, Windows sets it up, which can take a minute.';
@@ -5440,20 +5444,28 @@ async function watchForSerialAfterDfu() {
         window.electronAPI.forensicsRecordLastFlash?.(lastFlashedSN, _flashRecordInfo())?.catch?.(() => {});
       }
       _dfuFlashSN = null;
-      setTimeout(() => exitDfuMode(), 1500);
+      if (late) refreshPorts();
+      else setTimeout(() => exitDfuMode(), 1500);
       _webUsbCheckAfterDfu(lastFlashedSN);   // [B-660]
       return;
     }
+    if (!late && Date.now() - start >= timeout) {
+      late = true;
+      _portsBeforeDfu = [];
+      exitDfuMode();
+      setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
+      document.getElementById('bm-close').style.display = 'inline-block';
+      document.getElementById('bm-status').textContent =
+        'Flash complete, but the board has not been detected yet. Try power cycling.';
+      appendModalLog('Board not detected after restart. Try power cycling or reconnecting.', true);
+    }
   }
-
-  _portsBeforeDfu = [];
-  exitDfuMode();
-  setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
-  document.getElementById('bm-close').style.display = 'inline-block';
+  if (!late) {
+    // The loop ended without a pass past the timeout (the window was closed first).
+    _portsBeforeDfu = [];
+    exitDfuMode();
+  }
   _dfuFlashSN = null;
-  document.getElementById('bm-status').textContent =
-    'Flash complete, but the board has not been detected yet. Try power cycling.';
-  appendModalLog('Board not detected after restart. Try power cycling or reconnecting.', true);
 }
 
 // ── OS version signal ──────────────────────────────────
