@@ -396,6 +396,7 @@ let _portsBeforeDfu = [];      // port paths present before entering DFU — use
 let _dfuRetryRecheck     = false;  // retry button should re-poll (not restart flash flow)
 let _dfuRetryAutoFlash   = true;   // whether to auto-flash when retry re-poll succeeds
 window._isFlashing = false;
+let _serialPlugRetrying = false;   // the plug-in open retry is running [BUG-015]
 window.onEditorContentChanged = () => {
   if (compileSuccess) {
     compileSuccess = false;
@@ -1914,9 +1915,28 @@ async function refreshPorts() {
   //   - !window._isFlashing: don't grab the port mid-flash
   //   - !_serialAutoPaused: the post-flash reopen is owned by resumeSerialAfterFlash;
   //     don't race it
-  if (_serialActive && !_serialOpen && selectedPort && !window._isFlashing && !_serialAutoPaused) {
-    await openSerialMonitor();
-    el('bp-serial-input')?.focus();
+  // A port that has just appeared can refuse the first open (Access denied) while Windows finishes
+  // setting it up, so the open is retried every 500 ms for up to 5 s before an error shows. [BUG-015]
+  if (_serialActive && !_serialOpen && selectedPort && !window._isFlashing && !_serialAutoPaused && !_serialPlugRetrying) {
+    _serialPlugRetrying = true;
+    try {
+      const port = selectedPort;
+      const t0 = Date.now();
+      const keepTrying = () => _serialActive && !_serialOpen && selectedPort === port
+        && !window._isFlashing && !_serialAutoPaused && Date.now() - t0 < 5000;
+      _serialSetStatus(`connecting ${port}...`, false);
+      await openSerialMonitor({ quiet: true });
+      while (keepTrying()) {
+        await new Promise(r => setTimeout(r, 500));
+        await openSerialMonitor({ quiet: true });
+      }
+      if (_serialActive && !_serialOpen && selectedPort === port && !window._isFlashing && !_serialAutoPaused) {
+        await openSerialMonitor();
+      }
+      if (_serialOpen) el('bp-serial-input')?.focus();
+    } finally {
+      _serialPlugRetrying = false;
+    }
   }
   _refreshInterruptedFlashStatus();
 }
@@ -3935,16 +3955,18 @@ async function resumeSerialAfterFlash() {
     if (_serialActive && selectedPort) {
       // The board takes a while to come back on its port after a flash, so the monitor keeps trying
       // every 500 ms for up to 20 s, and stops if it is closed or a flash starts. [B-697]
+      // The port is named from before the flash: while the board is away no port is selected. [BUG-015]
+      const port = selectedPort;
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       const t0 = Date.now();
       await sleep(800);
       while (_serialActive && !window._isFlashing && !_serialOpen && Date.now() - t0 < 20000) {
-        _serialSetStatus(`waiting for ${selectedPort || 'the board'}...`, false);
-        await openSerialMonitor({ quiet: true });
+        _serialSetStatus(`waiting for ${port}...`, false);
+        if (selectedPort) await openSerialMonitor({ quiet: true });
         if (!_serialOpen) await sleep(500);
       }
       if (_serialActive && !window._isFlashing && !_serialOpen) {
-        _serialSetStatus(`${selectedPort || 'The board'} didn't come back after the flash. Click ↺ (Refresh ports) to try again.`, false);
+        _serialSetStatus(`${port} didn't come back after the flash. Click ↺ (Refresh ports) to try again.`, false);
         _updateSerialPauseButton();
       }
     }
