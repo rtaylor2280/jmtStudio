@@ -770,7 +770,9 @@ function learnedVendorsFrom(sources) {
 // table's broad .txt scans: this runs only after every curated pattern has
 // failed, and reading every text file in a large archive to look for N names is
 // a different cost profile from one regex over one readme.
-const _LEARNED_DOC_RE = /(^|\/)(read\s?me|readme|_readme|license|credits?|info)\.(txt|rtf|md)$/i;
+// A readme, license or credits file may carry other words in its name ("Read Me Plz.txt",
+// "Fallen Master Readme.txt"); info only as the whole name, since it is a common word.
+const _LEARNED_DOC_RE = /(^|\/)([^/]*(read[\s_-]?me|license|credits?)[^/]*|info)\.(txt|rtf|md)$/i;
 
 async function _matchLearnedVendors(source, entries, learned) {
   if (!learned || !learned.length) return null;
