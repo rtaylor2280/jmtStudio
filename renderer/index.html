@@ -13121,8 +13121,25 @@ function _atomicEdit(monacoEditor, source, edits) {
   monacoEditor.pushUndoStop();
   monacoEditor.executeEdits(source, edits);
   monacoEditor.pushUndoStop();
+  _focusEditorIfNothingFocused(monacoEditor);
 }
 window._atomicEdit = _atomicEdit;
+
+// After an edit made from outside the editor (a menu, a tile, a dialog), give the editor focus so
+// Ctrl+Z undoes it straight away. Next tick, after menus and dialogs have closed, and only when the
+// editor is on screen and nothing else holds focus.
+function _focusEditorIfNothingFocused(monacoEditor) {
+  setTimeout(() => {
+    try {
+      // A button in a dialog that just closed can still hold focus while hidden; that counts as none.
+      const a = document.activeElement;
+      if (a && a !== document.body && a.getClientRects().length) return;
+      const node = monacoEditor.getDomNode?.();
+      if (!node || !node.offsetParent) return;
+      monacoEditor.focus();
+    } catch {}
+  }, 0);
+}
 
 // Apply a brief background highlight to a Monaco line. CSS keyframes drive the timing:
 // ~1s solid hold then ~3s ease-out fade (4s total). Clean up the decoration shortly after
