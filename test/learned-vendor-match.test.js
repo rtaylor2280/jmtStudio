@@ -102,6 +102,14 @@ const srcOf = (files) => ({
   ok('reports where it matched', !!r.matchedFile);
   ok('is labeled as a learned match', r.matchType === 'learnedVendor', `got ${r.matchType}`);
 
+  // A readme whose name carries other words ("Read Me Plz.txt", Evil Otto Jr's) is read too.
+  r = await V.detectVendor(srcOf({ 'Fallen_Master/Proffie/Read Me Plz.txt': freeReadme }), { learned });
+  ok('reads a readme named with other words around Read Me', r.vendor === V_ONE && r.matchedFile === 'Fallen_Master/Proffie/Read Me Plz.txt',
+     `got ${JSON.stringify(r.vendor)} from ${JSON.stringify(r.matchedFile)}`);
+  r = await V.detectVendor(srcOf({ 'Fontname/Informational notes.txt': freeReadme }), { learned });
+  ok('info stays a whole-name match (Informational notes.txt is not read)', !r || r.matchType !== 'learnedVendor',
+     `got ${JSON.stringify(r && r.matchType)}`);
+
   // Two known creators in one document: suggest nothing.
   //
   // FIXTURE PRECONDITION, AND THE FIRST VERSION OF THIS TEST GOT IT WRONG.

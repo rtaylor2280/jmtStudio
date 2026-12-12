@@ -13,12 +13,15 @@ contextBridge.exposeInMainWorld('jmtStudio', {
       'Sounds play from the sound font on this computer that the preset or font names.',
       'Opened from a preset, with the blade off: [N] or [>] for the next preset and [P] or [<] for the one before. The font plays its font sound, and the preset list in Studio follows.',
       '[T] plays the preset\'s track when it is in the font\'s folder, else the font\'s first track.',
-      '[Esc] or a click back on Studio closes the viewer.',
+      '[Esc] or a click back on Studio closes the viewer. While [Shift]+[S] holds the mouse for a swing, [Esc] gives the mouse back first.',
     ],
   },
   // The sheet opening and closing, so Escape closes the sheet before the window.
   helpOpen: (open) => ipcRenderer.send('styleViewer:helpOpen', !!open),
   onCloseHelp: (cb) => { ipcRenderer.on('styleViewer:closeHelp', () => cb()); },
+  // The page holding the mouse for a swing, so Escape gives the mouse back before closing. [B-797]
+  mouseHeld: (held) => ipcRenderer.send('styleViewer:mouseHeld', !!held),
+  onReleaseMouse: (cb) => { ipcRenderer.on('styleViewer:releaseMouse', () => cb()); },
   // The window's X: the page retracts a lit blade, then says to close. [B-791]
   onRetract: (cb) => {
     ipcRenderer.on('styleViewer:retract', () => cb());

@@ -396,6 +396,7 @@ let _portsBeforeDfu = [];      // port paths present before entering DFU — use
 let _dfuRetryRecheck     = false;  // retry button should re-poll (not restart flash flow)
 let _dfuRetryAutoFlash   = true;   // whether to auto-flash when retry re-poll succeeds
 window._isFlashing = false;
+let _serialPlugRetrying = false;   // the plug-in open retry is running [BUG-015]
 window.onEditorContentChanged = () => {
   if (compileSuccess) {
     compileSuccess = false;
@@ -1914,9 +1915,28 @@ async function refreshPorts() {
   //   - !window._isFlashing: don't grab the port mid-flash
   //   - !_serialAutoPaused: the post-flash reopen is owned by resumeSerialAfterFlash;
   //     don't race it
-  if (_serialActive && !_serialOpen && selectedPort && !window._isFlashing && !_serialAutoPaused) {
-    await openSerialMonitor();
-    el('bp-serial-input')?.focus();
+  // A port that has just appeared can refuse the first open (Access denied) while Windows finishes
+  // setting it up, so the open is retried every 500 ms for up to 5 s before an error shows. [BUG-015]
+  if (_serialActive && !_serialOpen && selectedPort && !window._isFlashing && !_serialAutoPaused && !_serialPlugRetrying) {
+    _serialPlugRetrying = true;
+    try {
+      const port = selectedPort;
+      const t0 = Date.now();
+      const keepTrying = () => _serialActive && !_serialOpen && selectedPort === port
+        && !window._isFlashing && !_serialAutoPaused && Date.now() - t0 < 5000;
+      _serialSetStatus(`connecting ${port}...`, false);
+      await openSerialMonitor({ quiet: true });
+      while (keepTrying()) {
+        await new Promise(r => setTimeout(r, 500));
+        await openSerialMonitor({ quiet: true });
+      }
+      if (_serialActive && !_serialOpen && selectedPort === port && !window._isFlashing && !_serialAutoPaused) {
+        await openSerialMonitor();
+      }
+      if (_serialOpen) el('bp-serial-input')?.focus();
+    } finally {
+      _serialPlugRetrying = false;
+    }
   }
   _refreshInterruptedFlashStatus();
 }
@@ -3935,16 +3955,18 @@ async function resumeSerialAfterFlash() {
     if (_serialActive && selectedPort) {
       // The board takes a while to come back on its port after a flash, so the monitor keeps trying
       // every 500 ms for up to 20 s, and stops if it is closed or a flash starts. [B-697]
+      // The port is named from before the flash: while the board is away no port is selected. [BUG-015]
+      const port = selectedPort;
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       const t0 = Date.now();
       await sleep(800);
       while (_serialActive && !window._isFlashing && !_serialOpen && Date.now() - t0 < 20000) {
-        _serialSetStatus(`waiting for ${selectedPort || 'the board'}...`, false);
-        await openSerialMonitor({ quiet: true });
+        _serialSetStatus(`waiting for ${port}...`, false);
+        if (selectedPort) await openSerialMonitor({ quiet: true });
         if (!_serialOpen) await sleep(500);
       }
       if (_serialActive && !window._isFlashing && !_serialOpen) {
-        _serialSetStatus(`${selectedPort || 'The board'} didn't come back after the flash. Click ↺ (Refresh ports) to try again.`, false);
+        _serialSetStatus(`${port} didn't come back after the flash. Click ↺ (Refresh ports) to try again.`, false);
         _updateSerialPauseButton();
       }
     }
@@ -5403,9 +5425,13 @@ async function watchForSerialAfterDfu() {
   const start      = Date.now();
   const preDfuPaths = new Set(_portsBeforeDfu);
 
-  while (Date.now() - start < timeout) {
-    await new Promise(r => setTimeout(r, 500));
-    if (!saidSlow && Date.now() - start > slowAfter) {
+  // After the 45 s the window says the board was not seen, and the watch goes on, once a second,
+  // until the window is closed: a board plugged back in then is still picked up. [BUG-014]
+  let late = false;
+  const windowOpen = () => document.getElementById('build-modal').style.display !== 'none';
+  while (Date.now() - start < timeout || (late && windowOpen())) {
+    await new Promise(r => setTimeout(r, late ? 1000 : 500));
+    if (!late && !saidSlow && Date.now() - start > slowAfter) {
       saidSlow = true;
       document.getElementById('bm-status').textContent =
         'Waiting for the board. The first time a board is flashed on this computer, Windows sets it up, which can take a minute.';
@@ -5440,20 +5466,28 @@ async function watchForSerialAfterDfu() {
         window.electronAPI.forensicsRecordLastFlash?.(lastFlashedSN, _flashRecordInfo())?.catch?.(() => {});
       }
       _dfuFlashSN = null;
-      setTimeout(() => exitDfuMode(), 1500);
+      if (late) refreshPorts();
+      else setTimeout(() => exitDfuMode(), 1500);
       _webUsbCheckAfterDfu(lastFlashedSN);   // [B-660]
       return;
     }
+    if (!late && Date.now() - start >= timeout) {
+      late = true;
+      _portsBeforeDfu = [];
+      exitDfuMode();
+      setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
+      document.getElementById('bm-close').style.display = 'inline-block';
+      document.getElementById('bm-status').textContent =
+        'Flash complete, but the board has not been detected yet. Try power cycling.';
+      appendModalLog('Board not detected after restart. Try power cycling or reconnecting.', true);
+    }
   }
-
-  _portsBeforeDfu = [];
-  exitDfuMode();
-  setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
-  document.getElementById('bm-close').style.display = 'inline-block';
+  if (!late) {
+    // The loop ended without a pass past the timeout (the window was closed first).
+    _portsBeforeDfu = [];
+    exitDfuMode();
+  }
   _dfuFlashSN = null;
-  document.getElementById('bm-status').textContent =
-    'Flash complete, but the board has not been detected yet. Try power cycling.';
-  appendModalLog('Board not detected after restart. Try power cycling or reconnecting.', true);
 }
 
 // ── OS version signal ──────────────────────────────────

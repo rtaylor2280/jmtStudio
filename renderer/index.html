@@ -13121,8 +13121,25 @@ function _atomicEdit(monacoEditor, source, edits) {
   monacoEditor.pushUndoStop();
   monacoEditor.executeEdits(source, edits);
   monacoEditor.pushUndoStop();
+  _focusEditorIfNothingFocused(monacoEditor);
 }
 window._atomicEdit = _atomicEdit;
+
+// After an edit made from outside the editor (a menu, a tile, a dialog), give the editor focus so
+// Ctrl+Z undoes it straight away. Next tick, after menus and dialogs have closed, and only when the
+// editor is on screen and nothing else holds focus.
+function _focusEditorIfNothingFocused(monacoEditor) {
+  setTimeout(() => {
+    try {
+      // A button in a dialog that just closed can still hold focus while hidden; that counts as none.
+      const a = document.activeElement;
+      if (a && a !== document.body && a.getClientRects().length) return;
+      const node = monacoEditor.getDomNode?.();
+      if (!node || !node.offsetParent) return;
+      monacoEditor.focus();
+    } catch {}
+  }, 0);
+}
 
 // Apply a brief background highlight to a Monaco line. CSS keyframes drive the timing:
 // ~1s solid hold then ~3s ease-out fade (4s total). Clean up the decoration shortly after
@@ -52611,6 +52628,13 @@ require(['vs/editor/editor.main'], function () {
             _weRaisedModal = true;
           }
         } catch {}
+        // Cancel before the copy starts: pressed during any of the checks below, the export
+        // ends with the stopped notice instead of carrying on.
+        let _preCanceled = false;
+        const _offerPreCancel = () => {
+          try { _sfDeleteProgress.offerCancel(async () => { _preCanceled = true; }, { stoppingNote: 'Stopping…' }); } catch {}
+        };
+        _offerPreCancel();
 
         // RAISED BEFORE `plan()`, NOT AFTER IT. [B-420, 2026-09-23] This block sat BELOW the
         // plan step, and on any door whose plan is slow that produced TWO surfaces for one wait,
@@ -52676,12 +52700,13 @@ require(['vs/editor/editor.main'], function () {
         // A Cancel pressed while the destination was being checked ends the way a Cancel during
         // the copy does, with the stopped notice, so it never looks unanswered.
         const _stoppedInCheck = async () => {
-          await _dropRaised();
+          try { await _sfDeleteProgress.hide(); } catch {}
           await promptConfirm({ title: 'Export stopped', message: 'Nothing was copied.',
             confirmText: 'OK', confirmKind: 'cancel', hideCancel: true });
           return out;
         };
-        if (_check.canceled) return _stoppedInCheck();
+        if (_check.canceled || _preCanceled) return _stoppedInCheck();
+        _offerPreCancel();
         if (plan === null && door.plan) { await _dropRaised(); return out; }   // refused or backed out
 
         // AN ARCHIVE WRITES ONE FILE TO THE CARD, WHATEVER IS INSIDE IT. The slow-write
@@ -52717,6 +52742,7 @@ require(['vs/editor/editor.main'], function () {
           if (_weRaisedModal && !pf.hidForDialog) { try { await _sfDeleteProgress.hide(); } catch {} }
           return out;                                 // refused or backed out; a dialog was shown
         }
+        if (_preCanceled) return _stoppedInCheck();
 
         // ── 2d: what is already there ──
         // Skipped only when the DECISION already exists, never to save time. For the archive
@@ -52734,6 +52760,7 @@ require(['vs/editor/editor.main'], function () {
           try { decisions = await door.compare(plan, destDir, _check); }
           catch (e) { console.warn('[B-420] compare failed for', door.label, e); }
           finally { _check.done(); }
+          if (_preCanceled) return _stoppedInCheck();
           if (_check.canceled) decisions = null;
           // The user backed out of the question. The compare's progress window was left open for
           // the next step, and there is no next step, so it is closed here. [B-637]

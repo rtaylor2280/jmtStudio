@@ -214,10 +214,11 @@ async function open({ parent, style, font, libraryRoot, background, icon, preset
   bw.webContents.on('before-input-event', (ev, input) => {
     if (input.type !== 'keyDown' || input.key !== 'Escape') return;
     ev.preventDefault();
+    if (_mouseHeld) { _mouseHeld = false; bw.webContents.send('styleViewer:releaseMouse'); return; }
     if (_helpOpen) { _helpOpen = false; bw.webContents.send('styleViewer:closeHelp'); return; }
     closeAtOnce();
   });
-  bw.webContents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { _helpOpen = false; _canRetract = false; } });
+  bw.webContents.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { _helpOpen = false; _mouseHeld = false; _canRetract = false; } });
   // When it loses focus, the window that has it now decides: the app's closes it.
   bw.on('blur', () => {
     setTimeout(() => {
@@ -261,9 +262,12 @@ function closeNow(webContents) { if (isViewer(webContents) && _win._closeAtOnce)
 let _appQuitting = false;
 try { require('electron').app.on('before-quit', () => { _appQuitting = true; }); } catch {}
 function setHelpOpen(webContents, open) { if (isViewer(webContents)) _helpOpen = !!open; }
+// Whether the page holds the mouse for a swing (pointer lock), as the page last said. [B-797]
+let _mouseHeld = false;
+function setMouseHeld(webContents, held) { if (isViewer(webContents)) _mouseHeld = !!held; }
 function markCanSwap(webContents) { if (isViewer(webContents)) _canSwap = true; }
 
 // True for the viewer window's page, the only sender a preset step is taken from.
 function isViewer(webContents) { return !!(_win && !_win.isDestroyed() && _win.webContents === webContents); }
 
-module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, isViewer, markCanSwap, markCanRetract, closeNow, setHelpOpen, trackInFont, VIEWER_URL };
+module.exports = { open, registerScheme, resolveFontDir, listFontFiles, fileInFont, contentSizeFor, isViewer, markCanSwap, markCanRetract, closeNow, setHelpOpen, setMouseHeld, trackInFont, VIEWER_URL };
