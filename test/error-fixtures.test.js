@@ -71,6 +71,7 @@ const ok = (name, pass, detail = '') => {
 const NOT_FROM_A_FAULT = new Set([
   'sram2-not-declared', 'ltrans-serial', 'config-file-not-set',
   'template-argument-invalid', 'define-with-no-value', 'define-string-vs-number',
+  'lto-wrapper-could-not-run',
 ]);
 
 (async () => {
