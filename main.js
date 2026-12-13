@@ -326,6 +326,24 @@ app.whenReady().then(() => {
       appVersion: app.getVersion(),
       apply: data => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('guide:updated', data); } catch {} } },
     });
+    // Dev only: JMT_GUIDE_WATCH names a draft guide file that is loaded now and reloaded on every save.
+    if (!app.isPackaged && process.env.JMT_GUIDE_WATCH) {
+      const { readGuide } = require('./guideRail');
+      const draft = process.env.JMT_GUIDE_WATCH;
+      const load = () => {
+        const g = readGuide(draft, app.getVersion());
+        if (!g) { console.log('[guide-watch] draft did not load:', draft); return; }
+        guideRail.data = g;
+        guideRail.opts.apply(g);
+        console.log('[guide-watch] loaded draft version', g.version);
+      };
+      load();
+      let t = null;
+      fs.watch(path.dirname(draft), (_e, name) => {
+        if (name !== path.basename(draft)) return;
+        clearTimeout(t); t = setTimeout(load, 200);
+      });
+    }
     dataRail = new DataRail({
       userData: app.getPath('userData'),
       appVersion: app.getVersion(),

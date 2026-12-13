@@ -60,8 +60,8 @@ check('a tour of 100 steps is taken, 101 is refused',
     prepareGuide({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 'bad', text: 'x', mark: 'sparkle' }] } } }, '1.8.1').chooser.paths.length === 2
     && prepareGuide({ ...guide, chooser: { ...guide.chooser, paths: [] } }, '1.8.1') === null);
 }
-check('each welcome path sets a tip level: beginner, intermediate, expert; Skip gives intermediate',
-  guide.chooser.paths.map(p => p.level).join() === 'beginner,intermediate,expert' && guide.chooser.skipLevel === 'intermediate');
+check('each welcome path sets a tip level: beginner, intermediate, expert; Skip gives expert',
+  guide.chooser.paths.map(p => p.level).join() === 'beginner,intermediate,expert' && guide.chooser.skipLevel === 'expert');
 check('a tip level outside beginner, intermediate and expert is refused',
   guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:styles', text: 'x', level: 'guru' }] }) !== null
   && guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:styles', text: 'x', level: 'expert' }] }) === null);

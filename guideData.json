@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 3,
+  "version": 5,
   "updated": "2026-12-13",
   "chooser": {
     "title": "Welcome to JMT Studio",
@@ -8,20 +8,20 @@
     "paths": [
       {
         "id": "new-to-proffie",
-        "label": "I'm new to Proffie sabers",
-        "note": "What a config, a sound font and a blade style are, and where each one lives.",
+        "label": "I'm new to Proffie",
+        "note": "How to add new sounds, change colors, and find your way around.",
         "level": "beginner"
       },
       {
         "id": "new-to-studio",
-        "label": "I know Proffie, show me JMT Studio",
-        "note": "A quick look at each tab.",
+        "label": "I'm comfortable with Proffie, but new to JMT Studio",
+        "note": "A quick walk-through of the features and where to find them.",
         "level": "intermediate"
       },
       {
         "id": "quick-start",
-        "label": "Just the basics",
-        "note": "Two steps, then tips as you go.",
+        "label": "I know Proffie. What can this app do?",
+        "note": "The main features, without the basics.",
         "level": "expert"
       }
     ],
@@ -31,40 +31,62 @@
       "target": "#btn-settings",
       "mark": "pulse"
     },
-    "skipLevel": "intermediate"
+    "skipLevel": "expert",
+    "width": 440
   },
   "tours": {
     "new-to-proffie": {
       "steps": [
         {
           "tab": "config",
-          "target": "#fr-welcome",
-          "title": "Your config",
-          "text": "Your config is the recipe for your whole saber: its presets, its blades and how you control it. JMT Studio opens it, builds the program from it and sends that program to your saber."
+          "target": ".tab[data-tab=\"config\"]",
+          "title": "Two places to change",
+          "text": "Your saber keeps its sounds on the SD card, and everything else in a program on the board. New sounds go to the card. Colors, styles, and presets go in your config, and JMT Studio builds the board's program from it."
         },
         {
           "tab": "config",
-          "target": "#link-sdcard-empty",
-          "title": "Find your saber's config",
-          "text": "Your saber's config is often on its SD card. This reads the card for you and opens a copy. Keep a copy of your config somewhere safe."
+          "target": "#btn-open",
+          "title": "Start with your config",
+          "text": "Your config is the recipe for your saber: its presets, its blade styles, and how the buttons work. Builders often put it on the SD card. If it's not there, ask whoever built or sold your saber, and keep a copy of the original."
         },
         {
-          "tab": "soundfonts",
-          "target": ".tab[data-tab=\"soundfonts\"]",
-          "title": "Sound fonts",
-          "text": "A sound font is a folder of sounds for one character or theme. Fonts live on the SD card, so sending them to the card needs no compile or flash. Import them here just as they came from the creator."
+          "tab": "config",
+          "title": "Presets",
+          "text": "Once your config is open, its presets are listed on the left. Each preset is one sound font, a blade style for each blade, and a name. Changing presets on the saber steps through that list."
+        },
+        {
+          "tab": "config",
+          "title": "Compile and flash",
+          "text": "After you make a change, connect your saber with a USB data cable and choose Compile. JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with, so you can always put it back."
         },
         {
           "tab": "styles",
           "target": ".tab[data-tab=\"styles\"]",
           "title": "Blade styles",
-          "text": "A blade style is how the blade looks: its color, how it turns on and off, and how it reacts when you hit something. Keep the ones you like here, so any config can use them."
+          "text": "A blade style is how the blade looks: its color, how it turns on and off, and how it reacts when you hit something. Collecting your styles here keeps your config files clean, and makes them reusable in other configs. Start with the ones already in your config."
+        },
+        {
+          "tab": "styles",
+          "target": "#btn-get-styles",
+          "title": "Find more styles",
+          "text": "Get Styles opens style builders, like Fett263's Style Library. Build a style there and bring it straight back to your library."
+        },
+        {
+          "tab": "soundfonts",
+          "target": ".tab[data-tab=\"soundfonts\"]",
+          "title": "Sound fonts",
+          "text": "A sound font is a folder of sounds for one character or theme. Fonts live on the SD card, so new sounds need no compile or flash. Import fonts as they came from the font maker, or read them off your card."
+        },
+        {
+          "tab": "soundfonts",
+          "title": "Send fonts to the card",
+          "text": "With your config open, choose In use to pick the fonts it uses, then SD Export. JMT Studio copies only what the card is missing, and saves a copy of your config there too."
         },
         {
           "tab": "versions",
           "target": ".tab[data-tab=\"versions\"]",
           "title": "ProffieOS",
-          "text": "ProffieOS is your saber's operating system. JMT Studio combines your config with it to build the board's program (compile), then copies that program to your saber over USB (flash). Download a version here first."
+          "text": "ProffieOS is your saber's operating system, like the iOS or Android version on a phone. JMT Studio combines your config with it to build the board's program. When your config needs a version you don't have, JMT Studio offers to download it."
         },
         {
           "tab": "config",
@@ -84,25 +106,49 @@
           "tab": "config",
           "target": ".tab[data-tab=\"config\"]",
           "title": "Config Manager",
-          "text": "Open your config, or read it off your saber's card. Your presets show in the side panel, ready to edit, and Compile and Flash are right here."
+          "text": "Your configs live here. Open any ProffieOS config and it stays standard code. Edit presets visually or in the code beside them, then compile and flash without leaving the app."
         },
         {
-          "tab": "soundfonts",
-          "target": ".tab[data-tab=\"soundfonts\"]",
-          "title": "Sound Fonts",
-          "text": "Import fonts just as they came, with all their board versions. JMT Studio keeps the Proffie version and the original, so you can make other versions later."
+          "tab": "config",
+          "target": ".tab[data-tab=\"config\"]",
+          "title": "Before you flash",
+          "text": "Common config mistakes are caught before the compiler runs, and compile errors are explained in plain words. Before a board's first flash, JMT Studio saves a copy of its firmware, so you can always put it back."
         },
         {
           "tab": "styles",
           "target": ".tab[data-tab=\"styles\"]",
           "title": "Style Library",
-          "text": "Your blade styles in one place. Add them from the configs you open, or find new ones with Get Styles."
+          "text": "Every style you use, in one place and ready to add to any preset. Start with the styles in a config you open, and add more as you find them."
+        },
+        {
+          "tab": "styles",
+          "target": "#btn-get-styles",
+          "title": "Style builders",
+          "text": "Get Styles opens Fett263's Style Library and the style editors. A style you build there comes straight back with its author, and you can see any style lit in the Proffie Style Viewer."
+        },
+        {
+          "tab": "soundfonts",
+          "target": ".tab[data-tab=\"soundfonts\"]",
+          "title": "Sound Fonts",
+          "text": "Your library of every font you own. Import from a folder, a zip, a card, or a purchase link. Fonts are recognized by their sounds, and you can play any of them here."
+        },
+        {
+          "tab": "soundfonts",
+          "target": "#btn-sf-import-toolbar",
+          "title": "Your SD card",
+          "text": "Read my Proffie SD card, under Import, shows what's on a card and brings its fonts into your library. SD Export puts the fonts your open config uses on the card, checked before anything is written."
         },
         {
           "tab": "versions",
-          "target": ".tab[data-tab=\"versions\"]",
+          "target": "#btn-vp-download",
           "title": "OS Versions",
-          "text": "The ProffieOS versions you build with, including the ones with JMT Add-ons. You can take this tour again from the gear."
+          "text": "One install of each ProffieOS version, shared by all your configs. Download official releases here, or import a ProffieOS folder you already have."
+        },
+        {
+          "tab": "config",
+          "target": "#btn-settings",
+          "title": "Tips as you go",
+          "text": "Short tips show the first time you come across something. Change how many, or take this tour again, from the gear."
         }
       ]
     },
@@ -110,26 +156,107 @@
       "steps": [
         {
           "tab": "config",
-          "target": "#btn-open-empty",
-          "title": "Start with your config",
-          "text": "Open your config file, or read it off your saber's SD card."
+          "target": ".tab[data-tab=\"config\"]",
+          "title": "Config Manager",
+          "text": "Any config, no lock-in: it stays standard ProffieOS code. Presets get a visual editor beside the code, and compile and flash happen in one place."
+        },
+        {
+          "tab": "config",
+          "target": ".tab[data-tab=\"config\"]",
+          "title": "Caught before compile",
+          "text": "A missing voice pack, a preset short a blade style, or a style or define your OS version or prop doesn't have is flagged before the compiler runs. Compile errors come back in plain words."
+        },
+        {
+          "tab": "config",
+          "target": ".tab[data-tab=\"config\"]",
+          "title": "Board Forensics",
+          "text": "Before a board's first flash, JMT Studio records what it reports and saves its firmware, so you can put it back any time. Every flash after that is logged with the config that went on it."
+        },
+        {
+          "tab": "styles",
+          "target": ".tab[data-tab=\"styles\"]",
+          "title": "Style Library",
+          "text": "Save part of a style as a segment and reuse it by name. It's built into the firmware once, so tight builds fit more styles. Styles from Fett263's library and the style editors come straight back with their author."
+        },
+        {
+          "tab": "styles",
+          "target": "#btn-get-styles",
+          "title": "Proffie Style Viewer",
+          "text": "See any style lit on a blade, swing it with SmoothSwing from the font's own settings, step through a config's presets, and record it as a GIF."
+        },
+        {
+          "tab": "soundfonts",
+          "target": ".tab[data-tab=\"soundfonts\"]",
+          "title": "Sound Fonts",
+          "text": "A real font library: fonts recognized by their sounds, playback in the app, your own versions of a font without extra copies, identical sounds stored once, and the whole library backed up in one file."
+        },
+        {
+          "tab": "soundfonts",
+          "target": "#btn-sf-import-toolbar",
+          "title": "SD cards",
+          "text": "Read a card from a Proffie, Xeno, CFX, or SNV4 saber. SD Export checks the card's room first, writes only what changed, and ejects safely. With the right config, it can use the card in the board over USB."
         },
         {
           "tab": "versions",
-          "target": ".tab[data-tab=\"versions\"]",
-          "title": "Then get ProffieOS",
-          "text": "Download a ProffieOS version here so JMT Studio can build your config. Tips will show as you go."
+          "target": "#btn-vp-download",
+          "title": "OS Versions",
+          "text": "One install per version, shared by every config. When a config or board needs a version you don't have, JMT Studio offers to download it."
+        },
+        {
+          "tab": "config",
+          "target": "#btn-settings",
+          "title": "Tips stay out of your way",
+          "text": "At this level you'll only see a few tips. Change that, or take another tour, from the gear."
         }
       ]
     }
   },
   "hints": [
     {
-      "id": "config-opened",
+      "id": "config-code",
       "event": "config-opened",
-      "target": "#preset-sidecar",
-      "text": "Click a preset to change its font and styles.",
+      "target": "#editor-container",
+      "place": "center",
+      "mark": "ring",
+      "seconds": 8,
+      "text": "This is your config's code. If it doesn't make sense yet, that's fine: you don't need to edit it by hand. Your presets are on the left, and changes you make there are written here for you.",
       "level": "beginner"
+    },
+    {
+      "id": "config-opened",
+      "event": "config:\\S",
+      "target": "#preset-list-top",
+      "text": "These are your presets. Each one is a sound font, a blade style for each blade, and a name. Click one to change its font or styles.",
+      "level": "beginner",
+      "mark": [
+        "ring",
+        "zoom"
+      ],
+      "zoomScale": 1.2,
+      "zoomHold": 1.5,
+      "after": "config-code",
+      "delay": 9
+    },
+    {
+      "id": "preset-detail",
+      "event": "click:#preset-list-top",
+      "after": "config-opened",
+      "target": "#preset-detail",
+      "place": "right",
+      "mark": "ring",
+      "text": "This is the preset you picked. Font folder is the sound font it plays, and its name must match a folder on the SD card exactly. Track is its music file. Below them are its blade styles, one for each blade.",
+      "level": "beginner"
+    },
+    {
+      "id": "compile-first",
+      "event": "config-saved",
+      "after": "config-opened",
+      "target": "#bp-btn-compile",
+      "place": "below",
+      "mark": "ring",
+      "text": "Saved. To put your change on your saber, connect it with a USB data cable and it shows up under Port. Then choose Compile: JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with.",
+      "level": "beginner",
+      "seconds": 12
     },
     {
       "id": "compile-done",
