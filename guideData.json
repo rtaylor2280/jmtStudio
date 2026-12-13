@@ -10,7 +10,9 @@
       { "id": "new-to-studio", "label": "I know Proffie, show me JMT Studio", "note": "A quick look at each tab." },
       { "id": "quick-start", "label": "Just the basics", "note": "Two steps, then tips as you go." }
     ],
-    "skip": "Skip for now"
+    "skip": "Skip for now",
+    "skipHint": "You can take the tour any time from Settings, the gear at the top right.",
+    "skipMark": { "target": "#btn-settings", "mark": "pulse" }
   },
   "tours": {
     "new-to-proffie": {

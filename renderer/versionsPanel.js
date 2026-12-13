@@ -6,6 +6,7 @@
  */
 
 let _vpVersions       = [];
+let _vpLoadedOnce     = false;   // [B-742] a version count that grows after the first load is an install
 let _vpSelected       = null;
 let _vpFileViewer     = null; // Monaco editor instance for file viewer
 let _vpNotesOriginal  = '';   // tracks saved state for dirty detection
@@ -105,6 +106,8 @@ async function vpRefresh(preferName) {
   // The starred default is read here as well as by the config dropdown, because
   // this panel can be opened before anything has repopulated that dropdown.
   await window.loadDefaultOSVersion?.();
+  if (_vpLoadedOnce && versions.length > _vpVersions.length) window.jmtGuide?.event('version-installed');   // [B-742]
+  _vpLoadedOnce = true;
   _vpVersions = versions;
   _vpRenderCards();
   const preferred = preferName ? versions.find(v => v.name === preferName) : null;
