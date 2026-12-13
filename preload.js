@@ -128,6 +128,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   forensicsRecordLastFlash: (serial, record)          => invoke('forensics:recordLastFlash', { serial, record }),
   forensicsRestore:        (port, serial, captureId, flashId) => invoke('forensics:restore', { port, serial, captureId, flashId }),
   forensicsRecords:        (serial)                   => invoke('forensics:records', { serial }),
+  forensicsLeaveBootloader: (serial)                  => invoke('forensics:leaveBootloader', { serial }),
   forensicsBuildStamp:     (sourceDir)                => invoke('forensics:buildStamp', { sourceDir }),
   forensicsLog:            (serial, type, data)       => invoke('forensics:log', { serial, type, data }),
   onForensicsProgress: (cb) => {

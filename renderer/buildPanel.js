@@ -397,6 +397,11 @@ let _dfuRetryRecheck     = false;  // retry button should re-poll (not restart f
 let _dfuRetryAutoFlash   = true;   // whether to auto-flash when retry re-poll succeeds
 window._isFlashing = false;
 let _serialPlugRetrying = false;   // the plug-in open retry is running [BUG-015]
+// [BUG-017] Board forensics found the board in bootloader mode with no usable driver. The driver step
+// runs first; then the flash records the board before flashing (_forensicsRecordAfterDriver), or a
+// forensics run on its own finishes its copy (_dfuReadyThen, called once the board can be reached).
+let _forensicsRecordAfterDriver = false;
+let _dfuReadyThen = null;
 window.onEditorContentChanged = () => {
   if (compileSuccess) {
     compileSuccess = false;
@@ -635,6 +640,13 @@ async function initBuildPanel() {
     stopPortWatch();
     _flashFollowsCompile = false;
     document.getElementById('build-modal').style.display = 'none';
+    if (isDfuMode && !dfuDeviceReady && (_forensicsRecordAfterDriver || _dfuReadyThen)) {
+      _forensicsRecordAfterDriver = false;
+      _dfuReadyThen = null;
+      const msg = "The original firmware was not saved, and nothing was flashed.";
+      appendLog(msg, true);
+      setStatus('flash', 'warn', 'Original firmware not saved');
+    }
   });
   document.getElementById('bm-v1-feedback-link').addEventListener('click', e => {
     e.preventDefault();
@@ -1130,6 +1142,15 @@ async function doFlash() {
     setBusy(true);
     const _bfStage = await _forensicsStageInFlash();
     setBusy(false);
+    if (_bfStage === 'driver') {
+      // [BUG-017] The board is waiting in bootloader mode. Set up its driver, then the bootloader-mode
+      // flash records it before anything is flashed.
+      stopFlashTimer();
+      _forensicsRecordAfterDriver = true;
+      _setupDfuModeUI();
+      startDfuWaitModal(true, true, false);
+      return;
+    }
     if (_bfStage === 'cancel') {
       stopFlashTimer();
       setBuildTitle('Flash canceled', { busy: false, color: 'var(--c-text-bright)' });
@@ -1480,10 +1501,45 @@ async function runBoardForensics() {
   _forensicsOpenModal('Running board forensics');
   const r = await _forensicsCaptureInModal(sn);
   setBusy(false);
+  if (!r.ok && r.needsDfuDriver) {
+    // [BUG-017] The board is waiting in bootloader mode with no usable driver. Set the driver up, then
+    // finish the copy from bootloader mode and send the board back to its firmware.
+    _dfuReadyThen = () => _finishForensicsAfterDriver(sn);
+    _setupDfuModeUI();
+    startDfuWaitModal(true, false, false);
+    return;
+  }
   // The board was reset, so what it reported before is stale. Forget it, THEN look for the board
   // again so it is asked afresh, the order a regular flash uses.
   forgetBoardOSVersion();
   try { await refreshPorts(); } catch {}
+  _forensicsEndModal(r.ok, r.ok ? '✓ Board recorded' : '✗ Board forensics did not finish',
+    r.ok ? (window.isConfigOpen?.()
+      ? 'Right-click Flash to flash the original firmware back or show the board records.'
+      : 'Use Show Board Records to view it or flash the original firmware back.') : (r.error || ''));
+}
+
+// [BUG-017] Board forensics on its own, after its driver was set up: the copy from bootloader mode, then
+// the board is sent back to its firmware.
+async function _finishForensicsAfterDriver(sn) {
+  setBusy(true);
+  _forensicsOpenModal('Running board forensics');
+  const r = await _forensicsCaptureInModal(sn, { bootloader: true });
+  try { await window.electronAPI.forensicsLeaveBootloader(sn); } catch {}
+  setBusy(false);
+  exitDfuMode();
+  forgetBoardOSVersion();
+  // The board comes back on its own port a moment after leaving the bootloader; pick that port again.
+  for (let i = 0; i < 20; i++) {
+    try { await refreshPorts(); } catch {}
+    const back = (cachedPorts || []).find(p => String(p.serialNumber || '').toUpperCase() === String(sn).toUpperCase());
+    if (back) {
+      const sel = el('bp-port-select');
+      if (sel && selectedPort !== back.path) { sel.value = back.path; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      break;
+    }
+    await new Promise(r => setTimeout(r, 500));
+  }
   _forensicsEndModal(r.ok, r.ok ? '✓ Board recorded' : '✗ Board forensics did not finish',
     r.ok ? (window.isConfigOpen?.()
       ? 'Right-click Flash to flash the original firmware back or show the board records.'
@@ -1716,6 +1772,7 @@ async function _forensicsStageInFlash({ sn: givenSN = null, bootloader = false }
   if (!sn || (!bootloader && !selectedPort)) return 'flash';
   const r = await _forensicsCaptureInModal(sn, { bootloader });
   if (r && r.ok) return 'flash';
+  if (r && r.needsDfuDriver && !bootloader) return 'driver';
   const go = await _askInBuildModal({
     title: 'Board forensics did not finish',
     message: `${(r && r.error) || 'The firmware was not copied.'}\n\nFlash anyway?`,
@@ -4909,6 +4966,7 @@ async function _checkDfuOnEntry() {
 function exitDfuMode() {
   isDfuMode      = false;
   dfuDeviceReady = false;
+  _forensicsRecordAfterDriver = false;   // [BUG-017] never carried past bootloader mode
 
   // Restore normal port elements
   ['bp-port-select', 'bp-board-display', 'bp-btn-refresh-ports',
@@ -5057,6 +5115,9 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
         appendModalLog('If it still fails, click Install DFU Driver below.', false);
       } else {
         appendModalLog('The board is in bootloader mode, but JMT Studio cannot reach it until its driver is set up.', false);
+        if (_forensicsRecordAfterDriver || _dfuReadyThen) {
+          appendModalLog('Board forensics needs it to copy the board\'s firmware. Nothing is flashed until the copy is made.', false);
+        }
         appendModalLog('', false);
         appendModalLog('  Detected: STM32 Bootloader (0483:df11)', false);
         appendModalLog('', false);
@@ -5155,6 +5216,12 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   setBuildTitle('⚡ DFU Device Ready', { color: 'var(--c-title-accent)' });
   setBarMode('success');
 
+  if (_dfuReadyThen) {
+    const then = _dfuReadyThen;
+    _dfuReadyThen = null;
+    await then();
+    return;
+  }
   if (autoFlash && compileSuccess) {
     appendModalLog('Firmware ready. Flashing now...', false);
     doFlashDFU();
@@ -5228,7 +5295,8 @@ async function doFlashDFU() {
   } catch {}
   let _dfuRecorded = false;
   if (_dfuFlashSN) {
-    const ans = await _forensicsAskBeforeFlash({ sn: _dfuFlashSN, bootloader: true });
+    const ans = _forensicsRecordAfterDriver ? 'record' : await _forensicsAskBeforeFlash({ sn: _dfuFlashSN, bootloader: true });
+    _forensicsRecordAfterDriver = false;
     if (ans === 'cancel') { document.getElementById('build-modal').style.display = 'none'; setFlashEnabled(true); return; }
     if (ans === 'record') {
       document.getElementById('bm-log').innerHTML = '';
