@@ -57,14 +57,7 @@
         50% { box-shadow: 0 0 0 2px rgba(42,110,219,0.95), 0 0 0 10px rgba(42,110,219,0); } }
       .guide-pulse.highlight { animation: none; box-shadow: 0 0 18px 8px rgba(42,110,219,0.16);
         background: radial-gradient(ellipse at center, rgba(42,110,219,0.26) 0%, rgba(42,110,219,0.16) 55%, rgba(42,110,219,0.04) 100%); border-radius: 10px; }
-      .guide-underline { position: fixed; z-index: 9003; pointer-events: none; border-radius: 3px; overflow: hidden;
-        background: rgba(42,110,219,0.25); box-shadow: 0 0 8px 1px rgba(42,110,219,0.4); }
-      .guide-underline::after { content: ''; position: absolute; top: 0; bottom: 0; width: var(--kw, 30%); border-radius: 3px;
-        background: linear-gradient(90deg, rgba(42,110,219,0) 0%, rgba(56,122,228,1) 50%, rgba(42,110,219,0) 100%);
-        animation: guide-kitt var(--kitt, 1.2s) ease-in-out infinite alternate; }
-      .guide-underline.static { background: var(--jmt-blue, #2a6edb); }
-      .guide-underline.static::after { display: none; }
-      @keyframes guide-kitt { from { left: -5%; } to { left: calc(105% - var(--kw, 30%)); } }
+      .guide-underline { position: fixed; z-index: 9003; pointer-events: none; border-radius: 999px; overflow: hidden; display: block; }
       .guide-pulse.washed { background: radial-gradient(ellipse at center, rgba(42,110,219,0.26) 0%, rgba(42,110,219,0.16) 55%, rgba(42,110,219,0.04) 100%); }
       .guide-pulse.steady { animation: none; box-shadow: 0 0 0 2px var(--jmt-blue, #2a6edb), 0 0 12px 2px rgba(42,110,219,0.45); }
     `;
@@ -271,14 +264,12 @@
     const draw = () => {
       // underline: a line under the item; a bright segment sweeps along it (`underlineSpeed` s, 0 = still).
       if (rect && marks.includes('underline')) {
-        const th = Math.min(8, Math.max(1, opts.underlineThickness || 3));
-        const speed = opts.underlineSpeed == null ? 1.2 : opts.underlineSpeed;
-        underlineEl = document.createElement('div');
-        underlineEl.className = speed > 0 ? 'guide-underline' : 'guide-underline static';
-        underlineEl.style.setProperty('--kitt', `${speed}s`);
-        underlineEl.style.setProperty('--kw', `${Math.min(90, Math.max(10, opts.underlineWidth || 30))}%`);
+        const th = Math.min(8, Math.max(1, opts.underlineThickness || 4));
+        underlineEl = document.createElement('canvas');
+        underlineEl.className = 'guide-underline';
         Object.assign(underlineEl.style, { left: `${rect.left}px`, top: `${rect.bottom + 4}px`, width: `${rect.width}px`, height: `${th}px` });
         document.body.appendChild(underlineEl);
+        drawScanner(underlineEl, opts);
       }
       const kinds = marks.filter(m => m !== 'zoom' && m !== 'underline');
       if (!rect || !kinds.length) return;
@@ -300,6 +291,49 @@
   }
   let underlineEl = null;
   function clearPulse() { if (pulseEl) { pulseEl.remove(); pulseEl = null; } if (underlineEl) { underlineEl.remove(); underlineEl = null; } }
+
+  // The underline: a KITT scanner in JMT Blue, drawn on a canvas. Always lit at the base glow, a
+  // diffused band sweeping on an eased curve with a fading trail. speed 0: a still, evenly lit line.
+  function drawScanner(cv, o) {
+    const B = [2, 81, 146];
+    const P = { spd: o.underlineSpeed == null ? 2 : o.underlineSpeed, base: (o.underlineBase == null ? 30 : o.underlineBase) / 100,
+      wid: (o.underlineWidth == null ? 50 : o.underlineWidth) / 100, trl: (o.underlineTrail == null ? 50 : o.underlineTrail) / 100 };
+    const x = cv.getContext('2d');
+    const d = window.devicePixelRatio || 1;
+    const W = Math.max(2, Math.round(cv.clientWidth * d)), H = Math.max(2, Math.round(cv.clientHeight * d));
+    cv.width = W; cv.height = H;
+    const trail = new Float32Array(W);
+    const col = (i) => {
+      const t = Math.min(i, 1.6); let r = B[0] * t, g = B[1] * t, b = B[2] * t;
+      if (t > 1) { const w = (t - 1) / 0.6; r += (120 - r) * w * 0.5; g += (190 - g) * w * 0.5; b += (255 - b) * w * 0.5; }
+      return [r, g, b];
+    };
+    const t0 = performance.now();
+    const frame = (now) => {
+      if (!cv.isConnected) return;
+      let pos = 0.5;
+      if (P.spd > 0) { const s = (now - t0) / 1000 / P.spd, ph = s % 2, lin = ph < 1 ? ph : 2 - ph; pos = 0.5 - 0.5 * Math.cos(lin * Math.PI); }
+      const sig = P.wid / 2.6, decay = Math.pow(P.trl, 1 / 2.2) * 0.97;
+      const img = x.createImageData(W, H), px = img.data, row = new Float32Array(W);
+      for (let i = 0; i < W; i++) {
+        const spot = P.spd > 0 ? Math.exp(-0.5 * Math.pow((i / (W - 1) - pos) / sig, 2)) : 0.55;
+        trail[i] = Math.max(spot, trail[i] * decay);
+        row[i] = P.base + trail[i] * (1.5 - P.base);
+      }
+      for (let y = 0; y < H; y++) {
+        const v = y / (H - 1) - 0.5, vf = Math.exp(-v * v * 7);
+        for (let i = 0; i < W; i++) {
+          // Light, not paint: the dim parts are see-through, so there is no box around the line.
+          const k = (y * W + i) * 4, I = row[i] * vf, c = col(I), al = Math.min(1, I);
+          const s = al > 0.001 ? 1 / al : 0;
+          px[k] = Math.min(255, c[0] * s); px[k + 1] = Math.min(255, c[1] * s); px[k + 2] = Math.min(255, c[2] * s); px[k + 3] = Math.round(al * 255);
+        }
+      }
+      x.putImageData(img, 0, 0);
+      if (P.spd > 0) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
 
   // ── Hints ──
   let hintTimer = null;
