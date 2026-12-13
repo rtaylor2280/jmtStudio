@@ -53,7 +53,8 @@ const soundFontLinkImport = require('./soundFontLinkImport');
 
 // ── Separate userData for dev vs prod ──────────────────
 if (!app.isPackaged) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'jmt-studio-dev'));
+  // JMT_STUDIO_DEV_PROFILE: a dev run on its own userData folder, for a first-run test on a clean profile.
+  app.setPath('userData', process.env.JMT_STUDIO_DEV_PROFILE || path.join(app.getPath('appData'), 'jmt-studio-dev'));
 }
 
 // ── Persist last file path ─────────────────────────────
