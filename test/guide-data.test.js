@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { GuideRail, guideProblem } = require('../guideRail');
+const { GuideRail, guideProblem, prepareGuide } = require('../guideRail');
 
 let failed = 0;
 const check = (name, ok, extra) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  <- ' + (extra ?? '')}`); if (!ok) failed++; };
@@ -44,6 +44,22 @@ check('a step seconds outside 2 to 120 is refused, inside is taken',
 check('a tour of 100 steps is taken, 101 is refused',
   guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: Array.from({ length: 100 }, (_, i) => ({ title: `s${i}`, text: 'x' })) } } }) === null
   && guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: Array.from({ length: 101 }, (_, i) => ({ title: `s${i}`, text: 'x' })) } } }) !== null);
+{
+  // At run time one item cannot take the whole guide away.
+  const qs = guide.tours['quick-start'].steps;
+  const g2 = { ...guide, tours: { ...guide.tours, 'quick-start': { steps: [...qs, { title: 'later', text: 'x', mark: 'sparkle', minAppVersion: '1.9.0' }, { title: 'bad', text: 'x', mark: 'sparkle' }] } },
+    hints: [...guide.hints, { id: 'n1', event: 'tab:styles', text: 'x', minAppVersion: '9.0.0' }, { id: 'n2', event: 'tab:styles', text: 'x', seconds: 999 }] };
+  const p = prepareGuide(g2, '1.8.1');
+  check('a step marked for a newer app is left out, and the rest of the tour stays', p && p.tours['quick-start'].steps.length === qs.length);
+  check('a step that fails its check is dropped by itself', p && !p.tours['quick-start'].steps.some(s => s.title === 'bad'));
+  check('a tip marked for a newer app, and a tip that fails its check, are each dropped by themselves',
+    p && p.hints.length === guide.hints.length && !p.hints.some(h => h.id === 'n1' || h.id === 'n2'));
+  const p19 = prepareGuide(g2, '1.9.0');
+  check('on the app it was marked for, a mark this build does not know still drops only that step', p19 && p19.tours['quick-start'].steps.some(s => s.title === 'later') === false);
+  check('a path whose tour has nothing left is left out; no paths at all refuses the guide',
+    prepareGuide({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 'bad', text: 'x', mark: 'sparkle' }] } } }, '1.8.1').chooser.paths.length === 2
+    && prepareGuide({ ...guide, chooser: { ...guide.chooser, paths: [] } }, '1.8.1') === null);
+}
 check('a step link that is not https is refused',
   guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 't', text: 'x', link: { label: 'l', url: 'javascript:alert(1)' } }] } } }) !== null);
 
