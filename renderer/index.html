@@ -8362,6 +8362,11 @@
     </div>
     </div>
 
+    <div class="settings-item" title="Choose a path again: new to Proffie, new to JMT Studio, or just the basics. Tips turn back on too.">
+      <span class="settings-item-label">Getting started tour</span>
+      <button class="settings-item-btn enabled" id="btn-guide-replay">Show the tour again</button>
+    </div>
+
     <div class="about-section-heading">About</div>
 
     <div class="about-desc">Desktop tools for editing, compiling, and flashing ProffieOS configurations.</div>
@@ -8493,6 +8498,7 @@
 <script src="./effect-args.js"></script>
 <script src="./proffie-names.js"></script>
 <script src="./styleArgResolver.js"></script>
+<script src="./guide.js"></script>
 <script src="./vs/loader.js"></script>
 <script>
 // ── Environment ────────────────────────────────────────
@@ -13250,6 +13256,7 @@ function extractMetadata(content) {
 // ── Load content ───────────────────────────────────────
 // opts.holdFormerNames: the caller shows its own dialog first and runs the former-names review after it. [B-767]
 function loadContent(rawContent, filePath, opts = {}) {
+  setTimeout(() => window.jmtGuide?.event('config-opened'), 1500);   // [B-742]
   const { desc, board, version, created, updated, compiled, compileDuration, core, compiledOs, compiledBoard, compiledUsb, compiledAddons, flashed, boardSn, usb, port, configId, common, slotPacks, clean } = extractMetadata(rawContent);
   // Slot assignments live in window state during the session (file-state is
   // generated at save time via injectMetadata). Seeded from the loaded file's
@@ -17410,6 +17417,11 @@ document.getElementById('btn-workspace-confirm')?.addEventListener('click', asyn
 });
 
 document.getElementById('btn-settings').addEventListener('click', openAboutModal);
+// [B-742] The getting-started tour, again: the gear panel closes and the choice of path opens.
+document.getElementById('btn-guide-replay')?.addEventListener('click', () => {
+  document.getElementById('modal-about').classList.remove('active');
+  window.jmtGuide?.replay();
+});
 
 // ── Bulk import (Settings → Bulk import sound fonts) ──
 // Four-phase modal: scan → review → progress → summary. Lives in
@@ -31543,7 +31555,7 @@ async function refreshEmptyStateFavs() {
   if (!dim) return;
   let done = false;
   const hide = () => { if (done) return; done = true; dim.classList.add('hidden'); setTimeout(() => dim.remove(), 550); };
-  window.electronAPI?.onSplashDismissed?.(() => { hide(); _scheduleStylesPreload(); });
+  window.electronAPI?.onSplashDismissed?.(() => { hide(); _scheduleStylesPreload(); setTimeout(() => window.jmtGuide?.maybeStart(), 1200); });
   // The backup for a missed signal uncovers only once the splash is gone, so the app is never shown
   // around a splash still on screen. Outside Electron there is no splash.
   setTimeout(async () => {
@@ -37356,6 +37368,7 @@ require(['vs/editor/editor.main'], function () {
         }
         const r = await window.electronAPI.listEntries();
         const entries = (r && r.ok && r.entries) || [];
+        window.jmtGuide?.watchLibrary(entries);   // [B-742]
         _sfAllEntries = entries;
         window._sfEntriesCache = entries;
         _sfRefreshTagsDatalist();

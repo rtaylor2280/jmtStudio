@@ -124,7 +124,8 @@ class DataRail {
       const index = JSON.parse(await this.opts.get(`${BASE_URL}index.json`));
       const entry = index && index.schema === SCHEMA && index.datasets && index.datasets[DATASET];
       if (!entry) return 'failed';
-      const results = [await this._checkErrors(entry), await this._checkCatalogue(index.datasets[CATALOGUE_DATASET])];
+      const results = [await this._checkErrors(entry), await this._checkCatalogue(index.datasets[CATALOGUE_DATASET]),
+        await this._checkGuide(index.datasets.guide)];
       if (results.includes('failed')) return 'failed';
       return results.includes('updated') ? 'updated' : 'current';
     } catch { return 'failed'; }
@@ -137,6 +138,12 @@ class DataRail {
   async _checkCatalogue(entry) {
     if (!this.opts.catalogue || !entry || this._tooNew(entry)) return 'current';
     return this.opts.catalogue.check(BASE_URL, entry);
+  }
+
+  // The getting-started guide (guideRail.js). [B-742]
+  async _checkGuide(entry) {
+    if (!this.opts.guide || !entry || this._tooNew(entry)) return 'current';
+    return this.opts.guide.check(BASE_URL, entry, this.opts.get);
   }
 
   async _checkErrors(entry) {

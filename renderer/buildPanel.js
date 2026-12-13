@@ -2947,6 +2947,7 @@ function showBuildModal(title) {
 // us, passes busy:false. Same construction as _sfSetImportBar - one owner of
 // every write means the class cannot be left on. [B-322]
 function setBuildTitle(text, { busy = false, color = null } = {}) {
+  if (/Compile Successful/.test(text)) window.jmtGuide?.event('compile-done');   // [B-742]
   const t = document.getElementById('bm-title');
   if (!t) return;
   t.textContent = text;

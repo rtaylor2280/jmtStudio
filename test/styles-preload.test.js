@@ -29,7 +29,7 @@ check('no library, tab hidden: not built', run({ tabDisplay: 'none' }).inits ===
 check('no library, tab showing its start card: not built', run({ noLibrary: true }).inits === 0);   // [B-804]
 r = run({ noMonaco: true });
 check('editor not loaded yet: waits for it', r.inits === 0 && r.timers === 1, JSON.stringify(r));
-check('runs when the splash ends, and on the safety timeout', /onSplashDismissed\?\.\(\(\) => \{ hide\(\); _scheduleStylesPreload\(\); \}\);/.test(html)
+check('runs when the splash ends, and on the safety timeout', /onSplashDismissed\?\.\(\(\) => \{ hide\(\); _scheduleStylesPreload\(\);[^\n]*\}\);/.test(html)
   && /setTimeout\(async \(\) => \{[\s\S]{0,200}?hide\(\); _scheduleStylesPreload\(\);\s*\}, 6000\);/.test(html));
 check('the first real visit rebuilds, once, for the in-use marks', /if \(stylesView\.dataset\.preloaded\) \{\s*delete stylesView\.dataset\.preloaded;\s*if \(_stylesViewMode === 'visual'\) _buildStylesVisual\(\);/.test(html));
 
