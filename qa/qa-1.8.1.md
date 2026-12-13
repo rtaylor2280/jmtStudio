@@ -800,6 +800,6 @@ Every ticked case passed on 1.8.1.
 - [x] Tested on Windows
 - [ ] Tested on macOS
 - [ ] Tested on Linux
-- [ ] **Windows code signing applied**
+- [x] **Windows code signing applied**
 - [ ] **Linux `.deb` metadata complete**
 - [ ] Ready to ship
