@@ -387,6 +387,17 @@ function detectMultiBoardSiblings(childFolders, childFiles) {
   }
   const allHits = [...boardFolderHits, ...boardZipHits];
   if (allHits.length < 2) return null;
+  // A COLLECTION OF FONTS IS NOT ONE FONT'S BOARD BUILDS. [B-802] A multi-board font's folder holds
+  // its board builds and little else: at most one folder named for no board (the Proffie original,
+  // B-485 below), plus extras. A card or library folder holds many fonts, and two of them can have a
+  // board in their names (proffie_debug, stranger_proffie). Two or more unlabeled folders or zips
+  // means a collection, so this is not a multi-board font.
+  const unlabeledSiblings = [...childFolders, ...childFiles.filter(f => /\.zip$/i.test(f.name))]
+    .filter((f) => {
+      const stem = f.isDir ? f.name : f.name.replace(/\.zip$/i, '');
+      return !identifyBoard(stem) && !NON_FONT_BUNDLE_NAME.test(stem);
+    });
+  if (unlabeledSiblings.length > 1) return null;
   let proffie = allHits.find(h => h.board === 'proffie');
   let others;
   if (proffie) {
@@ -453,14 +464,14 @@ const NON_FONT_BUNDLE_NAME = /^(?:\d+\s*[-_]\s*)?(?:_|extras?\b|bonus\b|pictures
 function detectBundleOfZips(childFiles) {
   const zips = childFiles.filter(f => /\.zip$/i.test(f.name));
   if (zips.length < 2) return null;
-  const candidateZips = zips.filter(z => {
+  const plain = zips.filter(z => {
     const stem = z.name.replace(/\.zip$/i, '');
-    if (identifyBoard(stem)) return false;
-    if (NON_FONT_BUNDLE_NAME.test(stem)) return false;
-    return true;
+    return !identifyBoard(stem) && !NON_FONT_BUNDLE_NAME.test(stem);
   });
-  if (candidateZips.length < 2) return null;
-  return candidateZips;
+  if (plain.length < 2) return null;
+  // A folder of fonts also offers the ones named for Proffie ("K-NO-B Proffie.zip"); a zip named for
+  // another board is that board's build, not a Proffie font. [B-802]
+  return zips.filter(z => plain.includes(z) || identifyBoard(z.name.replace(/\.zip$/i, '')) === 'proffie');
 }
 
 // Auxiliary-content folder names that must NEVER be promoted to a font, even
