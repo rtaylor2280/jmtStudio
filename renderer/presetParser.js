@@ -394,6 +394,9 @@
    * 'helper' = single named template from Style Library (CamelCase, ≤2 angle pairs, no top-level comma)
    * 'inline' = complex expression tree defined directly
    */
+  // The all-caps colors ProffieOS defines as Rgb<> (styles/rgb.h).
+  const ALL_CAPS_COLORS = new Set(['BLACK', 'BLUE', 'CYAN', 'GREEN', 'MAGENTA', 'RED', 'WHITE', 'YELLOW']);
+
   function classifyStyle(type, expr) {
     if (type === 'ref') return 'ref';
     if (!expr) return 'inline';
@@ -407,8 +410,9 @@
     // More than 2 angle-bracket pairs → complex nested tree
     if ((expr.match(/</g) || []).length > 2) return 'inline';
 
-    // Single ALL_CAPS identifier with no angles (e.g. CYAN, WHITE) → inline color constant used as style
-    if (/^[A-Z][A-Z0-9_]*$/.test(outerName(expr))) return 'inline';
+    // ProffieOS's all-caps color constant used as a style (e.g. CYAN) → inline. Any other all-caps
+    // name (e.g. EXE) is a named style. [B-782]
+    if (ALL_CAPS_COLORS.has(expr.trim())) return 'inline';
 
     return 'helper';
   }

@@ -34222,7 +34222,13 @@ require(['vs/editor/editor.main'], function () {
       // THE WINDOW OPENS FIRST, THEN THE TAB SWITCHES UNDER IT. The other order showed the bare
       // library for a moment while the font's window loaded. The window is an overlay, so it does
       // not need the tab showing to open.
+      // The font list is read again first: a save in Config Manager can change a font's Last used
+      // style without the Sound Fonts list being reloaded. [B-801]
       window._jmtShowFontInLibrary = async (name) => {
+        try {
+          const er = await window.electronAPI.listEntries();
+          if (er && er.ok && Array.isArray(er.entries)) { _sfAllEntries = er.entries; window._sfEntriesCache = er.entries; }
+        } catch {}
         await _sfOpenEntryDetail(name);
         switchTab('soundfonts');
       };
