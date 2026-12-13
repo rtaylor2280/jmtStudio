@@ -323,6 +323,7 @@ app.whenReady().then(() => {
     guideRail = new GuideRail({
       bundled: path.join(__dirname, 'guideData.json'),
       kept: path.join(app.getPath('userData'), 'studio-data', 'guide.json'),
+      appVersion: app.getVersion(),
       apply: data => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('guide:updated', data); } catch {} } },
     });
     dataRail = new DataRail({
