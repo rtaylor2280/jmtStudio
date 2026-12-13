@@ -12,6 +12,7 @@ const path = require('path');
 const SCHEMA = 1;
 const DATASET = 'guide';
 const ACTIONS = new Set(['tab', 'highlight', 'link', 'settings']);
+const LEVELS = ['beginner', 'intermediate', 'expert'];
 const MARKS = ['none', 'ring', 'pulse', 'zoom', 'highlight', 'underline'];
 // One mark name, or a list of them.
 const markOk = m => (Array.isArray(m) ? m.length > 0 && m.length <= 5 && m.every(x => MARKS.includes(x)) : MARKS.includes(m));
@@ -64,6 +65,7 @@ function hintProblem(h) {
   if (h.after != null && !isText(h.after, 60)) return `hint after ${h.id}`;
   if (h.target != null && !isText(h.target, 200)) return `hint target ${h.id}`;
   if (h.minAppVersion != null && !/^\d+\.\d+\.\d+$/.test(h.minAppVersion)) return `hint minAppVersion ${h.id}`;
+  if (h.level != null && !LEVELS.includes(h.level)) return `hint level ${h.id}`;
   return null;
 }
 
@@ -87,12 +89,12 @@ function prepareGuide(g, appVersion) {
     const steps = (Array.isArray(tour && tour.steps) ? tour.steps : []).filter(s => s && fits(s) && !stepProblem(s, id)).slice(0, 100);
     if (steps.length) tours[id] = { ...tour, steps };
   }
-  const paths = g.chooser.paths.filter(p => p && fits(p) && isText(p.id, 40) && isText(p.label) && tours[p.id]);
+  const paths = g.chooser.paths.filter(p => p && fits(p) && isText(p.id, 40) && isText(p.label) && tours[p.id]).map(p => (p.level != null && !LEVELS.includes(p.level) ? { ...p, level: undefined } : p));
   if (!paths.length) return null;
   const hints = (Array.isArray(g.hints) ? g.hints : []).filter(h => h && fits(h) && !hintProblem(h));
   const chooser = { ...g.chooser, paths };
   for (const [k, ok] of [['columns', v => Number.isInteger(v) && v >= 1 && v <= 4], ['align', v => ['top', 'center'].includes(v)],
-    ['width', v => Number.isFinite(v) && v >= 320 && v <= 960], ['skipMark', v => v && isText(v.target, 200) && (v.mark == null || markOk(v.mark))]]) {
+    ['width', v => Number.isFinite(v) && v >= 320 && v <= 960], ['skipLevel', v => LEVELS.includes(v)], ['skipMark', v => v && isText(v.target, 200) && (v.mark == null || markOk(v.mark))]]) {
     if (chooser[k] != null && !ok(chooser[k])) delete chooser[k];
   }
   return { ...g, chooser, tours, hints };
@@ -106,6 +108,7 @@ function guideProblem(g) {
   if (!isText(g.updated, 40)) return 'updated';
   if (!g.chooser || !isText(g.chooser.title) || !Array.isArray(g.chooser.paths) || !g.chooser.paths.length) return 'chooser';
   if (g.chooser.columns != null && !(Number.isInteger(g.chooser.columns) && g.chooser.columns >= 1 && g.chooser.columns <= 4)) return 'chooser columns';
+  if (g.chooser.skipLevel != null && !LEVELS.includes(g.chooser.skipLevel)) return 'chooser skipLevel';
   if (g.chooser.align != null && !['top', 'center'].includes(g.chooser.align)) return 'chooser align';
   if (g.chooser.skipMark != null && !(isText(g.chooser.skipMark.target, 200)
     && (g.chooser.skipMark.mark == null || markOk(g.chooser.skipMark.mark)))) return 'chooser skipMark';
@@ -114,6 +117,7 @@ function guideProblem(g) {
   if (!tours) return 'tours';
   for (const p of g.chooser.paths) {
     if (!isText(p.id, 40) || !isText(p.label) || !tours[p.id]) return `path ${p && p.id}`;
+    if (p.level != null && !LEVELS.includes(p.level)) return `path level ${p.id}`;
   }
   for (const [id, tour] of Object.entries(tours)) {
     if (!Array.isArray(tour.steps) || !tour.steps.length || tour.steps.length > 100) return `tour ${id}`;

@@ -8375,12 +8375,11 @@
       <span class="settings-item-label">Getting started tour</span>
       <button class="settings-item-btn enabled" id="btn-guide-replay">Show the tour again</button>
     </div>
-    <div class="settings-item" title="Short tips the first time you come across something. Each shows once.">
-      <span class="settings-item-label">Show tips</span>
-      <label class="settings-toggle">
-        <input type="checkbox" id="setting-guide-tips" checked>
-        <span class="settings-toggle-track"></span>
-      </label>
+    <div class="settings-item" title="Short tips the first time you come across something. Each shows once. Beginner shows the most, Expert only a few.">
+      <span class="settings-item-label">Tips</span>
+      <div class="theme-selector" id="setting-guide-tips">
+        <button class="choice-btn" data-choice="beginner">Beginner</button><button class="choice-btn" data-choice="intermediate">Intermediate</button><button class="choice-btn" data-choice="expert">Expert</button><button class="choice-btn" data-choice="off">Off</button>
+      </div>
     </div>
 
     </div>
@@ -17446,12 +17445,19 @@ document.getElementById('btn-guide-replay')?.addEventListener('click', () => {
   document.getElementById('modal-about').classList.remove('active');
   window.jmtGuide?.replay();
 });
-// [B-742] Show tips: the same switch as the tips' own Don't show tips.
-document.getElementById('setting-guide-tips')?.addEventListener('change', (e) => window.jmtGuide?.setTips(e.target.checked));
-document.getElementById('btn-settings').addEventListener('click', () => {
+// [B-742] Tips: Beginner, Intermediate, Expert or Off. The welcome's choice sets it; a tip's own
+// Don't show tips sets Off.
+{
   const box = document.getElementById('setting-guide-tips');
-  if (box) box.checked = window.jmtGuide ? window.jmtGuide.tipsOn() : true;
-});
+  const show = (v) => box?.querySelectorAll('.choice-btn').forEach(b => b.classList.toggle('active', b.dataset.choice === v));
+  box?.addEventListener('click', (e) => {
+    const b = e.target.closest('.choice-btn');
+    if (!b) return;
+    show(b.dataset.choice);
+    window.jmtGuide?.setLevel(b.dataset.choice);
+  });
+  document.getElementById('btn-settings').addEventListener('click', () => show(window.jmtGuide ? window.jmtGuide.level() : 'intermediate'));
+}
 
 // ── Bulk import (Settings → Bulk import sound fonts) ──
 // Four-phase modal: scan → review → progress → summary. Lives in
