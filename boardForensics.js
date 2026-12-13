@@ -722,6 +722,24 @@ function setOfferDeclined(userData, serial, declined = true) {
 
 const captureIdNow = () => new Date().toISOString().replace(/[:.]/g, '-');
 
+// Why the board could not be reached in bootloader mode, from waitForDfuAccessible's answer.
+// `everPresent` means it did enter bootloader mode: on a computer that has not had a board in that
+// mode before, it is the USB driver that is missing or not ready, never the board.
+function bootloaderFailure(acc, serial, outcome) {
+  if (acc.openable && acc.serials && acc.serials.length && !acc.serials.some(s => s.toUpperCase() === serial)) {
+    return { error: `A different board is in bootloader mode, so ${outcome}.`, needsDfuDriver: false };
+  }
+  if (acc.wrongDriver) {
+    return { error: `The board went into bootloader mode, but another program's USB driver is attached to it on this computer, so ${outcome}.`,
+             needsDfuDriver: true };
+  }
+  if (acc.everPresent) {
+    return { error: `The board went into bootloader mode, but Windows did not finish setting up its USB driver on this computer, so ${outcome}.`,
+             needsDfuDriver: true };
+  }
+  return { error: `The board did not enter bootloader mode, so ${outcome}.`, needsDfuDriver: false };
+}
+
 // ── Capture ────────────────────────────────────────────
 
 // onStage({ stage, label, fraction, detail }) drives the Board Forensics modal; log(line, isError)
@@ -808,9 +826,10 @@ async function capture({ userData, port, serial, usb = null, appVersion = null, 
   const inDfu = acc.openable && (!acc.serials || !acc.serials.length
     || acc.serials.some(s => s.toUpperCase() === serial));
   if (!inDfu) {
-    report.errors.push({ stage: 'bootloader', error: acc.wrongDriver ? 'driver' : 'not-in-dfu' });
-    report.firmware = { ok: false, error: 'The board did not enter bootloader mode, so its firmware was not copied.' };
-    return _finish(userData, serial, id, dir, report, false, acc.wrongDriver ? { needsDfuDriver: true } : {});
+    const why = bootloaderFailure(acc, serial, 'its firmware was not copied');
+    report.errors.push({ stage: 'bootloader', error: why.needsDfuDriver ? 'driver' : 'not-in-dfu' });
+    report.firmware = { ok: false, error: why.error };
+    return _finish(userData, serial, id, dir, report, false, why.needsDfuDriver ? { needsDfuDriver: true } : {});
   }
 
   // 3. Memory layout and read protection.
@@ -987,7 +1006,8 @@ async function restore({ userData, port, serial, captureId = null, flashId = nul
   }
   const acc = await tc.waitForDfuAccessible(log);
   if (!acc.openable || (acc.serials && acc.serials.length && !acc.serials.some(s => s.toUpperCase() === serial))) {
-    return { ok: false, error: 'The board did not enter bootloader mode. Nothing was flashed.', needsDfuDriver: !!acc.wrongDriver };
+    const why = bootloaderFailure(acc, serial, 'nothing was flashed');
+    return { ok: false, error: why.error, needsDfuDriver: why.needsDfuDriver };
   }
   const regions = parseDfuListing(await dfuList(), serial);
   const flash = regions.find(r => r.alt === 0);
@@ -1066,7 +1086,8 @@ async function _restoreFlash({ tc, userData, port, serial, rec, flashId, onStage
   }
   const acc = await tc.waitForDfuAccessible(log);
   if (!acc.openable || (acc.serials && acc.serials.length && !acc.serials.some(s => s.toUpperCase() === serial))) {
-    return { ok: false, error: 'The board did not enter bootloader mode. Nothing was flashed.', needsDfuDriver: !!acc.wrongDriver };
+    const why = bootloaderFailure(acc, serial, 'nothing was flashed');
+    return { ok: false, error: why.error, needsDfuDriver: why.needsDfuDriver };
   }
   const flash = parseDfuListing(await dfuList(), serial).find(r => r.alt === 0);
   const alt = flash ? flash.alt : 0, address = flash ? flash.start : '0x08000000';

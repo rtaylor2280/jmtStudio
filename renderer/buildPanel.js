@@ -1349,7 +1349,8 @@ async function showBoardRecords(sn) {
         main.textContent = `${fmt(it.at)} · ${what}`;
         d.title = main.textContent + (it.version ? ` · ${_osLabel(it.version)}` : '');
         d.appendChild(main);
-        const tags = [it.isOriginal ? 'original' : '', _sameStamp(it.stamp, _boardInstalled) ? 'on the board now' : ''].filter(Boolean);
+        const tags = [it.isOriginal ? 'original' : '', _sameStamp(it.stamp, _boardInstalled) ? 'on the board now' : '',
+                      it.kind === 'forensics' && !it.firmware ? 'firmware not copied' : ''].filter(Boolean);
         if (tags.length) { const t = document.createElement('span'); t.className = 'br-tag br-rec-tags'; t.textContent = tags.join(' · '); d.appendChild(t); }
         d.onclick = () => { _recsScroll = s.scrollTop; selected = it; render(); };
       }
