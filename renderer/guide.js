@@ -113,10 +113,11 @@
     layer = [shade, c];
     centerCard(c);
     c.querySelectorAll('[data-path]').forEach(b => b.addEventListener('click', () => {
-      saveState({ seen: true, path: b.dataset.path });
+      const chosen = ch.paths.find(x => x.id === b.dataset.path);
+      saveState({ seen: true, path: b.dataset.path, level: (chosen && chosen.level) || 'intermediate', hintsOff: false });
       startTour(b.dataset.path);
     }));
-    c.querySelector('[data-skip]').addEventListener('click', () => { saveState({ seen: true }); clearLayer(); });
+    c.querySelector('[data-skip]').addEventListener('click', () => { saveState({ seen: true, level: ch.skipLevel || 'intermediate', hintsOff: false }); clearLayer(); });
     // `skipMark`: while the pointer is on Skip, light and mark where the tour can be found again.
     const sm = ch.skipMark;
     if (sm && sm.target) {
@@ -351,10 +352,17 @@
   //   config:<pattern>       the open config's text matches (checked when a config opens or saves)
   // Each hint shows once. `count` waits for the Nth time, `after` for another hint to have shown,
   // `delay` for that many seconds, and `paths` limits it to the tour paths named.
+  // Tip levels. The user's level comes from the welcome (each path's `level`; Skip gives skipLevel)
+  // and Settings. A tip's `level` is the most experienced level that still gets it: beginner tips
+  // reach Beginner only, intermediate tips Beginner and Intermediate, expert tips everyone.
+  const RANK = { beginner: 0, intermediate: 1, expert: 2 };
+  const levelOf = (st) => (st.hintsOff ? 'off' : st.level || 'intermediate');
   function eligible(st) {
-    if (!guide || running || !st.seen || st.hintsOff) return [];
+    const lv = levelOf(st);
+    if (!guide || running || !st.seen || lv === 'off') return [];
     const seen = new Set(st.hintsSeen || []);
-    return guide.hints.filter(h => !seen.has(h.id) && (!h.paths || h.paths.includes(st.path)) && (!h.after || seen.has(h.after)));
+    return guide.hints.filter(h => !seen.has(h.id) && (!h.paths || h.paths.includes(st.path)) && (!h.after || seen.has(h.after))
+      && (RANK[h.level || 'beginner'] ?? 0) >= RANK[lv]);
   }
 
   function fire(hint) {
@@ -530,9 +538,9 @@
 
   window.jmtGuide = {
     init, maybeStart, event, watchLibrary, watchStyles,
-    setTips: (on) => { saveState({ hintsOff: !on }); if (!on) hideHint(); },
-    tipsOn: () => !loadState().hintsOff,
-    replay: () => { saveState({ hintsOff: false }); showChooser(); },
+    setLevel: (lv) => { saveState({ level: lv === 'off' ? loadState().level : lv, hintsOff: lv === 'off' }); if (lv === 'off') { hideHint(); endMark(); } },
+    level: () => levelOf(loadState()),
+    replay: () => showChooser(),
     _state: loadState,
   };
   init();

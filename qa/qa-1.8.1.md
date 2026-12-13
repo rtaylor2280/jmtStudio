@@ -767,6 +767,7 @@ Every ticked case passed on 1.8.1.
 - [x] TC-5473: Settings fits without scrolling: Settings on the left, About on the right, the copyright line with View Terms and License, which shows the terms and the license and hides them again.
 - [x] TC-5474: A newer guide published to the data repo is used after the next check, and one that fails the check (a bad checksum, a tour past 100 steps, an unknown mark) is ignored and the last good guide stays.
 - [x] TC-5475: Guide data options work as written in local/guide-authoring.md: step place, seconds and mark (ring, pulse, zoom with hold, anchor and size, highlight, underline with speed, base, width, trail and thickness, and combinations); tip events (tab, dialog, click, hover, focus, change, config pattern, compile, flash, font, style and version events) with delay, count, after, dwell, place, mark, seconds (the pointer holds it open) and markOnly with markSeconds and untilClick; welcome columns, width, align and skipMark.
+- [x] TC-5476: Tips have a level: the welcome's choice sets it (New to Proffie Beginner, Know Proffie Intermediate, Just the basics Expert, Skip Intermediate), Settings > Tips shows it as Beginner, Intermediate, Expert or Off and changes it; Expert does not see a Beginner tip, and after switching to Beginner the tip shows.
 
 ## Bug Log
 
