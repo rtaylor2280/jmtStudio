@@ -2948,6 +2948,7 @@ function showBuildModal(title) {
 // every write means the class cannot be left on. [B-322]
 function setBuildTitle(text, { busy = false, color = null } = {}) {
   if (/Compile Successful/.test(text)) window.jmtGuide?.event('compile-done');   // [B-742]
+  if (/Flash Complete|Flashed, one more step/.test(text)) window.jmtGuide?.event('flash-done');
   const t = document.getElementById('bm-title');
   if (!t) return;
   t.textContent = text;
@@ -3262,6 +3263,7 @@ function _refreshInterruptedFlashStatus() {
   _applyInterruptedFlashAction();
 }
 function finishBuildModal(success, title, statusMsg, { retriable = false, isFlash = false } = {}) {
+  if (!success) window.jmtGuide?.event(isFlash || /Flash/.test(title || '') ? 'flash-failed' : 'compile-failed');   // [B-742]
   stopCompileHints();
   stopPortWatch();
   stopCompileTimer();

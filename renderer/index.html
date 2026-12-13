@@ -1856,7 +1856,14 @@
   #btn-settings:hover { color: var(--c-text-sub); border-color: var(--c-border-heavy); }
 
   /* ── About modal ── */
-  #modal-about .modal { width: 640px; max-width: 95vw; max-height: calc(100vh - 32px); overflow-y: auto; padding-top: 0; }
+  /* Settings and About side by side, so the panel fits without scrolling; the terms fold behind
+     View Terms and License. */
+  #modal-about .about-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
+  #modal-about .about-col { min-width: 0; }
+  @media (max-width: 980px) { #modal-about .about-cols { grid-template-columns: 1fr; } }
+  #modal-about .about-footer:not(.terms-open) #about-restriction-text { display: none; }
+  #modal-about .about-footer.terms-open #about-copyright-short { display: none; }
+  #modal-about .modal { width: 1040px; max-width: 95vw; max-height: calc(100vh - 32px); overflow-y: auto; padding-top: 0; }
   #modal-about .modal::-webkit-scrollbar { width: 6px; }
   #modal-about .modal::-webkit-scrollbar-thumb { background: var(--c-border-strong); border-radius: 3px; }
   #modal-about .about-header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 24px 0 4px; position: sticky; top: 0; background: var(--c-bg-card); z-index: 1; }
@@ -8178,6 +8185,8 @@
       </div>
     </div>
 
+    <div class="about-cols">
+    <div class="about-col">
     <div class="about-section-heading">Settings</div>
 
     <div class="settings-item">
@@ -8366,7 +8375,16 @@
       <span class="settings-item-label">Getting started tour</span>
       <button class="settings-item-btn enabled" id="btn-guide-replay">Show the tour again</button>
     </div>
+    <div class="settings-item" title="Short tips the first time you use something. Each shows once.">
+      <span class="settings-item-label">Show tips</span>
+      <label class="settings-toggle">
+        <input type="checkbox" id="setting-guide-tips" checked>
+        <span class="settings-toggle-track"></span>
+      </label>
+    </div>
 
+    </div>
+    <div class="about-col">
     <div class="about-section-heading">About</div>
 
     <div class="about-desc">Desktop tools for editing, compiling, and flashing ProffieOS configurations.</div>
@@ -8421,7 +8439,11 @@
       <div id="update-error-msg" style="display:none;font-size:0.74rem;color:#e44;margin-top:6px"></div>
     </div>
 
-    <div class="about-footer">
+    </div>
+    </div>
+
+    <div class="about-footer" id="about-footer">
+      <span id="about-copyright-short">&copy; 2026 Ryan Taylor. All rights reserved.</span>
       <span id="about-restriction-text">This tool is free and fully transparent, but not open for redistribution or modification of the application itself. This ensures consistency and allows me to properly support and troubleshoot it.<br><br>
       <!-- THE HOLDER IS A PERSON, THE BRAND IS THE PRODUCT, and they are not the same field.
            This read "&copy; 2026 JMT" until 2026-10-01 - a brand, which cannot hold a right. The
@@ -8437,7 +8459,7 @@
       Unauthorized copying, modification, distribution, or resale is prohibited. Application code and assets may not be extracted or reused in other projects.<br>
       JMT Studio does not include ProffieOS. ProffieOS is created by Fredrik Hubinette (profezzorn) and released under the GNU General Public License v3. Each version is downloaded on demand from its official GitHub releases, or you may supply your own copy.<br>
       Generated configurations remain fully accessible and editable by the user.</span>
-      <button class="about-license-toggle" id="about-license-toggle">View License</button>
+      <button class="about-license-toggle" id="about-license-toggle">View Terms and License</button>
       <div class="about-license-body" id="about-license-body"></div>
     </div>
 
@@ -14053,6 +14075,7 @@ async function doSave() {
       // save is already complete; metadata reconciliation runs in
       // parallel and any failure is invisible.
       _sfWriteBackLastUsedStyles();
+      window.jmtGuide?.event('config-saved');   // [B-742]
       return true;
     }
     return await doSaveAs();
@@ -16918,7 +16941,8 @@ function _setSizeRowsPending() {
 async function openAboutModal() {
   document.getElementById('about-license-body').textContent = LICENSE_TEXT;
   document.getElementById('about-license-body').classList.remove('open');
-  document.getElementById('about-license-toggle').textContent = 'View License';
+  document.getElementById('about-license-toggle').textContent = 'View Terms and License';
+  document.getElementById('about-footer').classList.remove('terms-open');
   // Reset both confirm panels. A panel left open from last time would reappear above a row whose
   // numbers are about to be re-measured.
   document.getElementById('cache-confirm-panel').style.display = 'none';
@@ -17421,6 +17445,12 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
 document.getElementById('btn-guide-replay')?.addEventListener('click', () => {
   document.getElementById('modal-about').classList.remove('active');
   window.jmtGuide?.replay();
+});
+// [B-742] Show tips: the same switch as the tips' own Don't show tips.
+document.getElementById('setting-guide-tips')?.addEventListener('change', (e) => window.jmtGuide?.setTips(e.target.checked));
+document.getElementById('btn-settings').addEventListener('click', () => {
+  const box = document.getElementById('setting-guide-tips');
+  if (box) box.checked = window.jmtGuide ? window.jmtGuide.tipsOn() : true;
 });
 
 // ── Bulk import (Settings → Bulk import sound fonts) ──
@@ -21143,7 +21173,8 @@ document.getElementById('about-license-toggle').addEventListener('click', () => 
   const body = document.getElementById('about-license-body');
   const btn  = document.getElementById('about-license-toggle');
   const open = body.classList.toggle('open');
-  btn.textContent = open ? 'Hide License' : 'View License';
+  document.getElementById('about-footer').classList.toggle('terms-open', open);
+  btn.textContent = open ? 'Hide Terms and License' : 'View Terms and License';
   // Bring it into view on open. The license sits near the bottom of a long modal, so expanding it
   // used to reveal a panel mostly below the fold - the user clicked and saw a sliver. Scroll the
   // TOGGLE rather than the body, so "Hide License" stays visible above its own panel and the way
@@ -27319,6 +27350,7 @@ function _buildStylesVisual() {
     _conflictTemplateNames = conflicts; }
   if (!allEntries.length) {
     _renderStylesEmptyCard(list);
+    window.jmtGuide?.watchStyles(0);   // [B-742]
     document.getElementById('styles-search-count').textContent = '';
     helpersList.innerHTML = '';
     // An empty library that follows a full one (deleted, then created again) shows nothing of the
@@ -27346,6 +27378,7 @@ function _buildStylesVisual() {
   // Wrappers keep a style's creator, source and tags, so they open in the style window. [B-768]
   const wrapperEntries = allEntries.filter(e => e.isWrapper);
   const fullStyles = allEntries.filter(e => !e.isHelper);
+  window.jmtGuide?.watchStyles(fullStyles.length);   // [B-742]
 
   // Creators suggested in both Creator boxes: the Sound Fonts list (known vendors and every
   // font's creator) and the creators already in the Style Library, one per name in any case.

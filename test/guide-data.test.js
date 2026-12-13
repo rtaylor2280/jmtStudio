@@ -26,7 +26,9 @@ for (const [id, tour] of Object.entries(guide.tours)) {
     if (s.tab) check(`${id}: "${s.title}" switches to a tab the app has`, tabs.has(s.tab), s.tab);
     const idSel = /^#([\w-]+)$/.exec(s.target || '');
     const tabSel = /^\.tab\[data-tab="(\w+)"\]$/.exec(s.target || '');
-    check(`${id}: "${s.title}" points at an element the app has`, (idSel && ids.has(idSel[1])) || (tabSel && tabs.has(tabSel[1])), s.target);
+    // A plain #id or a tab is checked against the page; any other selector is the data's to get right
+    // (a step whose target is not on screen shows its card in the middle).
+    if (idSel || tabSel) check(`${id}: "${s.title}" points at an element the app has`, (idSel && ids.has(idSel[1])) || (tabSel && tabs.has(tabSel[1])), s.target);
   }
 }
 check('the last New to Proffie step links Customizing Your Proffie',
@@ -34,6 +36,11 @@ check('the last New to Proffie step links Customizing Your Proffie',
 check('the gear panel has Show the tour again', ids.has('btn-guide-replay'));
 check('a guide with a path that has no tour is refused',
   guideProblem({ ...guide, chooser: { ...guide.chooser, paths: [...guide.chooser.paths, { id: 'nope', label: 'x' }] } }) !== null);
+check('a step place that is not one of below, above, left, right or center is refused',
+  guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 't', text: 'x', place: 'sideways' }] } } }) !== null);
+check('a step seconds outside 2 to 120 is refused, inside is taken',
+  guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 't', text: 'x', seconds: 0.5 }] } } }) !== null
+  && guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 't', text: 'x', seconds: 8, place: 'right' }] } } }) === null);
 check('a step link that is not https is refused',
   guideProblem({ ...guide, tours: { ...guide.tours, 'quick-start': { steps: [{ title: 't', text: 'x', link: { label: 'l', url: 'javascript:alert(1)' } }] } } }) !== null);
 
