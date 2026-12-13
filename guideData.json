@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 3,
+  "version": 4,
   "updated": "2026-12-13",
   "chooser": {
     "title": "Welcome to JMT Studio",
@@ -31,7 +31,7 @@
       "target": "#btn-settings",
       "mark": "pulse"
     },
-    "skipLevel": "intermediate"
+    "skipLevel": "expert"
   },
   "tours": {
     "new-to-proffie": {
