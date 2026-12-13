@@ -44,7 +44,8 @@ function guideProblem(g) {
       if (s.tab != null && !isText(s.tab, 20)) return `step tab in ${id}`;
       if (s.target != null && !isText(s.target, 200)) return `step target in ${id}`;
       if (s.link != null && !(isText(s.link.label, 120) && /^https:\/\//.test(s.link.url || ''))) return `step link in ${id}`;
-      if (s.underlineWidth != null && !(Number.isFinite(s.underlineWidth) && s.underlineWidth >= 10 && s.underlineWidth <= 90)) return `step underlineWidth in ${id}`;
+      if (s.underlineWidth != null && !(Number.isFinite(s.underlineWidth) && s.underlineWidth >= 5 && s.underlineWidth <= 90)) return `step underlineWidth in ${id}`;
+      if (['underlineBase', 'underlineTrail'].some(k => s[k] != null && !(Number.isFinite(s[k]) && s[k] >= 0 && s[k] <= 90))) return `step underline in ${id}`;
       if (s.underlineSpeed != null && !(Number.isFinite(s.underlineSpeed) && s.underlineSpeed >= 0 && s.underlineSpeed <= 10)) return `step underlineSpeed in ${id}`;
       if (s.underlineThickness != null && !(Number.isFinite(s.underlineThickness) && s.underlineThickness >= 1 && s.underlineThickness <= 8)) return `step underlineThickness in ${id}`;
       if (s.zoomFrom != null && !['auto', 'center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(s.zoomFrom)) return `step zoomFrom in ${id}`;
@@ -62,7 +63,8 @@ function guideProblem(g) {
     if (h.paths != null && !Array.isArray(h.paths)) return `hint paths ${h.id}`;
     if (h.seconds != null && !(Number.isFinite(h.seconds) && h.seconds >= 2 && h.seconds <= 120)) return `hint seconds ${h.id}`;
     if (h.dwell != null && !(Number.isFinite(h.dwell) && h.dwell >= 0.3 && h.dwell <= 30)) return `hint dwell ${h.id}`;
-    if (h.underlineWidth != null && !(Number.isFinite(h.underlineWidth) && h.underlineWidth >= 10 && h.underlineWidth <= 90)) return `hint underlineWidth ${h.id}`;
+    if (h.underlineWidth != null && !(Number.isFinite(h.underlineWidth) && h.underlineWidth >= 5 && h.underlineWidth <= 90)) return `hint underlineWidth ${h.id}`;
+    if (['underlineBase', 'underlineTrail'].some(k => h[k] != null && !(Number.isFinite(h[k]) && h[k] >= 0 && h[k] <= 90))) return `hint underline ${h.id}`;
     if (h.underlineSpeed != null && !(Number.isFinite(h.underlineSpeed) && h.underlineSpeed >= 0 && h.underlineSpeed <= 10)) return `hint underlineSpeed ${h.id}`;
     if (h.underlineThickness != null && !(Number.isFinite(h.underlineThickness) && h.underlineThickness >= 1 && h.underlineThickness <= 8)) return `hint underlineThickness ${h.id}`;
     if (h.zoomFrom != null && !['auto', 'center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(h.zoomFrom)) return `hint zoomFrom ${h.id}`;
