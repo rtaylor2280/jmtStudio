@@ -318,6 +318,13 @@ app.whenReady().then(() => {
       post: postJson,
       registered: { get: () => Store.get('registeredInstallId'), set: id => Store.set('registeredInstallId', id) },
     });
+    // The getting-started guide: shipped, and kept newer from the data rail. [B-742]
+    const { GuideRail } = require('./guideRail');
+    guideRail = new GuideRail({
+      bundled: path.join(__dirname, 'guideData.json'),
+      kept: path.join(app.getPath('userData'), 'studio-data', 'guide.json'),
+      apply: data => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('guide:updated', data); } catch {} } },
+    });
     dataRail = new DataRail({
       userData: app.getPath('userData'),
       appVersion: app.getVersion(),
@@ -327,6 +334,7 @@ app.whenReady().then(() => {
       isAtLeast: (have, want) => have.localeCompare(want, undefined, { numeric: true }) >= 0,
       get,
       catalogue,
+      guide: guideRail,
     });
     dataRail.start().catch(() => {});
     if (Store.get('settings.dataUpdatesEnabled') !== false) setTimeout(() => dataRail.check(), 10000);
@@ -1066,6 +1074,8 @@ ipcMain.handle('styles:replace', async () => {
 });
 
 const _dataRailFallback = () => ({ version: compileErrorData.version, updated: compileErrorData.updated });
+let guideRail = null;
+ipcMain.handle('guide:get', () => (guideRail ? guideRail.data : null));
 ipcMain.handle('dataRail:status', () => (dataRail ? dataRail.status() : _dataRailFallback()));
 ipcMain.handle('dataRail:check', async () => ({
   result: dataRail ? await dataRail.check() : 'failed',

@@ -73,6 +73,7 @@
       "*.js",
       "fontCatalogueData.json",
       "compileErrorData.locked.json",
+      "guideData.json",
       "renderer/**/*",
       "assets/**/*",
       "LICENSE.txt"
