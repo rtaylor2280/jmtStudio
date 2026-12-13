@@ -443,8 +443,28 @@
     lastStyles = n;
   }
 
+  // markOnly: no card, only the mark, for `markSeconds` (or until the target is clicked, with untilClick).
+  let markTimer = null, markClick = null;
+  function endMark() {
+    clearTimeout(markTimer); markTimer = null;
+    if (markClick) { document.removeEventListener('click', markClick, true); markClick = null; }
+    clearPulse();
+  }
+  function showMarkOnly(hint) {
+    const r = visibleTarget(hint.target);
+    if (!r) return;
+    endMark();
+    pulseAt(r, markOf(hint), hint.target, hint);
+    if (hint.markSeconds) markTimer = setTimeout(endMark, hint.markSeconds * 1000);
+    if (hint.untilClick) {
+      markClick = (e) => { try { if (e.target instanceof Element && e.target.closest(hint.target)) endMark(); } catch {} };
+      document.addEventListener('click', markClick, true);
+    }
+  }
+
   function showHint(hint) {
     if (running) return;
+    if (hint.markOnly) { showMarkOnly(hint); return; }
     injectStyle();
     hideHint();
     const el = document.createElement('div');

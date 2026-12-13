@@ -59,8 +59,12 @@ function guideProblem(g) {
   }
   if (!Array.isArray(g.hints)) return 'hints';
   for (const h of g.hints) {
-    if (!isText(h.id, 60) || !isText(h.event, 300) || !isText(h.text)) return `hint ${h && h.id}`;
+    if (!isText(h.id, 60) || !isText(h.event, 300) || (!h.markOnly && !isText(h.text))) return `hint ${h && h.id}`;
+    if (h.markOnly && !isText(h.target, 200)) return `hint markOnly needs a target ${h.id}`;
     if (h.paths != null && !Array.isArray(h.paths)) return `hint paths ${h.id}`;
+    if (h.markSeconds != null && !(Number.isFinite(h.markSeconds) && h.markSeconds >= 1 && h.markSeconds <= 1800)) return `hint markSeconds ${h.id}`;
+    if (h.markOnly != null && typeof h.markOnly !== 'boolean') return `hint markOnly ${h.id}`;
+    if (h.untilClick != null && typeof h.untilClick !== 'boolean') return `hint untilClick ${h.id}`;
     if (h.seconds != null && !(Number.isFinite(h.seconds) && h.seconds >= 2 && h.seconds <= 120)) return `hint seconds ${h.id}`;
     if (h.dwell != null && !(Number.isFinite(h.dwell) && h.dwell >= 0.3 && h.dwell <= 30)) return `hint dwell ${h.id}`;
     if (h.underlineWidth != null && !(Number.isFinite(h.underlineWidth) && h.underlineWidth >= 5 && h.underlineWidth <= 90)) return `hint underlineWidth ${h.id}`;
