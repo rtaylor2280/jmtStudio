@@ -2599,10 +2599,6 @@
 
   /* ── Style Library panel ── */
   #styles-view { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-  /* No Style Library yet: the tab shows a start card, as an empty Sound Fonts library does. [B-804] */
-  body.styles-no-library #styles-view > :not(#styles-empty) { display: none !important; }
-  body:not(.styles-no-library) #styles-empty { display: none !important; }
-  body.styles-no-library #tab-btns-styles, body.styles-no-library #styles-header-adds { display: none !important; }
   #styles-view.active { display: flex; }
 
   /* ── Sound Fonts view ── */
@@ -5798,19 +5794,6 @@
 
 <!-- ── Style Library view ── -->
 <div id="styles-view">
-  <div class="sf-empty-wrap" id="styles-empty">
-    <div class="sf-empty-card">
-      <svg class="sf-empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
-        <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/>
-      </svg>
-      <h2 class="sf-empty-title">Create your Style Library</h2>
-      <p class="sf-empty-desc">Keep the blade styles you like in one place, so any config can use them. Add styles from the configs you open, or find new ones with Get Styles.</p>
-      <button class="sf-empty-action" id="btn-styles-empty-create">Create Style Library</button>
-      <div class="sf-import-alt-links">
-        <p>Already have a my_styles.h? <a href="#" id="btn-styles-empty-import">Import it</a></p>
-      </div>
-    </div>
-  </div>
   <!-- Code view's row under the toolbar: the Code / Visual switch, in the same place as in Visual's.
        [B-582] -->
   <!-- Code view's row under the toolbar: the switch back first, then a search through the code, so the
@@ -21791,14 +21774,6 @@ async function _activateStylesLibrary(content, { showTab = true } = {}) {
   }
 }
 
-// The Style Library tab's start card: the same two starts as the Create Style Library dialog. [B-804]
-document.getElementById('btn-styles-empty-create').addEventListener('click', () => {
-  document.getElementById('btn-create-styles-blank').click();
-});
-document.getElementById('btn-styles-empty-import').addEventListener('click', (e) => {
-  e.preventDefault();
-  document.getElementById('btn-create-styles-import').click();
-});
 document.getElementById('btn-styles-create').addEventListener('click', () => {
   document.getElementById('modal-create-styles').classList.add('active');
 });
@@ -21863,7 +21838,7 @@ document.getElementById('btn-styles-delete').addEventListener('click', () => _de
 async function _deleteStylesLibrary() {
   const choice = await promptConfirm({
     title:       'Delete Style Library',
-    message:     'Any changes made since importing will be lost.',
+    message:     'Every style in the library is removed, and an empty library takes its place.',
     confirmText: 'Export and Delete',
     confirmKind: 'primary',
     altText:     'Delete Library',
@@ -21894,6 +21869,10 @@ async function _deleteStylesLibrary() {
   _setStylesDirty(false);
   if (window._presetSidecar) { window._presetSidecar.closeSlotEdit?.(); window._presetSidecar.clearLibraryCache?.(); }
   await window._applyStylesImportButtons(false);
+  // The library always exists, so a deleted one comes back empty. [B-804]
+  const emptyLibrary = _buildStyleLibraryJmtHeader(_jmtLocalDateString()) + '\n\n';
+  await window.electronAPI.writeStylesFile(emptyLibrary);
+  await _activateStylesLibrary(emptyLibrary, { showTab: false });
 }
 
 // Ensures a `#ifdef CONFIG_PRESETS` / `#endif` section exists. Mutates `lines` in place.
@@ -24595,7 +24574,7 @@ function _applyStylesSearch() {
     el.classList.toggle('active', _activeFilterEffects.has(el.dataset.effect));
   });
   const countEl = document.getElementById('styles-search-count');
-  if (countEl) countEl.textContent = shown < cards.length ? `${shown} of ${cards.length}` : `${cards.length} styles`;
+  if (countEl) countEl.textContent = shown < cards.length ? `${shown} of ${cards.length}` : `${cards.length} ${cards.length === 1 ? 'style' : 'styles'}`;
 
   // No-results empty state (B-156, 2026-08-17). "0 of 138" in the corner is
   // accurate but does not answer the question the user is actually asking, which
@@ -27298,6 +27277,21 @@ function _styleCardContextMenu(e, styleName) {
   menu.style.top = `${Math.min(e.clientY, window.innerHeight - h - 8)}px`;
 }
 
+// A library with no styles says how to fill it: empty, or holding only helpers and segments. [B-804]
+function _renderStylesEmptyCard(list, onlyBlocks = false) {
+    list.innerHTML = `<div class="sf-empty-wrap" style="grid-column:1/-1;min-height:calc(100vh - 220px)"><div class="sf-empty-card">
+      <svg class="sf-empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/></svg>
+      <h2 class="sf-empty-title">${onlyBlocks ? 'No styles in your Style Library yet' : 'Your Style Library is empty'}</h2>
+      <p class="sf-empty-desc">Keep the blade styles you like in one place, so any config can use them. Add styles from the configs you open, or find new ones with Get Styles.</p>
+      <div style="display:flex;gap:10px;justify-content:center"><button class="sf-empty-action" data-empty-go="btn-add-style">&#43; Add Style</button><button class="sf-empty-action" data-empty-go="btn-get-styles">Get Styles</button></div>
+      <div class="sf-import-alt-links"><p>Already have a my_styles.h? <a href="#" data-empty-go="btn-styles-append">Add its styles</a></p></div>
+    </div></div>`;
+    list.querySelectorAll('[data-empty-go]').forEach(el => el.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById(el.dataset.emptyGo)?.click();
+    }));
+}
+
 function _buildStylesVisual() {
   const list        = document.getElementById('styles-visual-list');
   const helpersList = document.getElementById('styles-helpers-list');
@@ -27312,14 +27306,17 @@ function _buildStylesVisual() {
   { const { conflicts } = _dedupeAndCheckTemplates(currentContent, allEntries);
     _conflictTemplateNames = conflicts; }
   if (!allEntries.length) {
-    list.innerHTML = '<div class="styles-empty">No <code>using Name = ...;</code> definitions found.<br>Switch to Code view to edit.</div>';
+    _renderStylesEmptyCard(list);
     document.getElementById('styles-search-count').textContent = '';
     helpersList.innerHTML = '';
     // An empty library that follows a full one (deleted, then created again) shows nothing of the
     // old one: no count, no Helpers or Segments filter, and its own dates. [B-804]
-    for (const id of ['styles-helper-filter-wrap', 'styles-segment-filter-wrap']) {
+    for (const id of ['styles-helper-filter-wrap', 'styles-segment-filter-wrap',
+                      'btn-styles-in-use-filter', 'btn-styles-not-in-use-filter']) {
       const w = document.getElementById(id); if (w) w.style.display = 'none';
     }
+    // Nothing in the library is in use, whatever the open config names.
+    document.querySelectorAll('#styles-legend .legend-item').forEach(el => el.remove());
     _stylesSelected.clear();
     _syncStylesBulkBar();
     const footerMeta = document.getElementById('styles-footer-meta');
@@ -27512,6 +27509,7 @@ function _buildStylesVisual() {
   );
 
   list.innerHTML = '';
+  if (!fullStyles.length) _renderStylesEmptyCard(list, true);
   // [B-286] File order is my_styles.h's own; Name sorts on the style name.
   const ordered = _stylesSort.key === 'name'
     ? [...fullStyles].sort((a, b) => (_stylesSort.dir === 'asc' ? 1 : -1) * a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
@@ -31788,7 +31786,6 @@ require(['vs/editor/editor.main'], function () {
       };
       window._applyStylesImportButtons = async (hasFile) => {
         _stylesFileImported = hasFile;
-        document.body.classList.toggle('styles-no-library', !hasFile);
         if (hasFile) {
           const raw = await window.electronAPI.getStylesPath();
           _stylesFilePath = raw.replace(/\\/g, '/');
@@ -31798,7 +31795,12 @@ require(['vs/editor/editor.main'], function () {
         document.getElementById('btn-styles-create').style.display = hasFile ? 'none' : '';
         _updateStylesLinkBtn();
       };
-      const _hasStyles = await window.electronAPI.stylesFileExists();
+      // The Style Library always exists: the first launch makes an empty one. [B-804]
+      let _hasStyles = await window.electronAPI.stylesFileExists();
+      if (!_hasStyles) {
+        await window.electronAPI.writeStylesFile(_buildStyleLibraryJmtHeader(_jmtLocalDateString()) + '\n\n');
+        _hasStyles = true;
+      }
       _applyStylesTabVisible(_hasStyles);
       await window._applyStylesImportButtons(_hasStyles);
 

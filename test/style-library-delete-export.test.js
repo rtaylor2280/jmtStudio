@@ -9,14 +9,14 @@ const fn = (name) => { const i = html.indexOf(`function ${name}(`); let d = 0;
   for (let k = html.indexOf('{', i); k < html.length; k++) { if (html[k] === '{') d++; else if (html[k] === '}') { d--; if (!d) return html.slice(i, k + 1); } } };
 
 const run = async (answer, exported) => {
-  const log = { dialog: null, exports: 0, deletes: 0, cleared: false };
-  const f = new Function('promptConfirm', '_exportStylesLibrary', 'window', '_stylesEditorInstance', '_stylesUndoReset', '_setStylesDirty', 'document', '_activeTab', 'switchTab',
+  const log = { dialog: null, exports: 0, deletes: 0, cleared: false, rewritten: null, activated: null };
+  const f = new Function('promptConfirm', '_exportStylesLibrary', 'window', '_stylesEditorInstance', '_stylesUndoReset', '_setStylesDirty', 'document', '_activeTab', 'switchTab', '_buildStyleLibraryJmtHeader', '_jmtLocalDateString', '_activateStylesLibrary',
     `return async ${fn('_deleteStylesLibrary')}`)(
     async (o) => { log.dialog = o; return answer; },
     async () => { log.exports++; return exported; },
-    { electronAPI: { deleteStylesFile: async () => { log.deletes++; return { ok: true }; } }, _applyStylesImportButtons: async () => {} },
+    { electronAPI: { deleteStylesFile: async () => { log.deletes++; return { ok: true }; }, writeStylesFile: async (c) => { log.rewritten = c; } }, _applyStylesImportButtons: async () => {} },
     { setValue: () => { log.cleared = true; } }, () => {}, () => {},
-    { querySelector: () => null }, 'config', () => {});
+    { querySelector: () => null }, 'config', () => {}, (d) => `// header ${d}`, () => '2026-12-13', async (c) => { log.activated = c; });
   await f();
   return log;
 };
@@ -31,6 +31,7 @@ const run = async (answer, exported) => {
   check('no copy written: nothing deleted', r.exports === 1 && r.deletes === 0 && !r.cleared, JSON.stringify(r));
   r = await run('alt', false);
   check('Delete Library deletes with no export', r.exports === 0 && r.deletes === 1, JSON.stringify(r));
+  check('Delete Library leaves an empty library in its place [B-804]', r.rewritten === '// header 2026-12-13\n\n' && r.activated === r.rewritten, JSON.stringify(r));
   r = await run('cancel', false);
   check('Cancel does nothing', r.exports === 0 && r.deletes === 0, JSON.stringify(r));
   const exp = fn('_exportStylesLibrary');
