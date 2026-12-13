@@ -171,7 +171,7 @@ function makeWav(dir, name, sizeBytes, seed) {
      `ended at ${skipLast.done} of ${skipLast.total} — its bytes were budgeted and never spent`);
 
   // ── structural: the copy must stay async ─────────────────────────────────
-  // HONEST ABOUT WHAT THIS IS. A behavioural test cannot separate an async copy from a
+  // HONEST ABOUT WHAT THIS IS. A behavioral test cannot separate an async copy from a
   // sync one at a fixture size that keeps this suite quick — a 2 MB copyFileSync returns in
   // milliseconds. Inflating the fixture to hundreds of MB to catch it would trade a fast
   // suite for one assertion. So this reads the source instead, and says so rather than

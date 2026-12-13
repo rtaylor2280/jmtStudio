@@ -24,7 +24,7 @@ exports.default = async function sign(configuration) {
 
   // [B-681] EVERY WINDOWS PROGRAM FILE STUDIO SHIPS IS SIGNED, the bundled tools (arduino-cli,
   // dfu-util, dfu-suffix and its library) and native modules (koffi, serialport) included.
-  // Behaviour-based antivirus convicted the unsigned arduino-cli and Studio with it (QA BUG-012);
+  // Behavior-based antivirus convicted the unsigned arduino-cli and Studio with it (QA BUG-012);
   // a signed file has a publisher it can check. None of these carries a signature of its own
   // (verified 2026-11-15), so signing breaks nothing. A file that already has a valid signature
   // keeps it and is not signed again.

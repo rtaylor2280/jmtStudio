@@ -26,14 +26,17 @@ const fn = (name) => {
   }
   return '';
 };
-const names = ['_parseClipboardStyle', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
+const names = ['_isFettVersionTag', '_parseClipboardStyle', '_templateHeadBefore', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
   '_styleNameFromDisplay', '_findFileStyles', '_fileCopyrightLines', '_fontStyleForm', '_styleCodeKey', '_libraryStyleWithCode',
-  '_parseStyleEntries', '_parseStyleMeta'];
+  '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_styleTemplateLine', '_styleLeadStart',
+  '_styleCodeKeyNoSegments', '_styleExprHead', '_splitArgsRaw', '_segmentRank'];
 const missing = names.filter((n) => !fn(n));
 check('located', !missing.length, missing.join(', '));
 const env = new Function('LIB', `let _stylesEditorInstance = { getValue: () => LIB }; let _silentStylesText = null;
   ${names.map(fn).join('\n')}
   ${(html.match(/^const _flattenExpr = .*$/m) || [''])[0]}
+  ${(html.match(/^const _SEGMENT_ORDER = .*$/m) || [''])[0]}
+  ${(html.match(/^const _stripComments = .*$/m) || [''])[0]}
   return { find: _findFileStyles, copyright: _fileCopyrightLines, form: _fontStyleForm, have: _libraryStyleWithCode };`);
 
 const BVM = `/* copyright Fett263 LavaLamp (Primary Blade) OS7 Style
@@ -91,12 +94,14 @@ check('the link is the file\'s own page when it gives one',
   const f3 = e.form(noUrl, font('Astral-Projection', 'BVM Sabers', 'bladestyle.txt', { link: '', website: 'https://bvmsabers.com' }));
   check('and never the creator\'s website', f3.url === '', f3.url);
 }
-check('the font\'s tags come in, with the OS version', fb.tags.join(',') === 'free,Sith,OS7.14 v3.01p', fb.tags.join(','));
+// [B-786] The Fett263 version line is kept with the style, not made a tag.
+check('the font\'s tags come in, without the Fett263 version line', fb.tags.join(',') === 'free,Sith', fb.tags.join(','));
+check('...which is kept as the style\'s version', fb.osVersion === 'OS7.14 v3.01p', fb.osVersion);
 check('notes end with where it came from', /From the Astral-Projection font's bladestyle\.txt$/.test(fb.notes), fb.notes);
 const fg = e.form(g[0].parsed, font('Skotos', 'Greyscale Fonts', 'proffie_blade_style.txt', { website: '' }));
 check('no Fett263 header: Source is the creator', fg.source === 'Greyscale Fonts' && fg.name === 'Skotos', JSON.stringify(fg));
 const jc = e.copyright(JAY);
-check('copyright lines are kept, the ProffieOS licence is not', jc.length === 1 && jc[0] === 'Copyright: Jerome Tremblay (JayDaloRian)', JSON.stringify(jc));
+check('copyright lines are kept, the ProffieOS license is not', jc.length === 1 && jc[0] === 'Copyright: Jerome Tremblay (JayDaloRian)', JSON.stringify(jc));
 const fj = e.form(j[0].parsed, font('Energy', 'JayDalorian', 'Energy style-2.txt', { copyright: jc }));
 check('a variant in the file name joins the name', fj.name === 'Energy2', fj.name);
 check("a readme's name is not a variant", e.form(b[0].parsed, font('OldGlory', 'X', 'README.txt')).name === 'OldGlory');
@@ -111,6 +116,22 @@ check('the Fett263 copyright already credited as Source is not repeated in notes
 console.log('3. already in the library');
 check('the same code, laid out differently, matches by name', e.have('Layers<Blue, InOutTrL<TrWipe<300>, TrWipeIn<500> > >') === 'Mine');
 check('different code does not', e.have('Layers<Red,InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === '');
+// [B-781] Segments added in the library, or swapped in for a readout, do not make it another style.
+const segLib = `// @jmt:segment
+using PowerSave25 = TransitionEffectL<TrConcat<TrInstant,AlphaL<Black,Int<8192>>,TrInstant>,EFFECT_POWERSAVE>;
+
+// @jmt:segment
+using VolumePercentBlade = TransitionEffectL<TrConcat<TrExtend<2000,TrInstant>,AlphaL<Blue,SmoothStep<VolumeLevel,Int<-1>>>,TrFade<300>>,EFFECT_VOLUME_LEVEL>;
+
+/*------ Water ------*/
+using Water = Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>,PowerSave25,VolumePercentBlade<Rgb<0,0,255>>>;
+`;
+const s2 = env(segLib);
+check('the library copy with segments added still matches', s2.have('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === 'Water', s2.have('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>>'));
+check('a readout written into the file and a segment in the library still match',
+  s2.have('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>,TransitionEffectL<TrConcat<TrInstant,AlphaL<Black,Int<16384>>,TrInstant>,EFFECT_POWERSAVE>>') === 'Water');
+check('with segments left out, different code still does not match', s2.have('Layers<Red,InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === '');
+check('the base layer is never left out', s2.have('Layers<InOutTrL<TrWipe<300>,TrWipeIn<500>>>') === '');
 
 console.log('4. wiring');
 check('both doors tell the viewer where the file came from',
@@ -119,11 +140,13 @@ check('both doors tell the viewer where the file came from',
 check('a text file is checked for style code', /_sfRenderDocStyleActions\(kind === 'text' \? content : '', fileName\);/.test(html));
 check('Add needs a Style Library, a font, and no copy already there',
   /const ctx = \(_stylesFileImported && _sfDocStyleContext\(\)\) \|\| null;/.test(html) && /btn\.style\.display = ctx \? '' : 'none';\s*btn\.disabled = !!have;/.test(html));
-check('adding offers the Last used style', /_openAddFontStyle\(form, \(name\) => \{ _sfOfferPairFonts\(ctx\.fonts, name\); \}\);/.test(html)
-  && /updates: \{ linkedStyleLibraryEntry: styleName \}/.test(html) && /_sfDetailEdit\.lastUsedStyleName = styleName;/.test(html));
+check('adding offers the Last used style', /_openAddFontStyle\(form, async \(name\) => \{\s*await _sfOfferPairFonts\(ctx\.fonts, name\);/.test(html)
+  // [B-738] a changed style also clears the colors saved with the old one
+  && /\{ linkedStyleLibraryEntry: styleName, linkedStyleColors: '' \}\s*: \{ linkedStyleLibraryEntry: styleName \}/.test(html)
+  && /updateEntryMeta\(\{ currentName: name, updates \}\)/.test(html) && /_sfDetailEdit\.lastUsedStyleName = styleName;/.test(html));
 check('the choice is in Settings with the other remembered choices',
   /\['setting-font-style-use', 'fontStyleAlwaysUse', 'ask'\],/.test(html) && /id="setting-font-style-use"/.test(html));
-check('already in the library: Add greyed with the reason on hover, and Use as Last used style only while a font lacks it',
+check('already in the library: Add grayed with the reason on hover, and Use as Last used style only while a font lacks it',
   /`Already in your Style Library as \$\{have\}\.`/.test(html) && !/sf-doc-viewer-style-status/.test(html) && /use\.style\.display = have && unpaired\.length \? '' : 'none';/.test(html)
   && /if \(_libraryStyleWithCode\(s\.parsed\.expr\)\) \{ _sfSyncDocAddLabel\(\); return; \}/.test(html)
   && /await _sfPairFontsWithStyle\(todo, have\);\s*_sfSyncDocAddLabel\(\);/.test(html)
@@ -133,9 +156,11 @@ check('the form is filled with the creator', /document\.getElementById\('add-sty
 
 console.log('5. the question after Add');
 (async () => {
-  const at = html.indexOf('const _sfOfferPairFonts = async (fontNames, styleName) => {');
-  const end = html.indexOf('\n      };', at);
-  const src = at > -1 && end > at ? html.slice(at, end + 9) : '';
+  // [B-795] The question lives in _sfOfferPairs (one or many font/style pairs); _sfOfferPairFonts hands it one style.
+  const at = html.indexOf('const _sfOfferPairs = async (pairs) => {');
+  const tail = 'const _sfOfferPairFonts = (fontNames, styleName) => _sfOfferPairs(fontNames.map(font => ({ font, style: styleName })));';
+  const end = html.indexOf(tail, at);
+  const src = at > -1 && end > at ? html.slice(at, end + tail.length) + "\nconst _sfJoinAnd = (items) => items.join(', ');" : '';
   check('located', src.length > 500);
   const run = async (remembered, answer, linked = {}) => {
     const out = { asked: null, set: [], paired: null };

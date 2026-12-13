@@ -4,7 +4,7 @@
  * THIS ENTRY WAS RE-SPECCED 2026-09-16 AND THIS SUITE REPLACES A DELETED ONE.
  * The original shipped a PREFLIGHT check that warned when the define was inert. He
  * pulled it back out on 09-14, and the reason was a rule about the registry rather
- * than a judgement about the case: "we don't have anything else in pre-flight that's
+ * than a judgment about the case: "we don't have anything else in pre-flight that's
  * convenience only... it will never cause an error in compile or on saber."
  * test/mount-sd-usb-check.test.js was deleted with it.
  *
@@ -65,7 +65,7 @@ function ok(name, cond, extra) {
      guard.test(panel),
      're-picking another non-MSC mode would otherwise re-fire on an already-commented define');
 
-  // The mirror it is modelled on must still be there and still be the other direction.
+  // The mirror it is modeled on must still be there and still be the other direction.
   ok('the ON direction is untouched',
      /if \(\/msc\/i\.test\(selectedUsb\) && !\/msc\/i\.test\(prevUsb \|\| ''\)\) \{/.test(panel));
   ok('and the two guards are opposites, not duplicates',

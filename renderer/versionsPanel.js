@@ -6,6 +6,7 @@
  */
 
 let _vpVersions       = [];
+let _vpLoadedOnce     = false;   // [B-742] a version count that grows after the first load is an install
 let _vpSelected       = null;
 let _vpFileViewer     = null; // Monaco editor instance for file viewer
 let _vpNotesOriginal  = '';   // tracks saved state for dirty detection
@@ -39,8 +40,8 @@ async function _vpDoSaveNotes() {
 
 function _vpFmtBytes(b) {
   if (!b || b === 0) return '0 B';
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  if (b < SIZE.M) return `${(b / SIZE.K).toFixed(1)} KB`;
+  return `${(b / SIZE.M).toFixed(1)} MB`;
 }
 
 function _vpEsc(str) {
@@ -105,6 +106,8 @@ async function vpRefresh(preferName) {
   // The starred default is read here as well as by the config dropdown, because
   // this panel can be opened before anything has repopulated that dropdown.
   await window.loadDefaultOSVersion?.();
+  if (_vpLoadedOnce && versions.length > _vpVersions.length) window.jmtGuide?.event('version-installed');   // [B-742]
+  _vpLoadedOnce = true;
   _vpVersions = versions;
   _vpRenderCards();
   const preferred = preferName ? versions.find(v => v.name === preferName) : null;
@@ -234,16 +237,19 @@ function _vpRenderDetail(v) {
     // used to carry "No versions installed." is hidden — so the route to a
     // version has to be named here or the pane dead-ends.
     pane.innerHTML = _vpVersions.length === 0
-      ? `<div class="vp-empty-detail">
-           <div class="vp-empty-detail-title">No ProffieOS versions installed</div>
-           <div class="vp-empty-detail-body">
-             JMT Studio builds your config against a copy of the ProffieOS source on this
-             computer. Use <strong>Download Version</strong> above to fetch an official
-             release, or <strong>Import Version</strong> if you already have a ProffieOS
-             folder on disk.
-           </div>
-         </div>`
+      // Same card as the empty Sound Fonts and Style Library tabs. [B-804]
+      ? `<div class="sf-empty-wrap" style="min-height:calc(100vh - 220px)"><div class="sf-empty-card">
+           <svg class="sf-empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+           <h2 class="sf-empty-title">Download your first ProffieOS version</h2>
+           <p class="sf-empty-desc">JMT Studio builds your config against a copy of the ProffieOS source on this computer. Download an official release to get started.</p>
+           <button class="sf-empty-action" data-vp-empty-go="btn-vp-download">Download Version</button>
+           <div class="sf-import-alt-links"><p>Already have a ProffieOS folder? <a href="#" data-vp-empty-go="btn-vp-import">Import it</a></p></div>
+         </div></div>`
       : '<div class="vp-no-selection">Select a version to view details.</div>';
+    pane.querySelectorAll('[data-vp-empty-go]').forEach(el => el.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById(el.dataset.vpEmptyGo)?.click();
+    }));
     return;
   }
 
@@ -425,7 +431,7 @@ function _vpRenderDetail(v) {
   // File tree — start inside ProffieOS/
   // Provenance is warmed BEFORE the tree is built, not alongside it. The rows read
   // it synchronously, so a fetch racing the render paints every prop in the default
-  // colour and only corrects on the next repaint - which looks like the feature not
+  // color and only corrects on the next repaint - which looks like the feature not
   // working rather than like a race.
   const treeEl = document.getElementById('vp-tree');
   _vpWarmAddedProps(v.name).then(() => _vpInitVersionTree(v.name, treeEl));
@@ -482,7 +488,7 @@ function _vpRenderDetail(v) {
 // for them. Module scope because BOTH install paths paint them now: one started
 // from the dropdown here, one started by ensureCore at startup. Same work, so
 // the same labels and the same moving bar. (2026-08-15)
-// Local three-part normaliser. The panel cannot require coreVersions, and
+// Local three-part normalizer. The panel cannot require coreVersions, and
 // `3.6` vs `3.6.0` from two different senders would otherwise never match.
 // Keeps a JMT mark, as the main process does: "4.6-jmt" -> "4.6.0-jmt" [B-668].
 const coreVersions_normalize = v => {
@@ -622,7 +628,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
   if (sel && window._coreInstallInFlight) sel.disabled = true;
 
   // Runs the download and owns the whole visible arc of it. Shared by the auto
-  // path and the button so there is one behaviour, not two that drift.
+  // path and the button so there is one behavior, not two that drift.
   async function doInstall(pinned, revertTo = null) {
     // One at a time, whatever the entry point. The select is locked while an
     // install runs, but this function is also reached from the Install button
@@ -660,14 +666,14 @@ async function _vpRenderCoreSection(v, opts = {}) {
       `<span class="vp-wait-track"><div class="bm-bar-knightrider"></div></span>` +
       `<button class="vp-action-btn" id="vp-core-cancel">Cancel</button>`;
 
-    let cancelled = false;
+    let canceled = false;
     document.getElementById('vp-core-cancel')?.addEventListener('click', async () => {
-      cancelled = true;
+      canceled = true;
       const btn = document.getElementById('vp-core-cancel');
       // Was hand-rolled here; routed through the shared helper so this file has one
       // way of showing a working state. (2026-08-15)
       if (btn) btn.disabled = true;
-      _btnBusy(btn, 'Cancelling');
+      _btnBusy(btn, 'Canceling');
       const phaseEl = document.getElementById('vp-core-phase');
       if (phaseEl) phaseEl.textContent = 'Stopping and cleaning up…';
       const res = await window.electronAPI.cancelCoreInstall?.(pinned).catch(() => null);
@@ -695,7 +701,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
     // visible error before it settled. The pin is a one-line write and the
     // download is minutes, so the control has to be held for the long half.
     //
-    // Held rather than cancelled, deliberately. Aborting mid-install leaves a
+    // Held rather than canceled, deliberately. Aborting mid-install leaves a
     // partially written plugin tree, and there is no cleanup for that today -
     // refusing the change is honest, while a Cancel that strands a half tree
     // would be worse than the race it replaced. (2026-08-15)
@@ -726,20 +732,20 @@ async function _vpRenderCoreSection(v, opts = {}) {
       window.checkJmtPluginOffer?.();
       return;
     }
-    // A cancelled install is not a failure and must not be reported as one. The
+    // A canceled install is not a failure and must not be reported as one. The
     // killed CLI returns not-ok exactly like a real error would, so without this
     // the user's own deliberate stop came back as "Could not get the plugin."
     // Re-render instead: the tree is gone, so it lands on the honest
     // "not installed yet" state with an Install button. (2026-08-15)
-    if (cancelled) {
+    if (canceled) {
       // Put the pin back where it was. Choosing a plugin and downloading it are
       // ONE action from the user's side - the pick is what starts the download -
-      // so cancelling has to undo both halves. Leaving the pin on a plugin that
+      // so canceling has to undo both halves. Leaving the pin on a plugin that
       // is now provably absent is the state that made the toolbar lie.
       //
       // `revertTo` is null when the install came from the Install button rather
       // than from a change: there the pin was already what the user wanted and
-      // only the download was cancelled, so moving it would undo a decision they
+      // only the download was canceled, so moving it would undo a decision they
       // never revisited. (2026-08-15)
       if (revertTo && revertTo !== pinned) {
         try {
@@ -803,7 +809,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
       //
       // The button went for a plainer reason: it was never the thing that got a
       // plugin onto the machine. Installs fire on their own - when the pin
-      // changes, at startup, and again the next time the toolchain initialises,
+      // changes, at startup, and again the next time the toolchain initializes,
       // which is what quietly fixes it when a connection comes back. The button
       // duplicated all of that and only ever appeared in the window where it
       // could not work.
@@ -861,7 +867,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
 
     document.getElementById('vp-core-install')
       // No revertTo: this button installs the pin the user is already on, so
-      // cancelling stops a download without undoing a choice they did not just make.
+      // canceling stops a download without undoing a choice they did not just make.
       ?.addEventListener('click', () => doInstall(pinned));
   }
 
@@ -873,7 +879,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
   // showing a pin that predates the tools being present.
   if (opts.autoInstall && !current.installed) doInstall(current.pinned, opts.revertTo || null);
 
-  // Tracks the last committed selection so a cancelled or failed change can put
+  // Tracks the last committed selection so a canceled or failed change can put
   // the control back. Reassigned on success: a value captured once at render
   // would revert to the original choice after the second change, not the last.
   let previousValue = sel.value;
@@ -946,7 +952,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
     // Re-render rather than repaint: the newer-available line depends on what is
     // now pinned, and a stale one would claim an update exists after it is taken.
     // autoInstall, because reaching here means the user chose this core.
-    // The pin before this change, so a cancelled download can put it back. It
+    // The pin before this change, so a canceled download can put it back. It
     // has to travel through opts: the re-render replaces this closure, and
     // `previousValue` does not survive it.
     _vpRenderCoreSection(v, { autoInstall: true, revertTo: priorPin });
@@ -966,7 +972,7 @@ async function _vpRenderCoreSection(v, opts = {}) {
 // The context menu deliberately does NOT read this cache - it re-fetches. A menu
 // opens on demand and must answer for the state right now; a row is painted in bulk
 // and cannot await. Two readers, two correct answers, and the difference is the cost
-// of being wrong: a stale ROW is the wrong colour until the next render, a stale MENU
+// of being wrong: a stale ROW is the wrong color until the next render, a stale MENU
 // offers to delete something that is not there.
 let _vpAddedPropsCache = Object.create(null);
 
@@ -984,7 +990,7 @@ async function _vpWarmAddedProps(versionName) {
 
 // Anything that changes what is in a props folder invalidates this. Called from the
 // import, copy and remove paths rather than left to the next full render, because
-// the row colour is the only thing on screen that reports provenance.
+// the row color is the only thing on screen that reports provenance.
 function _vpForgetAddedProps(versionName) {
   if (versionName) delete _vpAddedPropsCache[versionName];
   else _vpAddedPropsCache = Object.create(null);
@@ -1139,9 +1145,9 @@ async function _vpLoadTree(versionName, subPath, container, depth) {
       `;
       const filePath = subPath ? `${subPath}/${entry.name}` : entry.name;
       row.title = `Click to view ${entry.name}`;
-      // A prop the user brought here reads in JMT blue, the marker colour this app
+      // A prop the user brought here reads in JMT blue, the marker color this app
       // already uses everywhere for a file the user touched rather than one that
-      // shipped (ui-conventions: the Customized badge, "the marker's colour
+      // shipped (ui-conventions: the Customized badge, "the marker's color
       // everywhere else"). [B-446]
       // The knowledge was already there - addedProps decides whether Remove and
       // Copy are even offered - so this exposes a fact the menu was already acting
@@ -1188,7 +1194,7 @@ function _vpUpdateLinkPropBtn() {
   const eligible = !!_vpViewerProp && !!(window.isConfigOpen && window.isConfigOpen());
   btn.style.display = eligible ? '' : 'none';
   // Already this config's prop (the Prop dropdown says so, for the version it builds with):
-  // shown but greyed, so it still says which prop is in use rather than vanishing.
+  // shown but grayed, so it still says which prop is in use rather than vanishing.
   const name = eligible ? _vpViewerProp.filePath.split('/').pop() : '';
   const linked = eligible && _vpIsLinkedProp(name, _vpViewerProp.versionName);
   btn.disabled = !!linked;
@@ -1379,7 +1385,7 @@ function _vpCloseCtxMenus() {
 //
 // NO CONFIRM DIALOGS ANYWHERE IN HERE, by design. The destination ROW says what
 // it will do - "(replaces)", "(different major)" - so picking it IS the consent. A
-// confirm interrupts after the decision and asks you to make it twice; a labelled
+// confirm interrupts after the decision and asks you to make it twice; a labeled
 // row tells you while you are still choosing. Nothing may be replaced by a row that
 // did not say it replaces.
 function _vpAttachPropCtxMenu(row, filePath, fileName, versionName) {
@@ -1412,7 +1418,7 @@ function _vpAttachPropCtxMenu(row, filePath, fileName, versionName) {
       // Same rule as Delete below: the menu is on this file, so it does not name it.
       // This item predates [B-446] and read "Link scorpio.h as this config's prop".
       if (_vpIsLinkedProp(fileName, versionName)) {
-        // Shown greyed, like the viewer's button, so it still says which prop is in use.
+        // Shown grayed, like the viewer's button, so it still says which prop is in use.
         mkItem(`\u{1F517} Already this config's prop`, { cls: 'disabled' }, null);
       } else {
         mkItem(`\u{1F517} Link as this config's prop`, null, () => {
@@ -1587,7 +1593,7 @@ function _vpDuplicate(v) {
 
 async function _vpExport(v) {
   const result = await window.electronAPI.exportVersion(v.name);
-  if (!result.ok && result.error !== 'cancelled') {
+  if (!result.ok && result.error !== 'canceled') {
     // No native-alert fallback: this file is lazy-loaded from index.html
     // (index.html:33923), which defines promptError long before the panel exists.
     window.promptError('Export failed', result.error);
@@ -1632,7 +1638,7 @@ async function _vpImportProp(v, opts) {
   // _vpRenderDetail starts `_vpWarmAddedProps(...).then(buildTree)`. Clearing the
   // cache on the line AFTER that call runs synchronously, lands between the fetch and
   // its .then(), and the tree then paints from an empty cache - every prop in the
-  // default colour, with the context menu correctly offering Delete on a row that
+  // default color, with the context menu correctly offering Delete on a row that
   // does not look added. The guard defeated the thing it was guarding. [B-446]
   _vpForgetAddedProps();
   // THE VERSION NAME STAYS. I cut it on 2026-10-04 to make the toast fit one line, and he

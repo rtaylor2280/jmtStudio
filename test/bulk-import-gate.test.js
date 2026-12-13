@@ -1,6 +1,6 @@
 // [B-413] Cancel must reach every live run, and a second import must not start.
 //
-// The bug this replaces was not subtle in effect — a cancelled import ran for eight more minutes
+// The bug this replaces was not subtle in effect — a canceled import ran for eight more minutes
 // and wrote the library — but it was invisible in the code: one shared pointer, reassigned per
 // run, while each run checked the token it had closed over. These assert the two directions that
 // pointer failed in, plus the refusal that stops the situation arising.
@@ -38,8 +38,8 @@ function check(label, cond, detail) {
   const second = g.begin();
   // Both tokens exist in the caller's hands; only `second` is registered.
   g.cancelAll();
-  check('a live registered run is cancelled', second.cancelled === true);
-  check('a retired token is NOT resurrected by cancelAll', first.cancelled === false,
+  check('a live registered run is canceled', second.canceled === true);
+  check('a retired token is NOT resurrected by cancelAll', first.canceled === false,
     'cancelAll must only touch what is actually live');
 }
 
@@ -51,9 +51,9 @@ function check(label, cond, detail) {
   const g = createGate();
   const a = g.begin();
   // Force a second live token without the guard, to model two genuinely concurrent runs.
-  const b = { cancelled: false };
+  const b = { canceled: false };
   g.cancelAll();                       // baseline: only `a` is live
-  check('baseline — only the registered run is live', a.cancelled === true && b.cancelled === false);
+  check('baseline — only the registered run is live', a.canceled === true && b.canceled === false);
 
   const g2 = createGate();
   const x = g2.begin();
@@ -64,7 +64,7 @@ function check(label, cond, detail) {
     g2.liveCount() === 1,
     'end() on a stale token must not remove somebody else — this is the `= null` bug returning');
   g2.cancelAll();
-  check('the live run is still reachable by cancel after that', y.cancelled === true,
+  check('the live run is still reachable by cancel after that', y.canceled === true,
     'a stale end() disarmed the live run — exactly the original defect');
 }
 
@@ -73,8 +73,8 @@ function check(label, cond, detail) {
   const g = createGate();
   check('cancelAll on an idle gate reaches nothing', g.cancelAll() === 0);
   const t = g.begin();
-  check('cancelAll reports the number it cancelled', g.cancelAll() === 1);
-  check('and it actually set the flag', t.cancelled === true);
+  check('cancelAll reports the number it canceled', g.cancelAll() === 1);
+  check('and it actually set the flag', t.canceled === true);
 }
 
 console.log(failures === 0 ? '\nOK' : '\n' + failures + ' FAILED');

@@ -115,7 +115,7 @@ async function mountOf(p, tree = null) {
 }
 
 // /proc/mounts, parsed. The kernel writes a space in a path as \040 (tab \011, newline \012,
-// backslash \134), so a card labelled "MY CARD" reads back as MY\040CARD until decoded.
+// backslash \134), so a card labeled "MY CARD" reads back as MY\040CARD until decoded.
 const _unoct = (s) => String(s || '').replace(/\\([0-7]{3})/g, (_, o) => String.fromCharCode(parseInt(o, 8)));
 function parseProcMounts(text) {
   const out = [];

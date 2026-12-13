@@ -149,7 +149,7 @@ async function setup() {
     // cannot fail is worth less than no case at all - it is what stops anyone looking. So run the
     // source branch against a copy of the module with the shared exit's marking removed and
     // require that it goes RED. If this block reports the flag still set, these assertions are
-    // not reaching the behaviour they claim to test.
+    // not reaching the behavior they claim to test.
     //
     // The mutation is applied to a COPY ON DISK in a temp dir, never to the tracked file. A
     // tracked file edited to test something has a cleanup step, and that cleanup is what discarded

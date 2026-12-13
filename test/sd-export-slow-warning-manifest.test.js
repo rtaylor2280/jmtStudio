@@ -38,7 +38,7 @@ console.log('2. the early gate');
   const pre  = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
   check('main answers syncManifest:state from readState, with the folders the record covers',
     /ipcMain\.handle\('syncManifest:state'[\s\S]{0,300}readState\(destDir\)[\s\S]{0,300}covered: /.test(main));
-  check('preload exposes it', /syncManifestState:\s*\(params\)\s*=>\s*ipcRenderer\.invoke\('syncManifest:state'/.test(pre));
+  check('preload exposes it', /syncManifestState:\s*\(params\)\s*=>\s*invoke\('syncManifest:state'/.test(pre));
 
   // 2026-11-13: holding the question back whenever ANY record exists means a card whose
   // record covers 44 of 259 folders compares for minutes through a board with no warning. Now the

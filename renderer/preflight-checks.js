@@ -31,7 +31,7 @@
   // (Reported 2026-09-10 as "the error was pointing me to like 114... totally
   // wrong.")
   //
-  // Rehoused from the bespoke gate in index.html, 2026-09-12. Behaviour is
+  // Rehoused from the bespoke gate in index.html, 2026-09-12. Behavior is
   // unchanged and its QA cases (section 188) still describe it exactly.
   //
   // BOTH DIRECTIONS, as of 2026-09-13 — this closes [B-223], which filed the same
@@ -255,7 +255,7 @@
   // THIS IS THE REGISTRY'S DESIGN TEST. If the mechanism could not carry this
   // check — its per-preset list, its repair, and its courtesy line about the card —
   // the mechanism would be wrong and building three more checks on it would be
-  // building them on sand. Rehoused 2026-09-12, behaviour unchanged.
+  // building them on sand. Rehoused 2026-09-12, behavior unchanged.
   //
   // SEVERITY IS `warn`, AND THAT IS NOT A DEMOTION. The config compiles and flashes;
   // what breaks is the saber talking at you afterwards. That makes it the EXPENSIVE
@@ -374,6 +374,8 @@
         // a freshly added preset seeded as ";common" — it has the folder, it just
         // has no font yet.
         if (!preflight.fontDir(font)) continue;
+        // A comma where ; belongs is font-list-comma's finding; adding ;common would bury it. [B-712]
+        if (font.includes(',')) continue;
         const shared = preflight.sharedDirs(font);
         shared.forEach(n => sharedNames.add(n));
         if (!shared.length) {
@@ -410,7 +412,7 @@
       if (req.requires !== true) return null;
 
       // Repair uses a name the config already uses when that is unambiguous, so a
-      // card organised around "MC" does not get a stray ";common" bolted on.
+      // card organized around "MC" does not get a stray ";common" bolted on.
       const repairName = sharedNames.length === 1 ? sharedNames[0] : 'common';
       const one = missing.length === 1;
 
@@ -455,6 +457,58 @@
     },
   });
 
+  // ── A comma between font folders ─────────────────────────────────────────
+  //
+  // ProffieOS separates the font and shared folders with ;. "Blind_Cowboy,common" compiles
+  // and reads as one folder of that name, so on the saber the preset has no font. [B-712]
+  preflight.register({
+    id: 'font-list-comma',
+    severity: 'warn',
+    title: 'A font list uses a comma',
+    run(ctx) {
+      if (!ctx.parsed) return null;
+      const hits = [];
+      for (const arr of (ctx.parsed.arrays || [])) {
+        for (const p of (arr.presets || [])) {
+          if (p.parseError) continue;
+          const font = String(p.font ?? '');
+          if (!font.includes(',')) continue;
+          hits.push({
+            index: p.index,
+            name: (p.displayName || '').trim() || `Preset ${p.index}`,
+            font,
+            fixed: font.split(/\s*,\s*/).join(';'),
+            range: p.fontRange,
+          });
+        }
+      }
+      if (!hits.length) return null;
+      const one = hits.length === 1;
+      return {
+        findings: [{
+          title: one ? `${_presetName(hits[0].name)} separates its folders with a comma.`
+                     : `${hits.length} presets separate their folders with a comma.`,
+          detail: 'ProffieOS separates the font and shared folders with ;, so '
+                + `"${hits[0].font}" is read as one folder with that name, and on the saber `
+                + `${one ? 'this preset has' : 'these presets have'} no font.`,
+          items: hits.map(h => `${h.font} → ${h.fixed}`),
+          labels: hits.map(h => _presetEntry(h)),
+          labelLead: one ? 'Preset to update' : 'Presets to update',
+          fix: {
+            label: one ? 'Fix the separator' : 'Fix the separators',
+            plan() {
+              return hits.filter(h => h.range).map(h => ({
+                startLine: h.range.startLine, startCol: h.range.startCol,
+                endLine:   h.range.endLine,   endCol:   h.range.endCol,
+                text: `"${h.fixed}"`,
+              }));
+            },
+          },
+        }],
+      };
+    },
+  });
+
   // ── Prop defines with no prop at all ─────────────────────────────────────
   //
   // [B-089]. The fault is Afrojedi's 2026-06-15 Crucible config: a full set of
@@ -481,7 +535,7 @@
   // The lesson is NOT "add that filename": any allowlist of prop filenames is a
   // wolf-crier by construction, because anyone may rename a prop or write their
   // own and the rule would then call a working config broken. Filenames are not
-  // evidence about behaviour. So this asks the ONE question it can answer with
+  // evidence about behavior. So this asks the ONE question it can answer with
   // certainty — is there a prop include at all? — and abstains everywhere else.
   //
   // NO FIX IS OFFERED, deliberately. A repair would have to choose WHICH prop the
@@ -1055,7 +1109,7 @@
         return { unsure: 'could not read the selected ProffieOS version' };
       }
 
-      // The prop the judgement was made against. ProffieOS.ino falls back to props/saber.h when a
+      // The prop the judgment was made against. ProffieOS.ino falls back to props/saber.h when a
       // config includes none, so there is always one to name - and naming it is the point: the
       // answer is only true for this version WITH this prop.
       const _propFile = (vpkPropIncludes(ctx.text).map(p => p.split('/').pop())
@@ -1159,7 +1213,7 @@
   // where adding a factory to an OS tree with the app open would have the check
   // flagging a brand-new, perfectly valid name until a restart. That is precisely
   // the false positive this check exists to avoid, reintroduced by the
-  // optimisation. Editing an OS tree is not hypothetical here; the JMT wrapper
+  // optimization. Editing an OS tree is not hypothetical here; the JMT wrapper
   // lives in one.
   //
   // Guarding a stale read would have been the wrong answer to a problem that can
@@ -1303,7 +1357,7 @@
       // are types and can never be a factory. Measured: 0 of 173 real configs
       // define one, and a 3,176-line real Style Library has 141 aliases and none.
       //
-      // AND THE OLD BEHAVIOUR WAS NOT MERELY DEAD, IT WAS A SUPPRESSION PATH.
+      // AND THE OLD BEHAVIOR WAS NOT MERELY DEAD, IT WAS A SUPPRESSION PATH.
       // Reading a name out of a config that has one would accept a factory
       // defined by text that itself cannot build — so we would go SILENT on a
       // broken config, which is the opposite of protecting anyone. Defensive code
@@ -1381,6 +1435,94 @@
         });
       }
       return findings.length ? { findings } : null;
+    },
+  });
+
+  // ── Template values still to set ─────────────────────────────────────────
+  //
+  // [B-747]. A Style Library template whose value has no default is written with SET_<value name>
+  // in that value's place when the style is picked, and it does not compile until the value is
+  // filled in. One finding per style with a box per value. Setting a value fills it in every preset
+  // where that style still has it unset.
+
+  // Each SET_ in a preset's text: the value it stands for, and the template it belongs to (the name
+  // right before the bracket that holds it).
+  function _setUses(raw) {
+    const uses = [];
+    const re = /\bSET_([A-Za-z_]\w*)/g;
+    let m;
+    while ((m = re.exec(raw))) {
+      let depth = 0, i = m.index - 1, owner = null;
+      for (; i >= 0; i--) {
+        const ch = raw[i];
+        if (ch === '>') depth++;
+        else if (ch === '<') {
+          if (depth === 0) { owner = (raw.slice(0, i).match(/([A-Za-z_]\w*)\s*$/) || [])[1] || null; break; }
+          depth--;
+        }
+      }
+      if (owner) uses.push({ style: owner, knob: m[1], offset: m.index, length: m[0].length });
+    }
+    return uses;
+  }
+
+  preflight.register({
+    id: 'template-values-to-set',
+    severity: 'block',
+    title: 'Style values to set',
+    run(ctx) {
+      if (!ctx.parsed) return null;
+      const byStyle = new Map();           // style -> { knobs: [], presets: [] }
+      for (const arr of (ctx.parsed.arrays || [])) {
+        for (const p of (arr.presets || [])) {
+          if (p.parseError || !p.raw) continue;
+          const label = (p.displayName || '').trim() || `Preset ${p.index}`;
+          for (const u of _setUses(p.raw)) {
+            if (!byStyle.has(u.style)) byStyle.set(u.style, { knobs: [], presets: [] });
+            const s = byStyle.get(u.style);
+            if (!s.knobs.includes(u.knob)) s.knobs.push(u.knob);
+            if (!s.presets.includes(label)) s.presets.push(label);
+          }
+        }
+      }
+      if (!byStyle.size) return null;
+
+      const findings = [];
+      for (const [style, { knobs, presets }] of byStyle) {
+        const list = knobs.length < 3 ? knobs.join(' and ')
+          : `${knobs.slice(0, -1).join(', ')}, and ${knobs[knobs.length - 1]}`;
+        findings.push({
+          title: `${style} needs ${knobs.length === 1 ? 'a value' : 'values'} for ${list}.`,
+          detail: `${style} has no default for ${knobs.length === 1 ? 'this value' : 'these values'}, `
+                + `so each is written SET_ and its name until it is filled in. The build stops until it is.`,
+          items: presets,
+          ..._presetList(ctx, presets),
+          fixes: knobs.map(knob => ({
+            label: `Set ${knob}`,
+            input: { placeholder: knob },
+            // Every SET_<knob> that belongs to this style, in every preset, as one atomic edit.
+            plan(c, value) {
+              const v = String(value || '').trim();
+              if (!v) return [];
+              const edits = [];
+              for (const arr of (c.parsed?.arrays || [])) {
+                for (const p of (arr.presets || [])) {
+                  if (p.parseError || !p.raw || !p.startLine) continue;
+                  for (const u of _setUses(p.raw)) {
+                    if (u.style !== style || u.knob !== knob) continue;
+                    const abs = _lineColOf(c.text, p, u.offset);
+                    if (!abs) continue;
+                    edits.push({ startLine: abs.line, startCol: abs.col,
+                                 endLine: abs.line, endCol: abs.col + u.length, text: v });
+                  }
+                }
+              }
+              return edits;
+            },
+          })),
+        });
+      }
+      return { findings };
     },
   });
 
@@ -1740,7 +1882,8 @@
           depth++;
           if (depth === 2) {
             const row = _readBladeRow(toks, j);
-            rows.push({ line: _lineOf(text, t.start), blades: row.blades });
+            rows.push({ line: _lineOf(text, t.start), blades: row.blades,
+                        noArray: !!row.noArray, after: row.after ?? null });
             j = row.end;
             depth--;
           }
@@ -1772,6 +1915,13 @@
       args[args.length - 1].push(t);
     }
     const end = args.findIndex(a => a[0]?.text === 'CONFIGARRAY');
+    // No CONFIGARRAY at all: the row's preset pointer is zero and the board crashes on boot.
+    // `after` is where the last blade ends, for the fix to add one there. [B-731]
+    if (!bad && end < 0) {
+      const lastBlade = [...args].reverse().find(a => a.some(t => t.text === '('));
+      const after = lastBlade ? lastBlade[lastBlade.length - 1].end : null;
+      return { blades: null, end: j, noArray: true, after };
+    }
     if (bad || end < 1) return { blades: null, end: j };
     const blades = args.slice(1, end);
     return { blades: blades.every(a => a.some(t => t.text === '(')) ? blades.length : null, end: j };
@@ -2020,6 +2170,44 @@
     },
   });
 
+  // A row with no CONFIGARRAY compiles, uploads, and the board then crashes on boot: its preset
+  // pointer is zero, and it shows as an Unknown USB Device with no port. The fix is offered when
+  // the config has exactly one preset list, so which list to add is not a guess. [B-731]
+  preflight.register({
+    id: 'bladeconfig-no-preset-list',
+    severity: 'block',
+    title: 'A blade config has no preset list',
+    run(ctx) {
+      const rows = _bladeConfigRows(ctx.text).filter(r => r.noArray);
+      if (!rows.length) return null;
+      const lines = rows.map(r => r.line);
+      const lists = [...new Set([...ctx.cleanText.matchAll(/\bPreset\s+(\w+)\s*\[\s*\]/g)].map(m => m[1]))];
+      const one = lists.length === 1 ? lists[0] : null;
+      const fixable = one && rows.every(r => r.after != null);
+      return { findings: [{
+        title: `${rows.length === 1 ? 'The blade config' : `${rows.length} blade configs`} on `
+             + `${_onLines(lines)} ${rows.length === 1 ? 'has' : 'have'} no CONFIGARRAY.`,
+        detail: 'It would compile and upload, but the board crashes on boot and shows as an '
+              + 'unknown USB device. Add CONFIGARRAY with the preset list after the last blade'
+              + (one ? `, as CONFIGARRAY(${one}).` : '.'),
+        items: [],
+        fix: fixable ? {
+          label: `Add CONFIGARRAY(${one})`,
+          hint: 'After the last blade of each row',
+          plan(c) {
+            const text = String(c.text || '');
+            return _bladeConfigRows(text).filter(r => r.noArray && r.after != null).map(r => {
+              const before = text.slice(0, r.after);
+              const line = before.split('\n').length;
+              const col = r.after - (before.lastIndexOf('\n') + 1);
+              return { startLine: line, startCol: col, endLine: line, endCol: col, text: `, CONFIGARRAY(${one})` };
+            });
+          },
+        } : null,
+      }] };
+    },
+  });
+
   // The name inside CONFIGARRAY(...) has to be a preset list. If it appears anywhere else in
   // the config, a macro or an include may be supplying it, so the check says nothing.
   preflight.register({
@@ -2231,7 +2419,7 @@
   // most-searched pain on the Crucible, 51 threads.
   //
   // THIS CLOSES A LIVE REGRESSION, not a gap. [B-326] shipped 2026-09-06 and
-  // made a shared folder recognised by POSITION rather than by being spelled
+  // made a shared folder recognized by POSITION rather than by being spelled
   // "common" — correct, and the whole point of it. But before that, an unrecognised
   // name made the preset paint red as a missing font: the wrong reason, and a real
   // signal. B-326 removed it and this was never built, so between 09-06 and now a
@@ -2367,7 +2555,7 @@
   // ProffieOS.ino undefines the setting when USB_CLASS_MSC is absent, so the define is
   // written, accepted, compiled away, and the only evidence is that the `sd` serial
   // command does not exist. Removed 2026-09-14, and the reason is a rule about this
-  // file rather than a judgement about that case.
+  // file rather than a judgment about that case.
   //
   // PREFLIGHT IS FOR WHAT BREAKS A COMPILE OR THE SABER. NEVER FOR CONVENIENCE.
   // Every other check here catches something that fails to build or misbehaves on the

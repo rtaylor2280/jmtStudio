@@ -120,21 +120,21 @@ fs.writeFileSync(big, Buffer.alloc(6 * 1024 * 1024, 0x41));
      JSON.parse(fs.readFileSync(path.join(dir, 'attachment.json'), 'utf8')).label === 'Renamed');
 
   // ── 3. CANCEL LEAVES NOTHING ──────────────────────────────────────────────
-  // The rule: a cancelled attachment throws away all the partial bytes.
+  // The rule: a canceled attachment throws away all the partial bytes.
   const other = path.join(ud, 'big-two.bin');
   fs.writeFileSync(other, Buffer.alloc(6 * 1024 * 1024, 0x42));
   let seen = 0;
   const rc = await A.storeFileStreaming(ud, other, 'nope', {
     shouldStop: () => { seen++; return seen > 1; },   // stop after the first chunk
   });
-  ok('a cancel is reported as cancelled, not as an error',
-     rc.ok === false && rc.cancelled === true, JSON.stringify(rc));
+  ok('a cancel is reported as canceled, not as an error',
+     rc.ok === false && rc.canceled === true, JSON.stringify(rc));
   ok('a cancel stores nothing', fs.readdirSync(attachRoot).length === 1,
      fs.readdirSync(attachRoot).join(','));
   ok('a cancel leaves no partial staging folder',
      !fs.existsSync(stagingRoot) || fs.readdirSync(stagingRoot).length === 0,
      fs.existsSync(stagingRoot) ? fs.readdirSync(stagingRoot).join(',') : '');
-  ok('the cancelled file never became an attachment',
+  ok('the canceled file never became an attachment',
      A.listAllAttachments(ud).every(a => a.name !== 'big-two.bin'));
 
   // ── 5. THE PROGRAM REFUSAL STILL FIRES, AND BEFORE STORING ────────────────

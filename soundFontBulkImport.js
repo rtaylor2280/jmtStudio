@@ -35,7 +35,17 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
-const { fontShapeOf } = require('./proffieFontShape');
+const { fontShapeOf, EFFECT_NAMES } = require('./proffieFontShape');
+// A font's own folder (an effect folder or altNNN), which is never a font by itself. [B-793]
+const isFontOwnFolderName = (name) => EFFECT_NAMES.has(String(name).toLowerCase()) || /^alt\d{3}$/i.test(name);
+// Or by what is in it: every sound named after the folder (drag/drag01.wav, drag02.wav). [B-793]
+function isFontOwnFolder(absDir, name) {
+  if (isFontOwnFolderName(name)) return true;
+  let wavs = [];
+  try { wavs = fs.readdirSync(absDir).filter(n => /\.wav$/i.test(n) && !isNoiseName(n)); } catch { return false; }
+  const stem = String(name).toLowerCase();
+  return wavs.length > 0 && wavs.every(n => n.toLowerCase().replace(/[\s_(]*\d*\)?\.wav$/, '') === stem);
+}
 const path = require('path');
 const { cleanSuggestedName, cleanFolderName } = require('./soundFontNameClean');
 const soundFontSources = require('./soundFontSources');
@@ -134,6 +144,7 @@ function classifyChildrenAt(absDir) {
     if (isNoiseName(e.name)) continue;
     const full = path.join(absDir, e.name);
     if (e.isDirectory()) {
+      if (isFontOwnFolder(full, e.name)) continue;   // loose effect sounds are not a font [B-793]
       if (looksLikeCommonDir(e.name)) {
         commonChildren.push({ name: e.name, absPath: full });
       } else if (looksLikeTracksDir(e.name)) {
@@ -410,7 +421,12 @@ function scanForBulkImport({ rootDir }) {
   }
   // If the picked root itself IS a Proffie shape, emit as solo and skip
   // descent. Common single-font-folder case from "Import folder" workflow.
-  if (looksLikeProffieDir(rootDir)) {
+  // [B-793] Not when fonts sit in folders directly inside it (a card whose root holds one font's
+  // loose files beside its other fonts): the picked folder is what holds the fonts, its loose
+  // sounds are not a font, and the fonts inside are imported one by one.
+  const _rootHoldsFonts = looksLikeProffieDir(rootDir)
+    && classifyChildrenAt(rootDir).proffieChildren.length > 0;
+  if (looksLikeProffieDir(rootDir) && !_rootHoldsFonts) {
     const _nm = folderSourceName(rootDir, path.basename(rootDir), false);
     ctx.results.sources.push({
       kind: 'folder-solo',
@@ -465,12 +481,12 @@ async function _commonSizes(userData, result) {
 async function runBulkImport({ plan, userData }, callbacks = {}) {
   const onProgress = typeof callbacks.onProgress === 'function' ? callbacks.onProgress : () => {};
   const shouldCancel = typeof callbacks.shouldCancel === 'function' ? callbacks.shouldCancel : () => false;
-  const summary = { imported: [], skipped: [], failed: [], commonsImported: [], commonsSkipped: [], commonsFailed: [], tracksAdded: 0, tracksSkipped: 0, tracksFailed: 0, cancelled: false };
+  const summary = { imported: [], skipped: [], failed: [], commonsImported: [], commonsSkipped: [], commonsFailed: [], tracksAdded: 0, tracksSkipped: 0, tracksFailed: 0, canceled: false };
   if (!plan || !Array.isArray(plan.sources)) return { ok: false, error: 'Invalid plan' };
   const total = plan.sources.length;
   const learned = _learnedVendors(userData);
   for (let i = 0; i < total; i++) {
-    if (shouldCancel()) { summary.cancelled = true; break; }
+    if (shouldCancel()) { summary.canceled = true; break; }
     const src = plan.sources[i];
     onProgress({ stage: 'source-start', sourceIdx: i, total, label: src.cleanedName || src.rawName });
     try {
@@ -496,7 +512,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
           src: src.relPath || src.absPath, sourceUuid: beside.sourceUuid,
           entries: [{ name: beside.name, ok: true }],
           bundleName: null, multiCandidate: false, versionsSkipped: 0, variantsEmitted: 0,
-          strippedFiles: [], besideOf: beside.besideOf,
+          strippedFiles: [], besideOf: beside.replaced ? undefined : beside.besideOf, replaced: beside.replaced,
           footprint: 0, sourceBytes: 0, madeBytes, madeOwnBytes,
         });
         continue;
@@ -538,12 +554,12 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
       // A CANCEL IS NOT A FAILED FONT. [B-462, 2026-10-05] Now that the cancel reaches inside
       // the copy, `importSource` throws from its checkpoints — and without this the font the user
       // stopped would be reported as damaged in the summary, and the loop would carry on through
-      // the rest of them. Duck-typed on `.cancelled`, the convention `sfExportCopy` documents.
-      if (err && err.cancelled === true) { summary.cancelled = true; break; }
+      // the rest of them. Duck-typed on `.canceled`, the convention `sfExportCopy` documents.
+      if (err && err.canceled === true) { summary.canceled = true; break; }
       summary.failed.push({ src: src.relPath || src.absPath, reason: String(err && err.message || err) });
     }
   }
-  // Common folders: now imported as part of bulk (previously catalogued
+  // Common folders: now imported as part of bulk (previously cataloged
   // but skipped per v1 scope). Each folder lands in the common bucket via
   // the same importCommonFromFolder API the manual common-import flow
   // uses, so dedup-by-name and wav-presence checks apply identically.
@@ -555,7 +571,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
     ? plan.commonPicked.map(p => ({ absPath: p.absPath, relPath: p.name, name: p.name }))
     : (Array.isArray(plan.commonFolders) ? plan.commonFolders : []);
   for (let i = 0; i < commons.length; i++) {
-    if (shouldCancel()) { summary.cancelled = true; break; }
+    if (shouldCancel()) { summary.canceled = true; break; }
     const c = commons[i];
     onProgress({ stage: 'common-start', commonIdx: i, totalCommons: commons.length, label: c.name });
     try {
@@ -706,7 +722,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   const _batchFiles = [];
   let batchDupCount = 0;
   for (let i = 0; i < total; i++) {
-    if (shouldCancel()) return { ok: true, cancelled: true, results };
+    if (shouldCancel()) return { ok: true, canceled: true, results };
     const src = sources[i];
     const label = src.cleanedName || src.rawName;
     onProgress({ stage: 'source-start', sourceIdx: i, total, label });
@@ -736,22 +752,22 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         // card — tens of seconds in which Cancel set a flag nobody read. The modal closed, the work
         // carried on, and the gate stayed held, so the NEXT import was refused with "An import is
         // already running". Hit twice in testing: *"the import doesn't really cancel... still."*
-        // `shouldStop` is export's mechanism and `importSource` already honoured it in three
+        // `shouldStop` is export's mechanism and `importSource` already honored it in three
         // places along the hash/copy path — the single-source import door passes it, which is why
         // its cancel works. Bulk called the same function and left the argument off. The memory is
         // what found it: *"pretty sure we had the exact scenario before... on export?"*
-        // Safe because analyze only STAGES: cancelling throws the staged work away and nothing
+        // Safe because analyze only STAGES: canceling throws the staged work away and nothing
         // is lost, which is the reasoning for checking often rather than politely.
         shouldStop: shouldCancel,
       });
     } catch (e) {
-      // A cancel is not a failure. `importSource` throws `ExportCancelled` from its checkpoints,
+      // A cancel is not a failure. `importSource` throws `ExportCanceled` from its checkpoints,
       // and reporting that as a per-source error would mark the font damaged in the results and
       // leave the loop running through the remaining eleven.
       // DUCK-TYPED, following the convention `sfExportCopy` states and explains: an `instanceof`
       // fails across module instances, and a `.name` check would be a third spelling of a test
       // this codebase already has one answer for.
-      if (e && e.cancelled === true) return { ok: true, cancelled: true, results };
+      if (e && e.canceled === true) return { ok: true, canceled: true, results };
       res = { ok: false, error: String(e && e.message || e) };
     }
     finally { _probe.end(_probeLabel); }
@@ -1076,7 +1092,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         if (h && !seen.has(h)) seen.set(h, path.basename(w));
         // THE COUNT SPLITS WHERE THE ROWS ALREADY DID ([B-349]). `owned`
         // lumped library hits and same-card twins into one number the UI
-        // labelled "already in your library" — against the user's 3-track library
+        // labeled "already in your library" — against the user's 3-track library
         // it claimed 42. The per-row ownedIn distinction existed ([B-246]);
         // only the counter kept telling the lie.
         if (owned) {
@@ -1122,7 +1138,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   // AND IT IS WHAT MAKES THE CHECKBOXES SAFE TO LEAVE ALONE. Reported 2026-09-16: "shouldn't
   // they trade places if you reverse the selection? should they both state this if both
   // selected? we don't want to toggle between them if we're going to allow direct
-  // duplication... but we shouldn't be quiet about it either." Labelling both, always,
+  // duplication... but we shouldn't be quiet about it either." Labeling both, always,
   // answers all of it at once — nothing moves when a box is ticked, both boxes stay
   // independent, and the note can never go quiet, because it was never conditional on a
   // selection in the first place. The alternative is logic that has to decide when to
@@ -1222,10 +1238,13 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   // two tests is ours, not theirs.
   // [B-314] `sameInBatch` is its own bucket, never folded into `duplicate` — that one
   // means "already in your library", and these are not.
+  // A Cancel during matching, enrichment or the tracks check only ends that loop; it still
+  // means the whole analysis is abandoned.
+  if (shouldCancel()) return { ok: true, canceled: true, results };
   return { ok: true, results, stats: { total, new: newCount, owned: ownedCount, duplicate: dupCount, corrupt: corruptCount, sameInBatch: batchDupCount, tracks } };
 }
 
-// Discard prepared-but-not-committed sources (user pruned them or cancelled).
+// Discard prepared-but-not-committed sources (user pruned them or canceled).
 function discardPreparedSources(userData, uuids) {
   if (!Array.isArray(uuids)) return;
   for (const u of uuids) { try { soundFontSources.discardPreparedSource(userData, u); } catch {} }
@@ -1282,6 +1301,29 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
   const anchor = soundFontEntries.findEntryByName(userData, m.matchName);
   const am = anchor && anchor.meta;
   if (!am || !am.sourceUuid || am.candidatePath == null) return null;
+  // [B-728] THE CARD'S COPY TAKES THE FONT'S PLACE, unless the review said "Add as version".
+  // Only when the font it matched has nothing of its own: its files are still in its source and
+  // Duplicate from source makes it again, so nothing is lost. A customized font, or one whose
+  // state cannot be read, keeps its files and the card's copy comes in beside it as before. The
+  // font keeps its name, details, place in its source and the configs that use it (B-585's
+  // replace); the card's folder name becomes another name for it.
+  if (src._replaceMatch !== false) {
+    let cust = null;
+    try { cust = soundFontEntries.getEntryCustomization(userData, anchor.name); } catch {}
+    if (cust && cust.known && !cust.customized) {
+      const rr = await soundFontEntries.replaceEntryFiles({
+        userData, name: anchor.name, folderPath: src.absPath, stripDamagedWavs: !!src._corrupt,
+        onProgress: (p) => { try { if (typeof onSubProgress === 'function') onSubProgress(p); } catch {} },
+      });
+      if (rr && rr.ok) {
+        const cardName = path.basename(src.absPath);
+        if (cardName && cardName.toLowerCase() !== String(anchor.name).toLowerCase()) {
+          try { soundFontEntries.addFormerName(userData, anchor.name, cardName); } catch {}
+        }
+        return { ok: true, name: anchor.name, sourceUuid: am.sourceUuid, replaced: anchor.name };
+      }
+    }
+  }
   const root = soundFontEntries.entriesRoot(userData);
   const want = cleanFolderName(src.guidedName || src.cleanedName || src.rawName || m.matchName) || m.matchName;
   let name = want;
@@ -1303,6 +1345,7 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
       purchased: !!am.purchased,
       demoUrl: am.demoUrl || '',
       linkedStyleLibraryEntry: am.linkedStyleLibraryEntry || null,
+      linkedStyleColors: am.linkedStyleColors || '',   // [B-738]
     },
     onProgress: (p) => { try { if (typeof onSubProgress === 'function') onSubProgress(p); } catch {} },
   });
@@ -1319,7 +1362,7 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
   return { ok: true, name: made, sourceUuid: am.sourceUuid, besideOf: anchor.name };
 }
 
-// Creators the user has already labelled. Harvested ONCE PER RUN by the
+// Creators the user has already labeled. Harvested ONCE PER RUN by the
 // orchestrators below and threaded down, never per-source: it is a directory
 // walk over the whole source store, and a bulk run has hundreds of sources.
 function _learnedVendors(userData) {
@@ -1489,7 +1532,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // Persist vendor info onto the source meta (source of truth; projected onto
   // entries at read time). For structural matches we still apply the value AND
   // mark needsReview so the user can verify.
-  // A reviewed row's own Link wins, and a row cleared of the catalogue's stays clear.
+  // A reviewed row's own Link wins, and a row cleared of the catalog's stays clear.
   const _userLink = typeof src.guidedLinkUrl === 'string' ? src.guidedLinkUrl.trim() : null;
   const _storeLink = _userLink || (_userLink === null && !_carriedSource.linkUrl
     && (src.guidedStore || (!src.guidedName && src._enrich && src._enrich.catalogueStore))) || '';
@@ -1784,6 +1827,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
       demoUrl: _guidedLink || carriedEntry.demoUrl || undefined,
       userNotes: _guidedNotes || carriedEntry.userNotes || undefined,
       linkedStyleLibraryEntry: carriedEntry.linkedStyleLibraryEntry || undefined,
+      linkedStyleColors: carriedEntry.linkedStyleColors || undefined,   // [B-738]
       // Other fields default through createEntry's existing logic
       // (acquisitionDate falls back to sourceFileDate -> importedAt).
     };
@@ -1869,7 +1913,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
           let reason = null;
           if (compare.isFullyOwned(m)) {
             reason = 'already_in_library';
-          // A font the catalogue knows is its own release, so sharing sounds with a sibling is no question.
+          // A font the catalog knows is its own release, so sharing sounds with a sibling is no question.
           // The same font by either way in (have_it or version), not a raw share of sounds: the old
           // 75% containment bar flagged stock-sound fonts (a card's ObiWan4) as close matches. [B-643]
           } else if ((m.verdict === 'have_it' || m.verdict === 'version') && !(src._enrich && src._enrich.catalogueName)) {
@@ -1972,7 +2016,7 @@ function _pickFirstEffectWav(entries, base) {
 // text docs. fontWav/humWav/textFiles carry an absPath for folder sources
 // (renderer plays/reads them by disk path directly); zip sources get
 // fileName only for now (preview needs extraction — a later slice).
-// Runs with an empty library too: a first import is when the catalogue helps most.
+// Runs with an empty library too: a first import is when the catalog helps most.
 // A staged source has no meta yet, so it has no manifest to read: its sounds are hashed from the
 // staged tree, which is what a zip has been unpacked to by now.
 async function _stagedSoundRecords(dir, prefix = '') {
@@ -2112,7 +2156,7 @@ async function enrichPlanForGuided({ plan, userData }, callbacks = {}) {
   const learned = _learnedVendors(userData);
   const enriched = [];
   for (let i = 0; i < total; i++) {
-    if (shouldCancel()) return { ok: true, cancelled: true, enriched };
+    if (shouldCancel()) return { ok: true, canceled: true, enriched };
     const src = plan.sources[i];
     const result = await enrichSourceForGuided(src, learned);
     enriched.push(result);

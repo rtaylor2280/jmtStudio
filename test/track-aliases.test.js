@@ -81,7 +81,9 @@ const aliasesOf = (ud, name) => (T.listFiles(ud).find((f) => f.name === name) ||
     && /rows\.push\(\{ kind: 'track', lc, d, owners, count \}\);/.test(html));
   check('a track edit swaps the file name and keeps its folder',
     /const dir = p\.track\.slice\(0, p\.track\.length - base\.length\);/.test(html) && /text: '"' \+ dir \+ to \+ '"',/.test(html));
-  check('fonts and tracks apply as one edit', /\.\.\.\(trackTo\.size \? _sfTrackRenameEdits/.test(html) && /if \(edits\.length\) _sfApplyFontRenameEdits\(edits\);/.test(html));
+  // [B-729] Track renames and tracks inside a renamed font share one per-preset track edit.
+  check('fonts and tracks apply as one edit', /await _sfTrackEditsForRenames\(editor\.getValue\(\), fontTo, trackTo\)/.test(html)
+    && /\.\.\._fontEdits,\s*\.\.\._trackEdits,/.test(html) && /if \(edits\.length\) _sfApplyFontRenameEdits\(edits\);/.test(html));
   check('Not this track forgets the track alias', /sharedTracksForgetAlias\(\{ name: e\.name, alias: p\.row\.d \}\)/.test(html));
   check('one check at a time', /if \(_sfAliasCheckBusy\) return;/.test(html));
   check('card import close: a track left out as the same audio is aliased - to the library track, or to the first copy as it came in',

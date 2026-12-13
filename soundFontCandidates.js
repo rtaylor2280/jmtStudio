@@ -24,7 +24,9 @@ const INNER_ZIP_SEP = '!';
 // this rule would now fill, and the cache is authoritative until the
 // version moves — so the detection change is only half a change without
 // this line.
-const CANDIDATES_SCHEMA_VERSION = 3;
+// 4 (2026-12-11): a font in a folder inside another font is its own font, and the outer
+// font's candidate names the folders it leaves out (excludeDirs). [B-793]
+const CANDIDATES_SCHEMA_VERSION = 4;
 
 // Sound Fonts — candidate detection (Phase 1, slice 4).
 //
@@ -385,6 +387,17 @@ function detectMultiBoardSiblings(childFolders, childFiles) {
   }
   const allHits = [...boardFolderHits, ...boardZipHits];
   if (allHits.length < 2) return null;
+  // A COLLECTION OF FONTS IS NOT ONE FONT'S BOARD BUILDS. [B-802] A multi-board font's folder holds
+  // its board builds and little else: at most one folder named for no board (the Proffie original,
+  // B-485 below), plus extras. A card or library folder holds many fonts, and two of them can have a
+  // board in their names (proffie_debug, stranger_proffie). Two or more unlabeled folders or zips
+  // means a collection, so this is not a multi-board font.
+  const unlabeledSiblings = [...childFolders, ...childFiles.filter(f => /\.zip$/i.test(f.name))]
+    .filter((f) => {
+      const stem = f.isDir ? f.name : f.name.replace(/\.zip$/i, '');
+      return !identifyBoard(stem) && !NON_FONT_BUNDLE_NAME.test(stem);
+    });
+  if (unlabeledSiblings.length > 1) return null;
   let proffie = allHits.find(h => h.board === 'proffie');
   let others;
   if (proffie) {
@@ -403,15 +416,15 @@ function detectMultiBoardSiblings(childFolders, childFiles) {
     // was then offered as its own importable Proffie font - a CFX build landing
     // in a Proffie library.
     //
-    // So: when two or more siblings ARE labelled with a board and exactly one
-    // structural sibling is labelled with none, that unlabelled one is the
+    // So: when two or more siblings ARE labeled with a board and exactly one
+    // structural sibling is labeled with none, that unlabelled one is the
     // Proffie font. Only folders and inner zips count as structural siblings -
     // loose files are ignored, which also keeps a doc like
     // "FREE Sound Font For Proffie.txt" from being mistaken for a board folder.
     //
     // EXACTLY ONE, on purpose. Two unlabelled siblings is genuinely ambiguous
     // and guessing there would be worse than declining; the group is abandoned
-    // as before and the old behaviour applies.
+    // as before and the old behavior applies.
     const structural = [
       ...childFolders,
       ...childFiles.filter(f => /\.zip$/i.test(f.name)),
@@ -451,14 +464,14 @@ const NON_FONT_BUNDLE_NAME = /^(?:\d+\s*[-_]\s*)?(?:_|extras?\b|bonus\b|pictures
 function detectBundleOfZips(childFiles) {
   const zips = childFiles.filter(f => /\.zip$/i.test(f.name));
   if (zips.length < 2) return null;
-  const candidateZips = zips.filter(z => {
+  const plain = zips.filter(z => {
     const stem = z.name.replace(/\.zip$/i, '');
-    if (identifyBoard(stem)) return false;
-    if (NON_FONT_BUNDLE_NAME.test(stem)) return false;
-    return true;
+    return !identifyBoard(stem) && !NON_FONT_BUNDLE_NAME.test(stem);
   });
-  if (candidateZips.length < 2) return null;
-  return candidateZips;
+  if (plain.length < 2) return null;
+  // A folder of fonts also offers the ones named for Proffie ("K-NO-B Proffie.zip"); a zip named for
+  // another board is that board's build, not a Proffie font. [B-802]
+  return zips.filter(z => plain.includes(z) || identifyBoard(z.name.replace(/\.zip$/i, '')) === 'proffie');
 }
 
 // Auxiliary-content folder names that must NEVER be promoted to a font, even
@@ -477,6 +490,11 @@ function isNonFontFolderName(name) {
   return NON_FONT_FOLDER_NAMES.has(String(name).toLowerCase()) || NON_FONT_BUNDLE_NAME.test(String(name));
 }
 function _leafName(dir) { return dir ? dir.split('/').filter(Boolean).pop() || '' : ''; }
+// Whether the folder at `dir` is a Proffie font by the same test the walker uses. [B-793]
+function _isFontDir(byParent, dir) {
+  const ch = byParent.get(dir) || [];
+  return looksLikeProffieFont(ch.filter(c => c.isDir), ch.filter(c => !c.isDir), byParent);
+}
 
 // Walk down from startDir looking for Proffie-font roots. Returns an
 // array of paths — empty when nothing matches, one entry when there's a
@@ -540,14 +558,25 @@ function walkForCandidates(byParent, currentDir, candidates, fallbackName) {
     for (let i = segments.length - 1; i >= 0; i--) {
       if (!identifyBoard(segments[i])) { name = segments[i]; break; }
     }
-    candidates.push({
+    // [B-793] A whole font in a folder of its own inside this one (a card whose root is a font,
+    // with the other fonts in folders beside its files) is its own font, not this font's files.
+    // A font's own folders never count: effect folders, altNNN, board folders, extras.
+    const nestedFonts = childFolders.filter(f => !EFFECT_NAMES.has(f.name.toLowerCase())
+      && !/^alt\d{3}$/i.test(f.name) && !identifyBoard(f.name) && !isNonFontFolderName(f.name)
+      && _isFontDir(byParent, f.fileName));
+    const cand = {
       name,
       path: currentDir,
-      wavCount: countWavsUnder(byParent, currentDir),
+      wavCount: countWavsUnder(byParent, currentDir)
+        - nestedFonts.reduce((n, f) => n + countWavsUnder(byParent, f.fileName), 0),
       multiBoard: false,
       otherFlavors: [],
       nested: false,
-    });
+    };
+    // Source-relative folders this font's files leave out; the entry is built without them.
+    if (nestedFonts.length) cand.excludeDirs = nestedFonts.map(f => f.fileName);
+    candidates.push(cand);
+    for (const f of nestedFonts) walkForCandidates(byParent, f.fileName, candidates, fallbackName);
     return;
   }
 

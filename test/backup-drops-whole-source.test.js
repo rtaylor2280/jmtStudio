@@ -7,7 +7,7 @@
  * a file inside the very source it had promised to leave out.
  *
  * THE MECHANISM, because it explains why the existing coverage stayed green. Two archive
- * shapes, and only one of them honoured the drop:
+ * shapes, and only one of them honored the drop:
  *   · library and common  - archived per item from `bucketTops`, which the dropped item was
  *                           already removed from. These worked.
  *   · sources, attachments - archived as ONE whole-bucket archive.directory() call, which walks

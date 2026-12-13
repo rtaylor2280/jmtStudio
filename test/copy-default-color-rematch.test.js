@@ -1,8 +1,8 @@
-// Copying a blade whose base colour is left at its default, where that default equals the source
+// Copying a blade whose base color is left at its default, where that default equals the source
 // preset's B1, re-matches it to each target preset's B1. [BUG-025]
 //
 // Runs the renderer's own _copyTextFor, extracted from index.html, with the real preset parser and
-// the real argument writer (effect-args.js). Colour resolution is stubbed with a table of style
+// the real argument writer (effect-args.js). Color resolution is stubbed with a table of style
 // defaults, as in new-preset-pattern.test.js.
 'use strict';
 
@@ -53,7 +53,7 @@ function check(label, ok, detail) {
   if (!ok) failures++;
 }
 const slot = (expr) => ({ expr });
-const colourOf = (text) => {
+const colorOf = (text) => {
   const one = (sandbox.presetParser.extractStyleSlots(text) || [])[0];
   return one ? sandbox._resolveSlotColor(one) : null;
 };
@@ -62,7 +62,7 @@ const eq = (a, b) => !!a && !!b && a.every((v, i) => (v || 0) === (b[i] || 0));
 // The case: Talzin (B1 green) B3 AccentStyle at its default green, copied to Kannan (B1 blue).
 const src = 'StylePtr<AccentStyle>()';
 const out = sandbox._copyTextFor(src, 'AccentStyle', slot('GreenStyle'), slot('BlueStyle'), 3);
-check('a default colour equal to the source B1 arrives as the target B1', eq(colourOf(out), BLUE), out);
+check('a default color equal to the source B1 arrives as the target B1', eq(colorOf(out), BLUE), out);
 check('and is written into the copy, not left to the default',
   (sandbox.presetParser.extractStyleSlots(out) || [])[0]?.colorArg != null, out);
 
@@ -70,23 +70,23 @@ check('and is written into the copy, not left to the default',
 const ctl = sandbox._copyTextFor(src, 'AccentStyle', slot('RedStyle'), slot('BlueStyle'), 3);
 check('control: a default that does not match the source B1 is copied as written', ctl === src, ctl);
 
-// Same B1 colour on both sides: nothing to move.
+// Same B1 color on both sides: nothing to move.
 const same = sandbox._copyTextFor(src, 'AccentStyle', slot('GreenStyle'), slot('GreenStyle'), 3);
-check('same B1 colour both sides: copied as written', same === src, same);
+check('same B1 color both sides: copied as written', same === src, same);
 
 // Copied as B1 itself: arrives as written.
 const asB1 = sandbox._copyTextFor(src, 'AccentStyle', slot('GreenStyle'), slot('BlueStyle'), 1);
 check('copied as B1: arrives as written', asB1 === src, asB1);
 
-// A written colour matched to B1 still re-matches as before (B-519).
+// A written color matched to B1 still re-matches as before (B-519).
 const written = `StylePtr<AccentStyle>("${pa.writeRegistryArg('BASE_COLOR_ARG', GREEN, '')}")`;
 const w = sandbox._copyTextFor(written, 'AccentStyle', slot('GreenStyle'), slot('BlueStyle'), 3);
-check('a written colour matched to B1 still re-matches', eq(colourOf(w), BLUE), w);
+check('a written color matched to B1 still re-matches', eq(colorOf(w), BLUE), w);
 
-// A written colour set on purpose to something else stays.
+// A written color set on purpose to something else stays.
 const own = `StylePtr<AccentStyle>("${pa.writeRegistryArg('BASE_COLOR_ARG', RED, '')}")`;
 const o = sandbox._copyTextFor(own, 'AccentStyle', slot('GreenStyle'), slot('BlueStyle'), 3);
-check('a colour set to something other than B1 stays', o === own, o);
+check('a color set to something other than B1 stays', o === own, o);
 
 console.log(failures ? `\n${failures} failing` : '\nall passing');
 process.exit(failures ? 1 : 0);

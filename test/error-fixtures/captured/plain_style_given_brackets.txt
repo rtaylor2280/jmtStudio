@@ -1,0 +1,4 @@
+FAILED
+<OS>\config\my_config.h:21:14: error: 'TestPlain' {aka 'StripesX<SingleValueAdapter<IntSVF<100> >, SingleValueAdapter<IntSVF<100> >, Rgb<255, 0, 0>, Rgb<0, 0, 255> >'} is not a template
+   21 |     StylePtr<TestPlain<>>(),
+      |              ^~~~~~~~~

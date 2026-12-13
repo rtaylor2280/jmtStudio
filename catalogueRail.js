@@ -1,7 +1,7 @@
-// The font catalogue: its plain form, split into files for the private data repo, and the rail that
+// The font catalog: its plain form, split into files for the private data repo, and the rail that
 // keeps the app's locked copy (catalogueLock.js) current from the public one.
 //
-// The locked catalogue is one file, fetched whole, checked against its checksum and its shape before
+// The locked catalog is one file, fetched whole, checked against its checksum and its shape before
 // anything changes, and kept in the shape the app ships with.
 
 'use strict';
@@ -39,7 +39,7 @@ const creatorFile = c => ({ id: c.id, name: c.name, website: c.website,
     id, name, demo, store, ...(tags && tags.length ? { tags } : {}), ...(free ? { free: true } : {}), sha256: sum,
   })) });
 
-// The catalogue split into its published files, with each checksum written onto what it describes.
+// The catalog split into its published files, with each checksum written onto what it describes.
 function catalogueFiles(data) {
   const files = new Map();
   const creators = data.creators.map((c) => {
@@ -74,7 +74,7 @@ function fontProblem(f) {
   return null;
 }
 
-// Null when the catalogue is usable, otherwise why it is not.
+// Null when the catalog is usable, otherwise why it is not.
 function catalogueProblem(data) {
   if (!data || data.schema !== SCHEMA) return 'schema';
   if (!Number.isInteger(data.version) || typeof data.updated !== 'string') return 'version';
@@ -93,7 +93,7 @@ function catalogueProblem(data) {
   return null;
 }
 
-// Null when a locked catalogue is usable, otherwise why it is not.
+// Null when a locked catalog is usable, otherwise why it is not.
 function lockedProblem(data) {
   if (!data || data.schema !== lock.SCHEMA) return 'schema';
   if (!Number.isInteger(data.version) || typeof data.updated !== 'string') return 'version';
@@ -112,7 +112,7 @@ function lockedProblem(data) {
   return null;
 }
 
-// The version without reading the whole catalogue: it sits at the front of the file.
+// The version without reading the whole catalog: it sits at the front of the file.
 function headOf(file) {
   try {
     const head = fs.readFileSync(file, 'utf8').slice(0, 120);

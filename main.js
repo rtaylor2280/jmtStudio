@@ -53,7 +53,8 @@ const soundFontLinkImport = require('./soundFontLinkImport');
 
 // ── Separate userData for dev vs prod ──────────────────
 if (!app.isPackaged) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'jmt-studio-dev'));
+  // JMT_STUDIO_DEV_PROFILE: a dev run on its own userData folder, for a first-run test on a clean profile.
+  app.setPath('userData', process.env.JMT_STUDIO_DEV_PROFILE || path.join(app.getPath('appData'), 'jmt-studio-dev'));
 }
 
 // ── Persist last file path ─────────────────────────────
@@ -99,16 +100,36 @@ function addRecentFile(filePath) {
   Store.set('recentFiles', files);
 }
 
+// The style viewer reads a library font's sounds through jmt-font://, named before the app is ready.
+require('./styleViewer').registerScheme(require('electron').protocol);
+
 // ── Window ─────────────────────────────────────────────
 // Every BrowserWindow we open spreads this. macOS takes its icon from the app
 // bundle, so it deliberately contributes nothing there; Windows and Linux fall
 // back to the stock Electron atom without it.
 const WINDOW_ICON =
     process.platform === 'win32' ? { icon: path.join(__dirname, 'assets', 'icon.ico') }
-  : process.platform === 'linux' ? { icon: path.join(__dirname, 'assets', 'logo.png') }
+  // Linux sends the icon to the X server as raw pixels: the 4267 px logo was a 72 MB request,
+  // refused for every window. 512 px is 1 MB. [B-719]
+  : process.platform === 'linux' ? { icon: path.join(__dirname, 'assets', 'logo-512.png') }
   : {};
 
 let win;
+// Every Windows file or folder picker tells the window when it opens and when it closes, so the window
+// can cover the app while Windows is slow to show it, and clicks cannot reach the app behind it. [B-663]
+for (const fn of ['showOpenDialog', 'showSaveDialog']) {
+  const orig = dialog[fn].bind(dialog);
+  dialog[fn] = async (...args) => {
+    const send = (state) => { try { if (win && !win.isDestroyed()) win.webContents.send('picker:state', state); } catch {} };
+    send({ open: true });
+    // A picker owned by the window disables it while it is on screen: that is the moment it has
+    // appeared, and the cover can come off (Windows itself now blocks the app behind it).
+    const watch = setInterval(() => {
+      try { if (win && !win.isDestroyed() && !win.isEnabled()) { clearInterval(watch); send({ open: true, shown: true }); } } catch {}
+    }, 50);
+    try { return await orig(...args); } finally { clearInterval(watch); send({ open: false }); }
+  };
+}
 let _splashDismissed = false; // tracked so the renderer can defer
                               // build-panel-open until splash is gone
 
@@ -151,25 +172,34 @@ function showSplash(parentWin) {
     }
   };
 
-  setTimeout(() => {
+  // The splash ends when the app says it is ready (the last config open, or the empty screen shown),
+  // shown for at least SPLASH_MIN_MS and never longer than SPLASH_MAX_MS. The fade is drawn in the
+  // splash's own page; the window is destroyed once it has finished.
+  const shownAt = Date.now();
+  let ending = false;
+  const end = () => {
+    if (ending) return;
+    ending = true;
+    clearTimeout(cap);
     if (splash.isDestroyed()) { markDismissed(); return; }
-    // Fade out using native window opacity — 400ms over ~24 steps
-    const duration = 400;
-    const interval = 16;
-    const steps = duration / interval;
-    let step = 0;
-    const timer = setInterval(() => {
-      step++;
-      if (splash.isDestroyed()) { clearInterval(timer); markDismissed(); return; }
-      splash.setOpacity(1 - step / steps);
-      if (step >= steps) {
-        clearInterval(timer);
-        if (!splash.isDestroyed()) splash.destroy();
-        markDismissed();
-      }
-    }, interval);
-  }, 1500);
+    // The splash and the app's cover fade together, so the app comes up as the splash goes.
+    splash.webContents.executeJavaScript("document.body.classList.add('out')").catch(() => {});
+    markDismissed();
+    setTimeout(() => { if (!splash.isDestroyed()) splash.destroy(); }, 450);
+  };
+  const cap = setTimeout(end, SPLASH_MAX_MS);
+  _splashReady = () => setTimeout(end, Math.max(0, SPLASH_MIN_MS - (Date.now() - shownAt)));
+  if (_appReadyEarly) _splashReady();
 }
+
+const SPLASH_MIN_MS = 1500;
+const SPLASH_MAX_MS = 10000;
+let _splashReady = null;      // set by showSplash: ends the splash once the app is ready
+let _appReadyEarly = false;   // the app reported ready before the splash was shown
+ipcMain.on('app:ready', () => {
+  if (_splashReady) _splashReady();
+  else _appReadyEarly = true;
+});
 
 function createWindow() {
   const bounds = Store.get('windowBounds')    || {};
@@ -247,7 +277,7 @@ app.whenReady().then(() => {
     if (stallProbe.init(app.getPath('userData'))) {
       console.log('[stall-probe] armed ->', stallProbe.logPath(app.getPath('userData')));
       // [B-398] Record the STACK of a main-process crash, then re-raise the same visible
-      // failure so behaviour is unchanged - the diagnostic must not turn a crash into a
+      // failure so behavior is unchanged - the diagnostic must not turn a crash into a
       // non-crash.
       stallProbe.captureCrashes((err) => {
         try { dialog.showErrorBox('A JavaScript error occurred in the main process',
@@ -265,7 +295,7 @@ app.whenReady().then(() => {
   // Evict stale cache entries before window opens
   try { cacheManager.startupEviction(); } catch {}
 
-  // Newer error messages and font catalogue, kept from an earlier run and checked for in the background.
+  // Newer error messages and font catalog, kept from an earlier run and checked for in the background.
   try {
     const get = url => _httpsGet(url, { 'User-Agent': 'JMT-Studio' });
     const catalogue = new CatalogueRail({
@@ -288,6 +318,14 @@ app.whenReady().then(() => {
       post: postJson,
       registered: { get: () => Store.get('registeredInstallId'), set: id => Store.set('registeredInstallId', id) },
     });
+    // The getting-started guide: shipped, and kept newer from the data rail. [B-742]
+    const { GuideRail } = require('./guideRail');
+    guideRail = new GuideRail({
+      bundled: path.join(__dirname, 'guideData.json'),
+      kept: path.join(app.getPath('userData'), 'studio-data', 'guide.json'),
+      appVersion: app.getVersion(),
+      apply: data => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('guide:updated', data); } catch {} } },
+    });
     dataRail = new DataRail({
       userData: app.getPath('userData'),
       appVersion: app.getVersion(),
@@ -297,6 +335,7 @@ app.whenReady().then(() => {
       isAtLeast: (have, want) => have.localeCompare(want, undefined, { numeric: true }) >= 0,
       get,
       catalogue,
+      guide: guideRail,
     });
     dataRail.start().catch(() => {});
     if (Store.get('settings.dataUpdatesEnabled') !== false) setTimeout(() => dataRail.check(), 10000);
@@ -312,7 +351,7 @@ app.whenReady().then(() => {
 
   // Clear sound-font sources that were staged by an import that never finished.
   // At startup nothing can be in flight BY DEFINITION, so this needs no age test
-  // and no judgement — a staged source cannot be adopted by a later session, so
+  // and no judgment — a staged source cannot be adopted by a later session, so
   // it is garbage the moment its own session ends. ([B-298])
   //
   // Deliberately here rather than on the Sound Fonts tab's own sweep: this app
@@ -335,7 +374,7 @@ app.whenReady().then(() => {
   // it, so abandoned staging folders had no way to leave. Same omission as the
   // streaming store itself, which this handler was also not pointed at.
   // Here for the reason the block above gives: at startup nothing can be in
-  // flight by definition, so it needs no age test and no judgement.
+  // flight by definition, so it needs no age test and no judgment.
   try {
     // `swept`, not `removed`. The first version of this line read `sw.removed`,
     // which is undefined, so the sweep would have run and never reported - a
@@ -356,6 +395,12 @@ app.whenReady().then(() => {
   try {
     const pu = soundFontAttachments.pruneUnlinkedAttachments(app.getPath('userData'));
     if (pu && pu.removed.length) console.log(`[startup] removed ${pu.removed.length} receipt(s) no source holds`);
+  } catch {}
+  // [B-502] A font folder a kill left half made is removed first, so the pool files only it
+  // linked are released just below.
+  try {
+    const ic = soundFontEntries.sweepInterruptedCreates(app.getPath('userData'));
+    if (ic && ic.removed.length) console.log(`[startup] removed ${ic.removed.length} half-made font folder(s): ${ic.removed.join(', ')}`);
   } catch {}
   // The same for the pool: a pooled file nothing uses any more, left by a delete that did not
   // release it (deleting a common folder did not, before 2026-10-20).
@@ -541,7 +586,7 @@ async function _recoverInterruptedInstall() {
   // Deliberately no removal. Nothing here is destroyed on the app's own initiative.
   // The console warning is the ONLY record of this today. Surfacing it in the OS
   // Versions panel is [B-380] — deliberately not done here, because adding UI was not
-  // what was asked for and the destructive behaviour is what had to go tonight.
+  // what was asked for and the destructive behavior is what had to go tonight.
   console.warn(`[core] plugin ${pending} was marked as installing and is not fully present. `
              + 'Leaving it in place — reinstall it from OS Versions if builds fail.');
 }
@@ -559,7 +604,7 @@ _recoverInterruptedInstall();
 
 // One-time backfill. The record starts empty, so every plugin already on this
 // machine was invisible to it - and a plugin installed before the record existed
-// could never be recognised as dormant, which is the exact case it was built
+// could never be recognized as dormant, which is the exact case it was built
 // for. Anything present at first run was put there deliberately, by this app or
 // by Arduino IDE, so recording it is a statement of fact rather than a guess.
 //
@@ -788,7 +833,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 
 // Same sweep on the way out, so a clean exit reclaims the space NOW instead of
-// at the next launch. This is the optimisation, not the fix — the startup sweep
+// at the next launch. This is the optimization, not the fix — the startup sweep
 // is what guarantees the space comes back, because a force-quit, a crash or a
 // power cut never reaches this handler. ([B-298])
 //
@@ -861,8 +906,8 @@ function liveDir(dir) {
 //   <downloads>\probe.zip                D:\Downloads     ✓ (control - the mechanism works)
 //
 // SO IT IS THIS PC *OR* A SUGGESTED FILENAME, NEVER BOTH. Electron takes one string for both
-// and Windows only honours the shell path when it stands alone; add a filename and it silently
-// falls back to its own MRU - the exact behaviour this whole helper exists to escape. And with
+// and Windows only honors the shell path when it stands alone; add a filename and it silently
+// falls back to its own MRU - the exact behavior this whole helper exists to escape. And with
 // the bare shell path, the CLSID itself lands in the File name box, which reads as broken.
 // There is no separate name option on Windows (`nameFieldLabel` is macOS only).
 //
@@ -1017,7 +1062,7 @@ ipcMain.handle('styles:export', async () => {
 });
 ipcMain.handle('styles:replace', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: 'Replace Style Library',
+    title: 'Append to Style Library',
     filters: [{ name: 'Header / Text', extensions: ['h', 'hpp', 'txt'] }],
     properties: ['openFile']
   });
@@ -1030,6 +1075,8 @@ ipcMain.handle('styles:replace', async () => {
 });
 
 const _dataRailFallback = () => ({ version: compileErrorData.version, updated: compileErrorData.updated });
+let guideRail = null;
+ipcMain.handle('guide:get', () => (guideRail ? guideRail.data : null));
 ipcMain.handle('dataRail:status', () => (dataRail ? dataRail.status() : _dataRailFallback()));
 ipcMain.handle('dataRail:check', async () => ({
   result: dataRail ? await dataRail.check() : 'failed',
@@ -1154,6 +1201,7 @@ ipcMain.handle('toolchain:compile', async (_, { configContent, fqbn, buildOption
     win.webContents.send('build:status', {
       type: 'compile',
       ok: result.ok,
+      aborted: !!result.aborted,
       message: result.ok ? 'Compile successful' : result.error
     });
     win.webContents.send('build:done', { type: 'compile', ...result });
@@ -1224,6 +1272,7 @@ ipcMain.handle('toolchain:flash', async (_, { port, fqbn, expectedSN, sourceDir,
     buildPkgHash: (record && record.buildPkgHash) || null, usb: (record && record.usb) || null,
     flashId: entry ? entry.id : null, firmwareSha256: entry ? entry.firmwareSha256 : null,
     needsDfuDriver: !!result.needsDfuDriver, wrongBoard: !!result.wrongBoard, retriable: !!result.retriable,
+    boardMismatch: result.boardMismatch || null,
     appVersion: app.getVersion(), log: tail,
   });
 
@@ -1364,7 +1413,7 @@ ipcMain.handle('template:import', async () => {
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths.length) {
-      return { ok: false, cancelled: true };
+      return { ok: false, canceled: true };
     }
     const sourcePath = res.filePaths[0];
     const raw        = fs.readFileSync(sourcePath, 'utf8');
@@ -1625,7 +1674,7 @@ async function _surveyBuildSpace() {
     const treePath = treeFor.get(coreVersions.normalizeVersion(v));
     if (!treePath) continue;
     // The directory is named whatever arduino-cli called it, which is not always
-    // our normalised form: 3.6 lives in `3.6`, not `3.6.0`. Sizing the normalised
+    // our normalized form: 3.6 lives in `3.6`, not `3.6.0`. Sizing the normalized
     // path measured a directory that does not exist, so the confirm dialog offered
     // to reclaim "0 B" of a core that was about 198 MB.
     const onDisk = coreVersions.installedVersionString(treePath, v);
@@ -2180,7 +2229,7 @@ ipcMain.handle('bulkImport:scan', async (_, { rootDir } = {}) => {
 //   2. The `finally` set the pointer to null. So when the OLD run finally ended it wiped the
 //      pointer belonging to the NEW one, disarming that too.
 //
-// Observed 2026-09-18: the user cancelled a 136-source import and the probe kept naming new sources for
+// Observed 2026-09-18: the user canceled a 136-source import and the probe kept naming new sources for
 // eight more minutes, marching alphabetically past the cancel point, while the modal was gone and
 // the library was being written. It could see nothing at all.
 //
@@ -2206,7 +2255,7 @@ ipcMain.handle('bulkImport:run', async (e, { plan } = {}) => {
         onProgress: (payload) => {
           try { e.sender.send('bulkImport:progress', payload); } catch {}
         },
-        shouldCancel: () => myToken.cancelled,
+        shouldCancel: () => myToken.canceled,
       },
     );
     return result;
@@ -2220,7 +2269,7 @@ ipcMain.handle('bulkImport:run', async (e, { plan } = {}) => {
 // Cancels EVERY live run, not just the most recent. If a previous run is somehow still going,
 // the user's click should reach it too — that is the whole failure this replaces. [B-413]
 ipcMain.handle('bulkImport:cancel', () => {
-  return { ok: true, cancelled: _bulkGate.cancelAll() };
+  return { ok: true, canceled: _bulkGate.cancelAll() };
 });
 
 // ANALYZE phase: stage every planned source (zip + hash + dedup, no meta yet)
@@ -2228,9 +2277,9 @@ ipcMain.handle('bulkImport:cancel', () => {
 // same progress event + cancel token as run.
 ipcMain.handle('bulkImport:analyze', async (e, { plan } = {}) => {
   // [B-398] The freeze the user screenshotted was during ANALYZE. Flush on the way out so the log
-  // exists even if the run is cancelled or fails.
+  // exists even if the run is canceled or fails.
   // [B-413] Same guard as run: analyze stages and hashes into the store, so two at once is two
-  // writers. This is the one it actually hit — a cancelled analyze that never stopped, then a
+  // writers. This is the one it actually hit — a canceled analyze that never stopped, then a
   // second analyze started on top of it.
   const _analyzeToken = _bulkGate.begin();
   if (!_analyzeToken) {
@@ -2247,7 +2296,7 @@ ipcMain.handle('bulkImport:analyze', async (e, { plan } = {}) => {
       { plan, userData: app.getPath('userData') },
       {
         onProgress: (payload) => { try { e.sender.send('bulkImport:progress', payload); } catch {} },
-        shouldCancel: () => myToken.cancelled,
+        shouldCancel: () => myToken.canceled,
       },
     );
     return result;
@@ -2303,7 +2352,7 @@ ipcMain.handle('bulkImport:enrichGuided', async (e, { plan } = {}) => {
         onProgress: (payload) => {
           try { e.sender.send('bulkImport:enrichProgress', payload); } catch {}
         },
-        shouldCancel: () => myToken.cancelled,
+        shouldCancel: () => myToken.canceled,
       },
     );
   } catch (err) {
@@ -2314,7 +2363,7 @@ ipcMain.handle('bulkImport:enrichGuided', async (e, { plan } = {}) => {
 });
 
 ipcMain.handle('bulkImport:enrichCancel', () => {
-  return { ok: true, cancelled: _enrichGate.cancelAll() };
+  return { ok: true, canceled: _enrichGate.cancelAll() };
 });
 
 // Read one file out of an in-place (not-yet-imported) source — folder OR
@@ -2424,7 +2473,7 @@ ipcMain.handle('sources:detectVendor', async (_, { uuid } = {}) => {
     const ud = app.getPath('userData');
     const source = soundFontSources.openSource(ud, uuid);
     if (!source) return { ok: false, error: `Source not found: ${uuid}` };
-    // Creators the user has already labelled are the growth on top of the
+    // Creators the user has already labeled are the growth on top of the
     // curated table. Harvested here rather than inside detectVendor so the
     // detector stays a pure function of the source plus what it is told.
     let learned = [];
@@ -2654,6 +2703,20 @@ ipcMain.handle('entries:replaceFiles', async (event, { name, folderPath, stripDa
   }
 });
 
+// [B-728] A version takes the place of the font it is a version of.
+ipcMain.handle('entries:makeVersionTheFont', async (event, { versionName, fontName } = {}) => {
+  const send = (payload) => {
+    try { event.sender.send('entries:createProgress', payload); } catch {}
+  };
+  try {
+    return await soundFontEntries.makeVersionTheFont({
+      userData: app.getPath('userData'), versionName, fontName, onProgress: send,
+    });
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+});
+
 ipcMain.handle('sources:listDocs', async (_, { uuid } = {}) => {
   try {
     const docs = await soundFontSources.listSourceDocs(app.getPath('userData'), uuid);
@@ -2724,6 +2787,10 @@ ipcMain.handle('attachments:read', (_, { id } = {}) => {
   try { return soundFontAttachments.readAttachment(app.getPath('userData'), id); }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
+ipcMain.handle('attachments:setLabel', (_, { id, label } = {}) => {
+  try { return soundFontAttachments.setAttachmentLabel(app.getPath('userData'), id, label); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 ipcMain.handle('attachments:sourcesFor', (_, { id } = {}) => {
   try { return { ok: true, uuids: soundFontAttachments.sourcesForAttachment(app.getPath('userData'), id) }; }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
@@ -2769,7 +2836,7 @@ ipcMain.handle('attachments:pickFile', async () => {
 // throws the partial away - the rule: *"if I decide I don't want it, you just throw away all the
 // partial bytes. We don't need it."*
 const _attachGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('attachments:addCancel', () => ({ ok: true, cancelled: _attachGate.cancelAll() }));
+ipcMain.handle('attachments:addCancel', () => ({ ok: true, canceled: _attachGate.cancelAll() }));
 
 ipcMain.handle('attachments:addToSources', async (e, { filePath, label, uuids } = {}) => {
   const token = _attachGate.begin();
@@ -2778,7 +2845,7 @@ ipcMain.handle('attachments:addToSources', async (e, { filePath, label, uuids } 
       app.getPath('userData'),
       { filePath, label, uuids: uuids || [] },
       {
-        shouldStop: () => token.cancelled,
+        shouldStop: () => token.canceled,
         // A re-attach of an already-stored receipt still costs ONE full read - the id IS the
         // content hash, so there is no way to know it is stored without reading it. That read is
         // now streamed and cancellable, which is the part that matters.
@@ -3056,7 +3123,7 @@ function _sfExportProgressEmitter(event) {
   };
 }
 
-// ── Cancelling an export ────────────────────────────────────── [B-005 item 4, 2026-09-19]
+// ── Canceling an export ────────────────────────────────────── [B-005 item 4, 2026-09-19]
 //
 // THE EXIT IS THE HAZARD, NOT THE WAIT. Hit on a real export: 109 MB to a card over
 // mass storage, sat at 32.3 MB after two minutes, and "the only way out is potentially damaging -
@@ -3073,7 +3140,7 @@ function _sfExportProgressEmitter(event) {
 // is written up at the top of bulkImportGate.js, where it happened twice, which is also why this
 // reuses that tested module instead of keeping its own copy of the state.
 const _exportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('export:cancel', () => ({ ok: true, cancelled: _exportGate.cancelAll() }));
+ipcMain.handle('export:cancel', () => ({ ok: true, canceled: _exportGate.cancelAll() }));
 
 // Every export handler wears the same three lines: take a token, hand `shouldStop` to the work,
 // retire only your own token. Wrapped here so no door has to remember the order - and so `end()`
@@ -3097,7 +3164,7 @@ async function _withExportCancel(run, opts = {}) {
   token.boardCard = !!opts.boardCard;
   token.wrote = { files: 0, bytes: 0 };
   try {
-    return await run(() => !!(token && token.cancelled), token);
+    return await run(() => !!(token && token.canceled), token);
   } finally {
     _exportGate.end(token);
   }
@@ -3135,7 +3202,7 @@ async function _withExportCancel(run, opts = {}) {
 // were edited in place. That is the same split the deferral was designed around, and it is why
 // this is a saving rather than a re-shuffle.
 // `reportProgress` sends each destination file it has to read, as "<font> · <file>", on the byte
-// progress channel, and the plan can be cancelled through the export gate. [B-640]
+// progress channel, and the plan can be canceled through the export gate. [B-640]
 ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, reportProgress } = {}) =>
   _withExportCancel(async (shouldStop) => {
   try {
@@ -3150,7 +3217,7 @@ ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, repo
     const emit = reportProgress ? _sfByteProgressEmitter(event) : null;
     for (const name of names) {
       await breathe();
-      if (shouldStop()) return { ok: false, cancelled: true };
+      if (shouldStop()) return { ok: false, canceled: true };
       let p = null;
       const _k = (known && Array.isArray(known[name]) && known[name].length)
         ? new Map(known[name]) : null;
@@ -3161,7 +3228,7 @@ ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, repo
         p = await soundFontEntries.planFolderWrite(userData, name, destDir,
           { known: _k, listings, shouldStop, onBytes });
       } catch {}
-      if (shouldStop()) return { ok: false, cancelled: true };
+      if (shouldStop()) return { ok: false, canceled: true };
       // A FONT THAT CANNOT BE PLANNED IS NOT AN ERROR HERE. It falls through to planning
       // itself inside the export, exactly as it did before any of this existed, and its bar
       // contribution stays the caller's whole-font estimate. Refusing the whole export because
@@ -3183,7 +3250,7 @@ ipcMain.handle('entries:planFolderWrites', (event, { names, destDir, known, repo
 // it crosses the IPC boundary; the module rebuilds the Map.
 ipcMain.handle('entries:exportToFolder', async (event, { name, destDir, mode, syncManifest, priorObserved, plan, boardCard } = {}) => {
   // THIS ONE HANDLER IS TWO OF THE DOORS. The right-click "Export font folder…" calls it once;
-  // the REGULAR card export loops it, once per font. So cancelling here covers both, and the
+  // the REGULAR card export loops it, once per font. So canceling here covers both, and the
   // bulk run stops at a font boundary as well as a file boundary. [B-005 item 4]
   //
   // `boardCard` COMES FROM THE RENDERER'S PREFLIGHT AND IS NOT RE-MEASURED. [B-005 item 4]
@@ -3264,16 +3331,16 @@ ipcMain.handle('common:nameInUse', (_, { name, excludeUuid } = {}) => {
 });
 
 // ── The Common Folders import cancel ────────── [B-424]
-// It was never that this door COULD NOT be cancelled - `importSource` has taken a `shouldStop`
+// It was never that this door COULD NOT be canceled - `importSource` has taken a `shouldStop`
 // since [B-462] and nobody connected one. Non-exclusive gate, like the export and link ones.
 const _commonImportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('common:importCancel', () => ({ ok: true, cancelled: _commonImportGate.cancelAll() }));
+ipcMain.handle('common:importCancel', () => ({ ok: true, canceled: _commonImportGate.cancelAll() }));
 
 ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf } = {}) => {
   const token = _commonImportGate.begin();
   try {
     return await soundFontCommon.importCommonFromFolder(
-      app.getPath('userData'), folderPath, name, undefined, () => token.cancelled,
+      app.getPath('userData'), folderPath, name, undefined, () => token.canceled,
       { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
   }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
@@ -3307,7 +3374,7 @@ ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource
   try {
     const ud = app.getPath('userData');
     const r = await soundFontCommon.importCommonFromZip(
-      ud, zipPath, name, undefined, () => token.cancelled,
+      ud, zipPath, name, undefined, () => token.canceled,
       { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
     // The page the in-app browser downloaded from becomes the source's Download, when it has none.
     // [B-487] It was the Link until 2026-10-21; Link is the public "learn more or get it" field the
@@ -3452,7 +3519,7 @@ ipcMain.handle('dialog:selectPicture', async () => {
     properties: ['openFile'],
     filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
   });
-  if (!r.filePaths || !r.filePaths.length) return { ok: false, cancelled: true };
+  if (!r.filePaths || !r.filePaths.length) return { ok: false, canceled: true };
   return { ok: true, filePath: r.filePaths[0] };
 });
 // AN IMAGE IS STORED AS PNG, so it is ready to convert for a color display. [B-530]
@@ -3551,7 +3618,7 @@ ipcMain.handle('sources:setPicture', async (_, { uuid, filePath } = {}) => {
         properties: ['openFile'],
         filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
       });
-      if (!r.filePaths || !r.filePaths.length) return { ok: false, cancelled: true };
+      if (!r.filePaths || !r.filePaths.length) return { ok: false, canceled: true };
       p = r.filePaths[0];
     }
     return await soundFontAttachments.setSourcePicture(app.getPath('userData'), uuid, p);
@@ -3605,7 +3672,7 @@ ipcMain.handle('common:folderExistsAt', (_, { destDir, targetName } = {}) => {
 // Reads content; the marker is not consulted.
 // ASYNC SINCE [B-398]. This used to be sync "because the cheap file-count/byte pre-check
 // short-circuits the expensive path" — but the case that does NOT short-circuit is a genuinely
-// different folder, which is exactly when it hashes 200+ files off the card and greys the window.
+// different folder, which is exactly when it hashes 200+ files off the card and grays the window.
 // THE `await` IS LOAD-BEARING, not cosmetic: without it the promise escapes this try/catch and
 // a rejection becomes an unhandled one instead of the { ok:false } contract the renderer expects.
 // GATED 2026-09-24 [B-420], same as its twin above.
@@ -3652,7 +3719,7 @@ ipcMain.handle('common:pickExportZipPath', async (event, { uuid } = {}) => {
     const c = list.find(x => x.uuid === uuid);
     if (!c) return { ok: false, error: 'Common folder not found' };
     const packName = (c.meta && c.meta.name) || 'common';
-    // Sanitise for a FILENAME only. The name inside the zip keeps the real
+    // Sanitize for a FILENAME only. The name inside the zip keeps the real
     // pack name; only the file on disk has to survive the filesystem.
     const safeFile = String(packName).replace(/[\/:*?"<>|]/g, '_').trim() || 'common';
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -3691,7 +3758,7 @@ ipcMain.handle('common:exportAsZip', async (event, { uuid, destPath } = {}) => {
 
 ipcMain.handle('common:exportToFolder', async (event, { uuid, destDir, mode, targetName, priorObserved, boardCard } = {}) => {
   // `boardCard` and the running tally ride through exactly as they do for the font export,
-  // so a cancelled voice pack gets the same offer instead of a silent per-file delete across
+  // so a canceled voice pack gets the same offer instead of a silent per-file delete across
   // the bridge. Established by the renderer's preflight; never re-measured here. [B-005 item 4]
   return _withExportCancel(async (shouldStop, token) => {                // [B-005 item 4]
     try {
@@ -3867,7 +3934,7 @@ ipcMain.handle('soundFonts:recordFolderAt', async (event, { name, destDir } = {}
 // [B-402] THE ONE WRITER. Every compare and every export now RETURNS what it learned; the
 // renderer accumulates it across the whole operation and commits here, once, at the end.
 // `items` is { itemName: [[relPath,[size,mtime,hash]], ...] } because Maps do not survive IPC.
-// A cancelled operation simply never calls this, which is the whole point: a question leaves
+// A canceled operation simply never calls this, which is the whole point: a question leaves
 // nothing behind, and a completed operation records everything it saw — including items it only
 // LOOKED at, which the per-item write used to drop.
 // Whether the destination carries a usable sync manifest: 'ok', 'absent', 'unreadable' or
@@ -3883,9 +3950,12 @@ ipcMain.handle('syncManifest:state', (_, { destDir } = {}) => {
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
-ipcMain.handle('syncManifest:commit', (_, { destDir, items, complete } = {}) => {
+const _keepsSyncRecord = (destDir) => require('./exportDestination').keepsSyncRecord(destDir);   // [B-673]
+
+ipcMain.handle('syncManifest:commit', async (_, { destDir, items, complete } = {}) => {
   try {
     if (!destDir || !items) return { ok: false, error: 'Missing destDir or items' };
+    if (!(await _keepsSyncRecord(destDir))) return { ok: true, wrote: false, notRemovable: true };
     // `complete` names the items whose observations are the WHOLE folder. Only those may
     // have records removed; everything else merges as before.
     const wrote = require('./sfSyncManifest').mergeItems(destDir, items,
@@ -3901,11 +3971,12 @@ ipcMain.handle('syncManifest:commit', (_, { destDir, items, complete } = {}) => 
 // THE VERSION COMES FROM HERE, NOT FROM THE CALLER. `app.getVersion()` is the only honest
 // source and main is the only side that has it. A renderer-supplied string is a value that can
 // drift from the app it is claiming to be.
-ipcMain.handle('provenance:write', (_, params = {}) => {
+ipcMain.handle('provenance:write', async (_, params = {}) => {
   try {
     if (!params.destDir) return { ok: false, error: 'Missing destDir' };
     return require('./exportProvenance').writeProvenance({
       ...params, appVersion: app.getVersion(),
+      keepRecord: await _keepsSyncRecord(params.destDir),
     });
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
@@ -4284,7 +4355,7 @@ ipcMain.handle('voicepack:install', async (_, { id } = {}) => {
 // with its original name, walking collisions through a " (N)" tail so
 // nothing gets silently overwritten. Returns the list of written paths.
 // A THIN REGISTRATION OVER AN IMPL FUNCTION, and the shape is the point: this handler has a
-// dozen early returns (cancelled picker, refused program, tooBig, slowWrite, probe), and a token
+// dozen early returns (canceled picker, refused program, tooBig, slowWrite, probe), and a token
 // taken at the top of it would leak out of every one of them. A leaked token is not harmless -
 // it stays in the gate's set, so the NEXT cancel reports work it is not really stopping. One
 // wrapper, one finally, every exit covered. [B-005 item 4]
@@ -4485,7 +4556,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
           ? (insidePath.endsWith('/') ? insidePath : insidePath + '/')
           : '';
         for (const entry of inside) {
-          if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+          if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
           if (entry.isDir) continue;
           const innerFlat = entry.fileName.slice(innerZipPath.length + 1);
           const innerRel = insidePrefix ? innerFlat.slice(insidePrefix.length) : innerFlat;
@@ -4510,7 +4581,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       const all = await source.listAll();
       const prefix = subPath.endsWith('/') ? subPath : subPath + '/';
       for (const entry of all) {
-        if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+        if (_shouldStop && _shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
         if (entry.isDir) continue;
         if (!entry.fileName.startsWith(prefix)) continue;
         const innerRel = entry.fileName.slice(prefix.length);
@@ -4529,7 +4600,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       ? path.join(userData, 'soundFonts', 'library', id)
       : path.join(userData, 'soundFonts', 'common', id, 'files');
     const srcAbs = path.join(root, subPath);
-    // A SYNCHRONOUS WALK CANNOT BE CANCELLED, AND IT FROZE THE APP. [B-005 item 4]
+    // A SYNCHRONOUS WALK CANNOT BE CANCELED, AND IT FROZE THE APP. [B-005 item 4]
     //
     // This used to be `copyFileSync` inside a `readdirSync` loop - not one await anywhere in it.
     // Main's event loop never yielded, so the `export:cancel` IPC could not even be DELIVERED
@@ -4544,7 +4615,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
     // FIXED BY DELETING IT rather than sprinkling awaits. copyTreeWithProgress is the shared
     // async copier that fonts and voice packs already use - it awaits a streamed copy per file,
     // so it yields between files by construction, and it ALREADY carries the shouldStop check at
-    // the top of its loop. That is why cancelling a font export worked while this one hung.
+    // the top of its loop. That is why canceling a font export worked while this one hung.
     const { copyTreeWithProgress } = require('./sfExportCopy');
     const _walkRefused = [];
     await copyTreeWithProgress(srcAbs, outRoot, {
@@ -4633,7 +4704,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
     //   - A CLICK MUST REACT INSTANTLY. Any work between the click and the dialog is
     //     perceptible as nothing-happening, and users respond by clicking again. No
     //     amount of correctness downstream pays for that.
-    //   - A program in the library is vanishingly rare. Optimising the click for the
+    //   - A program in the library is vanishingly rare. Optimizing the click for the
     //     case that essentially never fires, at the cost of every ordinary export,
     //     is backwards.
     // So the near-certain path stays instant and the rare one pays an extra dialog.
@@ -4676,9 +4747,9 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       // A CANCEL IS NOT A FAILURE, AND THIS BRANCH WAS THE ONE PLACE THAT SAID IT WAS.
       // [B-420, 2026-09-23 — the screenshots, same door, two endings]
       //
-      // Seven other catches in this file normalise a stop to `{ ok: true, canceled: true }`;
+      // Seven other catches in this file normalize a stop to `{ ok: true, canceled: true }`;
       // this one returned `ok:false` with the cancellation as the error TEXT, so the funnel's
-      // error path rendered "Export failed / Export cancelled" with a blue primary button -
+      // error path rendered "Export failed / Export canceled" with a blue primary button -
       // an error dialog naming the user's own click as the fault. Cancel the SAME door with
       // more than one file selected and it correctly said "Export stopped / Nothing new was
       // copied." One gesture, two endings, decided by how many files were selected.
@@ -4965,7 +5036,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
       if (_emit) _emit.onBytes({ done: _bDone, total: _bTotal, name: baseName });
     } catch (err) {
       // A CANCEL IS NOT A FAILURE, and this catch would have filed it as one. The tree walk
-      // throws to stop, and landing in here would have added "Export cancelled" to the failed
+      // throws to stop, and landing in here would have added "Export canceled" to the failed
       // list - so stopping an export would have ended in a red "some files failed to export"
       // dialog naming the user's own click as the fault. [B-005 item 4]
       if (require('./sfExportCopy').isCancel(err)) { _canceled = true; break; }
@@ -4976,7 +5047,7 @@ async function _sfFileExportImpl(event, { kind, id, paths, suggestedName, asFile
   if (_emit) { _emit.onBytes({ done: _bTotal, total: _bTotal, name: '' }); _emit.flush(); }
   Store.set('lastExportDir', destDir);
   // `written` STILL GOES BACK ON A CANCEL. Whole files landed; the user is owed a list of
-  // them, not a bare "cancelled". [B-005 item 4]
+  // them, not a bare "canceled". [B-005 item 4]
   return { ok: true, canceled: _canceled, written, failed, refused };
 }
 
@@ -5026,7 +5097,7 @@ ipcMain.handle('sfProgram:delete', async (_, { kind, id, relPath } = {}) =>
 
 // Quarantine asks WHERE, every time — the rule: "if they choose quarantine, they
 // have to tell us where to put it." No default location and no silent destination:
-// the user is choosing where to keep a file they may want to analyse, and that is
+// the user is choosing where to keep a file they may want to analyze, and that is
 // not a choice the app should make on their behalf.
 // destDir is optional: the renderer asks ONCE for a batch and passes it in, so
 // quarantining four findings does not open four folder pickers. Called without one
@@ -5205,8 +5276,8 @@ ipcMain.handle('sfBackup:export', async (event, { opId, destPath, skipPaths = []
     // `teardownIncomplete` rides along. [B-420] It means the cancel deadline fired and the
     // archiver is STILL WRITING to the destination — so the renderer must not report a clean
     // finish and must not offer a safe eject on a card we are still holding open.
-    if (err && err.cancelled) {
-      return { ok: false, cancelled: true,
+    if (err && err.canceled) {
+      return { ok: false, canceled: true,
                residualPath: err.residualPath || null,
                teardownIncomplete: !!err.teardownIncomplete };
     }
@@ -5287,7 +5358,7 @@ ipcMain.handle('sfBackup:applyMerge', async (event, { opId, zipPath, plan } = {}
     return { ok: true, manifest: result.manifest, counts: result.counts,
              refused: (result && result.refused) || [] };
   } catch (err) {
-    if (err && err.cancelled) return { ok: false, cancelled: true };
+    if (err && err.canceled) return { ok: false, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   } finally {
     _sfBackupOps.delete(opId);
@@ -5319,7 +5390,7 @@ ipcMain.handle('sfBackup:applyReplace', async (event, { opId, zipPath } = {}) =>
     return { ok: true, manifest: m, counts: result && result.counts,
              refused: (result && result.refused) || [] };
   } catch (err) {
-    if (err && err.cancelled) return { ok: false, cancelled: true };
+    if (err && err.canceled) return { ok: false, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   } finally {
     _sfBackupOps.delete(opId);
@@ -5572,7 +5643,7 @@ ipcMain.handle('sources:exportToDownloads', async (event, { uuid, destDir, forma
     return { ok: true, ...result, curation };
   } catch (err) {
     // A cancel is an outcome, not a failure. Without this the user's own click came back as
-    // a red "Export failed: Export cancelled". [B-005 item 4]
+    // a red "Export failed: Export canceled". [B-005 item 4]
     if (require('./sfExportCopy').isCancel(err)) return { ok: true, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   }
@@ -5769,7 +5840,7 @@ ipcMain.handle('sources:exportManyToDownloads', async (event, { items = [], dest
   const exported = [];
   try {
     for (const it of sized) {
-      if (shouldStop && shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+      if (shouldStop && shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
       currentLabel = it.label || it.uuid;
       currentIndex = sized.indexOf(it) + 1;
       currentSourceBytes = it.bytes;
@@ -5952,18 +6023,18 @@ ipcMain.handle('dialog:pickExportDir', async (_, { title } = {}) => {
 // Non-exclusive, like the export gate: the import modal already prevents two at once, and
 // refusing a second link import would be a new failure mode in place of a cancel.
 const _linkImportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('linkImport:cancel', () => ({ ok: true, cancelled: _linkImportGate.cancelAll() }));
+ipcMain.handle('linkImport:cancel', () => ({ ok: true, canceled: _linkImportGate.cancelAll() }));
 // THE BROWSER CAPTURE NEEDS ITS OWN CANCEL, AND A FLAG GATE CANNOT DO IT. [B-424] The headless
-// tier polls `shouldStop` between chunks, so a cancelled token is enough. This tier owns an Electron
+// tier polls `shouldStop` between chunks, so a canceled token is enough. This tier owns an Electron
 // DownloadItem and a BrowserWindow - stopping it means calling `item.cancel()` on that object, which
 // a flag cannot reach. Hence a direct hook rather than a gate.
 // One capture at a time, which matches the door: the import modal runs one link at a time.
 let _linkBrowserCancel = null;
 ipcMain.handle('linkImport:browserCancel', () => {
   const hook = _linkBrowserCancel;
-  if (!hook) return { ok: true, cancelled: false };
+  if (!hook) return { ok: true, canceled: false };
   try { hook(); } catch {}
-  return { ok: true, cancelled: true };
+  return { ok: true, canceled: true };
 });
 
 ipcMain.handle('linkImport:start', async (event, { url } = {}) => {
@@ -5989,7 +6060,7 @@ ipcMain.handle('linkImport:start', async (event, { url } = {}) => {
     try {
       const r = await soundFontLinkImport.resolve(url, {
         onProgress,
-        shouldStop: () => token.cancelled,
+        shouldStop: () => token.canceled,
       });
       // [B-487] Which of the links followed the source keeps as its Download.
       if (r && r.ok) {
@@ -6102,6 +6173,65 @@ function _attachFindBar(page) {
   page.webContents.on('did-navigate-in-page', tellContext);
   page.webContents.on('did-finish-load', tellContext);
   _findBarContext.set(page.webContents.id, tellContext);
+}
+// A small nav bar docked to the in-app browser's top-left corner: back, forward, reload and an address
+// field. A child window of its own, like the find bar. It sits narrow and faint over the page, and widens
+// to show the address while the mouse is on it or the address is being typed in. Alt+Left/Right and the
+// mouse's back and forward buttons work too. [B-757]
+const _navBars = new Map();   // nav bar webContents id -> { bar, page, setOpen }
+const NAV_BAR_SHUT_W = 92, NAV_BAR_OPEN_W = 560, NAV_BAR_H = 30;
+function _attachNavBar(page) {
+  const wc = page.webContents;
+  let bar = null;
+  let open = false;
+  const place = () => {
+    if (!bar || bar.isDestroyed() || page.isDestroyed()) return;
+    const b = page.getContentBounds();
+    const w = open ? Math.max(NAV_BAR_SHUT_W, Math.min(NAV_BAR_OPEN_W, b.width - 16)) : NAV_BAR_SHUT_W;
+    bar.setBounds({ x: b.x + 8, y: b.y + 8, width: w, height: NAV_BAR_H });
+  };
+  const state = () => {
+    if (!bar || bar.isDestroyed() || page.isDestroyed()) return;
+    let url = '';
+    try { url = wc.getURL(); } catch {}
+    bar.webContents.send('navbar:state', { url, canGoBack: wc.canGoBack(), canGoForward: wc.canGoForward() });
+  };
+  const showBar = () => {
+    if (!bar || bar.isDestroyed() || page.isDestroyed() || !page.isVisible()) return;
+    place();
+    bar.showInactive();
+  };
+  const back = () => { if (!page.isDestroyed() && wc.canGoBack()) wc.goBack(); };
+  const forward = () => { if (!page.isDestroyed() && wc.canGoForward()) wc.goForward(); };
+  _appBackground().then((bg) => {
+    if (page.isDestroyed()) return;
+    const light = bg === '#f2f2f2';
+    bar = new BrowserWindow({
+      parent: page, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+      resizable: false, movable: false, minimizable: false, maximizable: false, skipTaskbar: true, show: false,
+      width: NAV_BAR_SHUT_W, height: NAV_BAR_H, ...WINDOW_ICON,
+      webPreferences: { preload: path.join(__dirname, 'navBarPreload.js'), sandbox: true, contextIsolation: true },
+    });
+    const id = bar.webContents.id;
+    _navBars.set(id, { bar, page, back, forward, setOpen: (v) => { open = !!v; place(); } });
+    bar.loadFile(path.join(__dirname, 'renderer', 'nav-bar.html'), light ? { query: { theme: 'light' } } : {});
+    bar.once('ready-to-show', () => { state(); showBar(); });
+    bar.on('closed', () => { _navBars.delete(id); bar = null; });
+  }).catch(() => {});
+  page.on('move', place);
+  page.on('resize', place);
+  page.on('show', showBar);
+  page.on('hide', () => { if (bar && !bar.isDestroyed()) bar.hide(); });
+  for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-finish-load']) wc.on(ev, state);
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    if ((input.alt && input.key === 'ArrowLeft') || (input.meta && input.key === '[')) { e.preventDefault(); back(); }
+    else if ((input.alt && input.key === 'ArrowRight') || (input.meta && input.key === ']')) { e.preventDefault(); forward(); }
+  });
+  page.on('app-command', (_e, cmd) => {
+    if (cmd === 'browser-backward') back();
+    else if (cmd === 'browser-forward') forward();
+  });
 }
 // The topic id in a Discourse thread URL: /t/<slug>/<id>[/<post>] or /t/<id>.
 // The in-app browser's background before a page draws: the app's own, so a dark app does not flash
@@ -6538,6 +6668,22 @@ ipcMain.on('findbar:close', (e) => {
   const f = _findBars.get(e.sender.id);
   if (f && !f.bar.isDestroyed()) f.bar.close();
 });
+const _navBarFor = (e) => {
+  const n = _navBars.get(e.sender.id);
+  return n && !n.page.isDestroyed() ? n : null;
+};
+ipcMain.on('navbar:back', (e) => { const n = _navBarFor(e); if (n) n.back(); });
+ipcMain.on('navbar:forward', (e) => { const n = _navBarFor(e); if (n) n.forward(); });
+ipcMain.on('navbar:reload', (e) => { const n = _navBarFor(e); if (n) n.page.webContents.reload(); });
+ipcMain.on('navbar:expand', (e, { open } = {}) => { const n = _navBarFor(e); if (n) n.setOpen(open); });
+ipcMain.on('navbar:go', (e, { text } = {}) => {
+  const n = _navBarFor(e);
+  if (!n) return;
+  const url = require('./navBarUrl').addressToUrl(text);
+  if (!url) return;
+  n.page.webContents.loadURL(url).catch(() => {});
+  n.page.focus();
+});
 
 ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, savePicks } = {}) => {
   const os = require('os');
@@ -6560,10 +6706,10 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
     // in-app browser the user actually clicks Download in - was never wired. So the modal's Cancel
     // fell through to the generic close, which cancels the SOURCE-IMPORT gate (not started yet),
     // the download carried on to completion unwatched, and the renderer then handed the finished
-    // file straight to the importer. Found 2026-10-07 after three cancelled link imports each left
+    // file straight to the importer. Found 2026-10-07 after three canceled link imports each left
     // a fully committed source: 25 MB, 129 MB, 224 MB, then 23 MB.
     let dlItem = null;
-    let cancelled = false;
+    let canceled = false;
     let pageUrl = null;
     // [B-521] What the user saved from the right-click menu, handed back with the download.
     const picks = {};
@@ -6610,14 +6756,14 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
         // We have the raw file (or a failure). Close the browser window now so a
         // follow-on download (peeling a captured .txt/.rtf pointer) runs clean.
         try { if (bw && !bw.isDestroyed()) bw.close(); } catch {}
-        // A CANCEL IS HONOURED EVEN WHEN THE DOWNLOAD COMPLETED. [B-424] This is the case
+        // A CANCEL IS HONORED EVEN WHEN THE DOWNLOAD COMPLETED. [B-424] This is the case
         // that produced the 23 MB orphan: a small font finishes in the gap between the click and
         // the cancel taking effect, so `state` is 'completed' and every success path runs as if
         // nothing happened. The bytes arriving does not un-ask the question - a stop was asked for, so
         // the file is dropped rather than handed to the importer.
-        if (cancelled) { await dropDestDir(); finish({ ok: false, cancelled: true }); return; }
+        if (canceled) { await dropDestDir(); finish({ ok: false, canceled: true }); return; }
         if (state !== 'completed') {
-          // The partial goes with it. A cancelled import keeps nothing.
+          // The partial goes with it. A canceled import keeps nothing.
           await dropDestDir();
           finish({ ok: false, message: `The download ${state}.` });
           return;
@@ -6653,17 +6799,17 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
       if (!(result && result.ok) && !dlItem) dropDestDir();
       resolve(result);
     };
-    // LIVE FOR THE WHOLE CAPTURE, including before a download exists. Cancelling at the browser
+    // LIVE FOR THE WHOLE CAPTURE, including before a download exists. Canceling at the browser
     // window (nothing downloading yet) has to close it and return, not wait for an item that may
     // never come.
     const cancelHook = () => {
-      cancelled = true;
-      // The item's own 'done' fires right after this with state 'cancelled'; it finds `settled`
+      canceled = true;
+      // The item's own 'done' fires right after this with state 'canceled'; it finds `settled`
       // already true and no-ops. Dropping the dir there rather than here avoids racing the file
       // handle that is still closing.
       try { if (dlItem) dlItem.cancel(); } catch {}
       if (!dlItem) dropDestDir();
-      finish({ ok: false, cancelled: true });
+      finish({ ok: false, canceled: true });
     };
     _linkBrowserCancel = cancelHook;
     ses.on('will-download', onWillDownload);
@@ -6672,7 +6818,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
     // and at a maximized size it was a small box in a large empty one. The
     // fraction gives breathing room at normal sizes, the floor keeps it close to
     // full at the app's minimum, and the cap stops it sprawling on a large
-    // display. Centred on the app so it reads as belonging to it.
+    // display. Centered on the app so it reads as belonging to it.
     const geom = (() => {
       const FALLBACK = { x: undefined, y: undefined, width: 1040, height: 780 };
       try {
@@ -6704,6 +6850,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
     });
     _keepWithStudio(bw);
     _attachFindBar(bw);
+    _attachNavBar(bw);
     if (savePicks) {
       _attachLinkPicks(bw, {
         getDir: () => {
@@ -6801,7 +6948,7 @@ ipcMain.handle('linkImport:browser', async (event, { url, autoHidden, title, sav
 
 // ── Open in app browser, from the import review [B-521] ───────────────────────────────────────
 // The creator's site in the in-app browser, for capturing a Link, a Demo per font, or the page as a
-// PDF while the review is open. Each save goes straight to the review. Downloads here are cancelled:
+// PDF while the review is open. Each save goes straight to the review. Downloads here are canceled:
 // this window gathers details, it does not import.
 let _captureBrowser = null;
 let _captureImages = false;   // the opener takes pictures (the font and source windows; not import review yet)
@@ -6856,6 +7003,7 @@ ipcMain.handle('linkCapture:open', async (event, { url, fonts, allLabel, forName
   const noDownloads = (_e, item, wc) => { if (wc === bw.webContents) { try { item.cancel(); } catch {} } };
   ses.on('will-download', noDownloads);
   _attachFindBar(bw);
+  _attachNavBar(bw);
   _attachLinkPicks(bw, {
     fonts: () => _captureFonts,
     images: () => _captureImages,
@@ -6883,6 +7031,212 @@ ipcMain.handle('linkCapture:open', async (event, { url, fonts, allLabel, forName
 });
 ipcMain.handle('linkCapture:close', () => {
   try { if (_captureBrowser && !_captureBrowser.isDestroyed()) _captureBrowser.close(); } catch {}
+  return { ok: true };
+});
+
+// ── The style viewer [B-785] ──
+// Every Test Style opens the style in the Proffie Style Viewer window, with the font's sounds when
+// the door knows the font and the library has it.
+ipcMain.handle('styleViewer:open', async (_event, { style, font, presets, newFont, track } = {}) => {
+  if (!style || typeof style !== 'string') return { ok: false };
+  return require('./styleViewer').open({
+    parent: win, style, font: typeof font === 'string' ? font : '', presets: !!presets, newFont: !!newFont, track: typeof track === 'string' ? track : '',
+    libraryRoot: require('./soundFontEntries').entriesRoot(app.getPath('userData')),
+    background: '#000000', icon: WINDOW_ICON,
+  });
+});
+// The viewer's page says it can take a preset step in place. [B-787]
+ipcMain.on('styleViewer:canSwap', (event) => { require('./styleViewer').markCanSwap(event.sender); });
+ipcMain.on('styleViewer:helpOpen', (event, open) => { require('./styleViewer').setHelpOpen(event.sender, open); });
+ipcMain.on('styleViewer:mouseHeld', (event, held) => { require('./styleViewer').setMouseHeld(event.sender, held); });
+ipcMain.on('styleViewer:canRetract', (event) => { require('./styleViewer').markCanRetract(event.sender); });
+ipcMain.on('styleViewer:closeNow', (event) => { require('./styleViewer').closeNow(event.sender); });
+// The viewer asks for the next or previous preset; the app window answers by opening it. [B-787]
+ipcMain.on('styleViewer:step', (event, dir) => {
+  if (!require('./styleViewer').isViewer(event.sender)) return;
+  try { if (win && !win.isDestroyed()) win.webContents.send('styleViewer:step', dir === -1 ? -1 : 1); } catch {}
+});
+
+// ── A style builder in the in-app browser [B-756] ──
+// While it is open the clipboard is watched. A copied style puts up the blue bar ("Style",
+// with the time it was copied, Cancel and Add Style); a newer copy closes that bar and opens a fresh one.
+// Closing the browser hands the caught style to the app, which opens Add Style with it pasted.
+// After Cancel, or with nothing caught, closing does nothing. Only copies made after the
+// browser opened count.
+let _styleBuilder = null;
+ipcMain.handle('styleBuilder:open', async (event, { url, title } = {}) => {
+  const { session, clipboard } = require('electron');
+  const { looksLikeStyle } = require('./styleClip');
+  if (!url || !/^https?:\/\//i.test(url)) return { ok: false };
+  if (_styleBuilder && !_styleBuilder.isDestroyed()) {
+    _styleBuilder.loadURL(url).catch(() => {});
+    if (title) _styleBuilder.setTitle(title);
+    _styleBuilder.show();
+    _styleBuilder.focus();
+    return { ok: true };
+  }
+  const ses = session.fromPartition('persist:jmt-stylebuilder');
+  let bounds = { width: 1040, height: 780 };
+  try {
+    if (win && !win.isDestroyed()) {
+      const p = win.getContentBounds();
+      const width = Math.round(Math.max(Math.min(p.width - 64, 760), Math.min(1500, p.width * 0.8)));
+      const height = Math.round(Math.max(Math.min(p.height - 64, 640), Math.min(1000, p.height * 0.85)));
+      bounds = { width, height, x: Math.round(p.x + (p.width - width) / 2), y: Math.round(p.y + (p.height - height) / 2) };
+    }
+  } catch {}
+  const bw = new BrowserWindow({
+    parent: win, ...bounds, title: (typeof title === 'string' && title) || 'Copy a style to bring it into JMT Studio',
+    autoHideMenuBar: true, ...WINDOW_ICON,
+    backgroundColor: await _appBackground(),
+    webPreferences: { partition: 'persist:jmt-stylebuilder', sandbox: true, preload: path.join(__dirname, 'browserPreload.js') },
+  });
+  _styleBuilder = bw;
+  _keepWithStudio(bw);
+  bw.on('page-title-updated', (ev) => ev.preventDefault());
+  const noDownloads = (_e, item, wc) => { if (wc === bw.webContents) { try { item.cancel(); } catch {} } };
+  ses.on('will-download', noDownloads);
+  _attachFindBar(bw);
+  _attachNavBar(bw);
+
+  let caught = null;          // { text, at } while the bar is up
+  let lastClip = '';
+  try { lastClip = clipboard.readText() || ''; } catch {}
+  let light = false;
+  _appBackground().then((bg) => { light = bg === '#f2f2f2'; }).catch(() => {});
+  let strip = null, stripReady = false;
+  const place = () => {
+    if (!strip || strip.isDestroyed() || bw.isDestroyed()) return;
+    const b = bw.getContentBounds();
+    const h = 18 + 34;
+    strip.setBounds({ x: b.x + 8, y: b.y + b.height - h - 8, width: Math.max(200, b.width - 16), height: h });
+  };
+  const rows = () => caught ? [{
+    key: 'style', label: 'Style', hint: 'Close this window to add it as a new style',
+    value: `Copied at ${caught.at}`, undo: 'Drop this style; closing the window will not add it', undoText: 'Cancel',
+    act: { text: 'Add Style', title: 'Close this window and add it as a new style' },
+  }] : [];
+  const push = () => {
+    if (!strip || strip.isDestroyed() || !stripReady) return;
+    place(); strip.showInactive(); strip.webContents.send('linkpicks:update', { rows: rows(), light });
+    placePill();
+  };
+  const showStrip = () => {
+    if (bw.isDestroyed()) return;
+    if (strip && !strip.isDestroyed()) { push(); return; }
+    strip = new BrowserWindow({
+      parent: bw, frame: false, resizable: false, movable: false, minimizable: false,
+      maximizable: false, skipTaskbar: true, show: false, focusable: false, width: 400, height: 48,
+      backgroundColor: light ? '#ffffff' : '#222222', ...WINDOW_ICON,
+      webPreferences: { preload: path.join(__dirname, 'linkPicksPreload.js'), sandbox: true, contextIsolation: true },
+    });
+    strip.loadFile(path.join(__dirname, 'renderer', 'link-picks.html'));
+    strip.webContents.ipc.on('linkpicks:undo', () => { caught = null; hideStrip(); });
+    // Add Style closes the window, which hands the style back as closing always does.
+    strip.webContents.ipc.on('linkpicks:act', () => { try { if (!bw.isDestroyed()) bw.close(); } catch {} });
+    strip.once('ready-to-show', () => { stripReady = true; push(); });
+    strip.on('closed', () => { strip = null; stripReady = false; });
+  };
+  const hideStrip = () => { try { if (strip && !strip.isDestroyed()) strip.hide(); } catch {} placePill(); };
+
+  // On Fett263's library the Get Style Code button sits at the foot of a panel that scrolls. While
+  // it is out of view a floating button of ours scrolls to it; it never presses that button.
+  const GET_CODE = 'a[onclick*="copyAgreement"]';
+  let pill = null, pillReady = false, pillWanted = false;
+  const PILL = { width: 156, height: 32 };
+  const placePill = () => {
+    if (!pill || pill.isDestroyed() || bw.isDestroyed()) return;
+    const b = bw.getContentBounds();
+    const above = strip && !strip.isDestroyed() && strip.isVisible() ? 18 + 34 + 8 : 0;
+    pill.setBounds({ x: Math.round(b.x + (b.width - PILL.width) / 2), y: b.y + b.height - PILL.height - 12 - above, ...PILL });
+  };
+  const showPill = () => {
+    if (bw.isDestroyed()) return;
+    if (pill && !pill.isDestroyed()) { if (pillReady) { placePill(); pill.showInactive(); } return; }
+    pill = new BrowserWindow({
+      parent: bw, frame: false, transparent: true, resizable: false, movable: false, minimizable: false,
+      maximizable: false, skipTaskbar: true, show: false, focusable: false, hasShadow: false, ...PILL,
+      backgroundColor: '#00000000', ...WINDOW_ICON,
+      webPreferences: { preload: path.join(__dirname, 'linkPicksPreload.js'), sandbox: true, contextIsolation: true },
+    });
+    pill.loadFile(path.join(__dirname, 'renderer', 'scroll-pill.html'));
+    pill.webContents.ipc.on('linkpicks:act', () => {
+      bw.webContents.executeJavaScript(`(() => { const a = document.querySelector('${GET_CODE}'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); })()`).catch(() => {});
+    });
+    pill.once('ready-to-show', () => { pillReady = true; if (pillWanted) { placePill(); pill.showInactive(); } });
+    pill.on('closed', () => { pill = null; pillReady = false; });
+  };
+  const hidePill = () => { try { if (pill && !pill.isDestroyed()) pill.hide(); } catch {} };
+  // 'off' when the button is shown but scrolled out of its panel or the window; 'none' when the
+  // Enhancements screen is closed.
+  const GET_CODE_SEEN = `(() => {
+    const a = document.querySelector('${GET_CODE}');
+    if (!a || !a.getClientRects().length || getComputedStyle(a).visibility !== 'visible') return 'none';
+    const r = a.getBoundingClientRect();
+    let top = 0, bottom = window.innerHeight;
+    for (let p = a.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) {
+        const pr = p.getBoundingClientRect(); top = Math.max(top, pr.top); bottom = Math.min(bottom, pr.bottom);
+      }
+    }
+    return r.bottom <= top + 4 || r.top >= bottom - 4 ? 'off' : 'on';
+  })()`;
+  const pillTimer = setInterval(() => {
+    if (bw.isDestroyed()) return;
+    let fett = false;
+    try { fett = /(^|\.)fett263\.com$/i.test(new URL(bw.webContents.getURL()).hostname); } catch {}
+    if (!fett) { pillWanted = false; hidePill(); return; }
+    bw.webContents.executeJavaScript(GET_CODE_SEEN).then((seen) => {
+      pillWanted = seen === 'off';
+      if (pillWanted) showPill(); else hidePill();
+    }).catch(() => {});
+  }, 500);
+
+  bw.on('move', place);
+  bw.on('resize', place);
+  bw.on('move', placePill);
+  bw.on('resize', placePill);
+
+  // Electron has no clipboard event, so it is read on a short timer while the browser is open.
+  let swap = null;
+  const timer = setInterval(() => {
+    let text = '';
+    try { text = clipboard.readText() || ''; } catch { return; }
+    if (text === lastClip) return;
+    lastClip = text;
+    if (!looksLikeStyle(text)) return;
+    const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    const had = !!caught;
+    const mine = { text, at, name: '' };
+    caught = mine;
+    // Fett263's library builds a function name on the page beside the style; it is read at the copy.
+    try {
+      if (/(^|\.)fett263\.com$/i.test(new URL(bw.webContents.getURL()).hostname)) {
+        bw.webContents.executeJavaScript("(document.getElementById('usingNameF') || {}).value || ''")
+          .then((n) => { if (caught === mine && /^\w+$/.test(String(n || '')) && !/^(Control)?(Main|Side|Crystal|Accent)0/.test(n)) mine.name = String(n); })
+          .catch(() => {});
+      }
+    } catch {}
+    // A newer copy closes the bar and opens a fresh one, so the change shows.
+    if (had) { hideStrip(); clearTimeout(swap); swap = setTimeout(showStrip, 180); }
+    else showStrip();
+  }, 400);
+
+  bw.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+    try { if (popupUrl && popupUrl !== 'about:blank') bw.loadURL(popupUrl); } catch {}
+    return { action: 'deny' };
+  });
+  bw.on('closed', () => {
+    clearInterval(timer);
+    clearInterval(pillTimer);
+    clearTimeout(swap);
+    try { if (strip && !strip.isDestroyed()) strip.destroy(); } catch {}
+    try { if (pill && !pill.isDestroyed()) pill.destroy(); } catch {}
+    try { ses.removeListener('will-download', noDownloads); } catch {}
+    if (_styleBuilder === bw) _styleBuilder = null;
+    try { if (!event.sender.isDestroyed()) event.sender.send('styleBuilder:closed', { text: caught ? caught.text : null, name: caught ? caught.name : '' }); } catch {}
+  });
+  bw.loadURL(url).catch(() => {});
   return { ok: true };
 });
 
@@ -7144,14 +7498,14 @@ ipcMain.handle('sources:discardCustomized', (_event, { curationTmp } = {}) => {
 // offer and no threshold.
 //
 // NOTHING NEW WAS BUILT FOR THIS. `_cancelErr()`, the checkpoint inside `_extractZipSubtree`
-// and `cleanupPartialSource` in `importSource`'s catch were all already there; the renderer greyed
+// and `cleanupPartialSource` in `importSource`'s catch were all already there; the renderer grayed
 // its Cancel button because this wiring was missing, not because a cancel was unsafe. The comment
-// that justified the greying - "an in-flight IPC that can't be torn down cleanly" - was wrong.
+// that justified the graying - "an in-flight IPC that can't be torn down cleanly" - was wrong.
 //
 // `exclusive: false`, like `_exportGate`: a cancel flags whatever is live at that instant,
 // and two imports running at once is a state the app already permits.
 const _importGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('sources:importCancel', () => ({ ok: true, cancelled: _importGate.cancelAll() }));
+ipcMain.handle('sources:importCancel', () => ({ ok: true, canceled: _importGate.cancelAll() }));
 
 ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metadata, forceNewSource, knownHash } = {}) => {
   const send = (payload) => {
@@ -7169,7 +7523,7 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
       onProgress: send,
       // The same shape `_withExportCancel` hands its runs: a predicate over this token, so
       // `sources:importCancel` flips it and the next checkpoint throws.
-      shouldStop: () => !!(_token && _token.cancelled),
+      shouldStop: () => !!(_token && _token.canceled),
       // Single-import door: customized fonts ride the review as rows and are
       // restored at Add to Library, checked rows only ([B-311], 2026-09-08).
       // The bulk door calls finalizePreparedSource directly and keeps its
@@ -7179,9 +7533,9 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
     });
   } catch (err) {
     // A cancel arrives here as a throw, AFTER `importSource`'s own catch has already removed the
-    // partial - so this only has to name the outcome. Reported as `cancelled` rather than as an
+    // partial - so this only has to name the outcome. Reported as `canceled` rather than as an
     // error, because a stop the user asked for is an outcome and not a failure.
-    if (err && err.name === 'ExportCancelled') return { ok: false, cancelled: true };
+    if (err && err.name === 'ExportCanceled') return { ok: false, canceled: true };
     return { ok: false, error: String(err && err.message || err) };
   } finally {
     _importGate.end(_token);
@@ -7226,6 +7580,7 @@ ipcMain.handle('app:getArduinoDataPath', () => {
   return systemPath;
 });
 ipcMain.handle('clipboard:read',      () => require('electron').clipboard.readText());
+ipcMain.handle('clipboard:write',     (_, text) => { require('electron').clipboard.writeText(String(text ?? '')); return { ok: true }; });
 // An image on the system clipboard, pasted into a font or common folder: written to a temp
 // `pasted-image.png` so it goes through the ordinary add path (screening, dedupe, dirty marking).
 ipcMain.handle('clipboard:imageToTemp', () => {
@@ -7454,7 +7809,8 @@ let _cardPresence = { cards: [], boardConnected: false, known: false };
 let _cardPresenceTimer = null, _cardPresenceFollowUp = null;
 let _cardPresenceBusy = false, _cardPresenceAgain = false;
 function _cardPresenceKey(s) {
-  return JSON.stringify([(s.cards || []).map(c => c.mountPath + '|' + c.label), !!s.boardConnected]);
+  // The file system is part of the key: reformatting a card changes what SD Export may do with it. [B-762]
+  return JSON.stringify([(s.cards || []).map(c => c.mountPath + '|' + c.label + '|' + (c.fileSystem || '')), !!s.boardConnected]);
 }
 async function _refreshCardPresence() {
   if (_cardPresenceBusy) { _cardPresenceAgain = true; return; }
@@ -7550,7 +7906,7 @@ ipcMain.handle('ports:getRecommended', async () => {
 // One open SerialPort instance at a time, exposed to the renderer's serial
 // monitor pane. Renderer drives open / close / write; main forwards 'data'
 // chunks and unexpected 'close' / 'error' events. Flash auto-pauses by calling
-// `serial:close` (renderer owns the policy — main just honours requests).
+// `serial:close` (renderer owns the policy — main just honors requests).
 let _serialMonitorPort = null;
 
 function _broadcastSerial(channel, payload) {
@@ -7608,7 +7964,7 @@ ipcMain.handle('board:forgetSdShared', (_, { portPath } = {}) => {
 async function _serialOpenHandler(_, { port, baudRate }) {
   if (!port) return { ok: false, error: 'No port specified' };
   await _abortVersionProbe?.();  // the monitor owns the port; a probe must not block it
-  _closeSerialMonitor();
+  await new Promise(res => { const t = setTimeout(res, 2000); _closeSerialMonitor(() => { clearTimeout(t); res(); }); });
   try {
     const { SerialPort } = require('serialport');
     const sp = new SerialPort({
@@ -7654,8 +8010,12 @@ ipcMain.handle('serial:open', async (...a) => {
   return r;
 });
 
+// Answers once the port is really closed, so a reopen straight after is not refused ("Access denied").
 ipcMain.handle('serial:close', async () => {
-  _closeSerialMonitor();
+  await new Promise(res => {
+    const t = setTimeout(res, 2000);   // a close that never calls back does not hang the caller
+    _closeSerialMonitor(() => { clearTimeout(t); res(); });
+  });
   return { ok: true };
 });
 
@@ -7664,17 +8024,21 @@ ipcMain.handle('serial:write', async (_, { text }) => {
     return { ok: false, error: 'Port not open' };
   }
   return await new Promise(resolve => {
+    // A write that has not finished in 2 s fails: a connection left open across a board restart can
+    // accept a write and never complete it, and nothing waiting on it may hang.
+    const timer = setTimeout(() => resolve({ ok: false, error: 'The board did not take the write' }), 2000);
+    const done = (r) => { clearTimeout(timer); resolve(r); };
     // write() can THROW synchronously when the port went away between the isOpen check
     // above and this line - a board unplugged mid-command is exactly that window. Without
     // this, the throw escapes the Promise executor and becomes another uncaught exception
     // in the main process, which is the same fatal shape as the aborted-write event.
     try {
       _serialMonitorPort.write(text, err => {
-        if (err) return resolve({ ok: false, error: err.message });
-        resolve({ ok: true });
+        if (err) return done({ ok: false, error: err.message });
+        done({ ok: true });
       });
     } catch (e) {
-      resolve({ ok: false, error: String((e && e.message) || e) });
+      done({ ok: false, error: String((e && e.message) || e) });
     }
   });
 });
@@ -7769,7 +8133,7 @@ async function _boardPortCameBack(portPath, { resend = null } = {}) {
   const { SerialPort } = require('serialport');
   // A Mac lists every port as /dev/tty.* while the app holds the /dev/cu.* name for the same port,
   // so a plain comparison never sees the board come back and the summary falls back to "turn the
-  // saber off and on" after a restart that worked (seen 2026-11-07). Same normalisation as
+  // saber off and on" after a restart that worked (seen 2026-11-07). Same normalization as
   // ports:listRaw.
   const norm = s => String(s).toUpperCase().replace(/^\/DEV\/TTY\./, '/DEV/CU.');
   const want = norm(portPath);
@@ -7883,7 +8247,7 @@ function parseBoardVersion(buf) {
 }
 
 // True when the buffer holds ProffieOS's answer to `version`, WHATEVER the first
-// line says. The reply has a recognisable shape even when the version string
+// line says. The reply has a recognizable shape even when the version string
 // itself is unreadable: CONFIG_FILE, then `prop:`, then `buttons:`, then
 // `installed:`. Ordinary board chatter does not emit `prop:` and `buttons:` on
 // their own lines, so requiring both keeps this as narrow as parseBoardVersion.
@@ -7904,7 +8268,7 @@ function parseBoardVersion(buf) {
 // board did not answer" about a board that had answered immediately. That sent
 // the user to close the Serial Monitor and re-plug a working board.
 //
-// SCOPE: recognises the 7.x/8.x reply shape, which is the one observed. A
+// SCOPE: recognizes the 7.x/8.x reply shape, which is the one observed. A
 // 6.9-shaped reply (version + `Installed:` only, no prop/buttons) with an
 // unreadable version has never been seen and is deliberately not guessed at.
 function parseBoardReplied(buf) {
@@ -7912,7 +8276,7 @@ function parseBoardReplied(buf) {
 }
 
 // The line the board gave where a version belongs - the one immediately before
-// CONFIG_FILE. Shown to the user so "not recognised" names what was actually
+// CONFIG_FILE. Shown to the user so "not recognized" names what was actually
 // received instead of asking them to go and look themselves.
 function parseBoardVersionRaw(buf) {
   const m = buf.match(/^[ \t]*(\S[^\r\n]*?)[ \t]*\r?\n[ \t]*\S*\.h[ \t]*\r?$/mi);
@@ -8185,6 +8549,12 @@ ipcMain.handle('forensics:dfuStamp', async (_, { serial } = {}) => {
 
 ipcMain.handle('forensics:dfuSerials', async () => {
   try { return await boardForensics.dfuSerials(); } catch { return []; }
+});
+
+// [BUG-017] Sends a board left in bootloader mode by a forensics copy back to its firmware.
+ipcMain.handle('forensics:leaveBootloader', async (_, { serial } = {}) => {
+  try { return await boardForensics.leaveBootloader(String(serial || '').toUpperCase()); }
+  catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
 ipcMain.handle('forensics:records', (_, { serial } = {}) => {
@@ -8498,7 +8868,7 @@ ipcMain.handle('core:jmtOfferAnswered', async (_, { base }) => { _jmtOfferRecord
 // pinned, so clearing would just mean picking a different pin.
 ipcMain.handle('core:setForVersion', async (_, { name, coreVersion }) => {
   if (!coreVersion) return { ok: false, error: 'A Proffieboard Plugin version is required.' };
-  // Stored normalised, so "4.6 JMT" from anywhere is the one pin "4.6.0-jmt" [B-668].
+  // Stored normalized, so "4.6 JMT" from anywhere is the one pin "4.6.0-jmt" [B-668].
   coreVersion = coreVersions.normalizeVersion(coreVersion);
   const res = proffie.setVersionCore(name, coreVersion);
   if (!res.ok) return res;
@@ -8719,7 +9089,7 @@ function _preferJmt(base) {
 // modal already prevents two at once, and refusing a second import would be a
 // new failure mode in place of a cancel.
 const _versionImportGate = require('./bulkImportGate').createGate({ exclusive: false });
-ipcMain.handle('versions:importCancel', () => ({ ok: true, cancelled: _versionImportGate.cancelAll() }));
+ipcMain.handle('versions:importCancel', () => ({ ok: true, canceled: _versionImportGate.cancelAll() }));
 
 ipcMain.handle('proffieOS:importVersion', async (e, { sourcePath, versionName, proffieVersion }) => {
   // Resolved BEFORE the token is taken. It is a cached index read (measured at
@@ -8730,7 +9100,7 @@ ipcMain.handle('proffieOS:importVersion', async (e, { sourcePath, versionName, p
   const token = _versionImportGate.begin();
   try {
     return await proffie.importVersion(sourcePath, versionName, proffieVersion, core, {
-      shouldStop: () => token.cancelled,
+      shouldStop: () => token.canceled,
       onProgress: ({ copied }) => {
         try { e.sender.send('versions:importProgress', { copied }); } catch {}
       },
@@ -8752,7 +9122,7 @@ ipcMain.handle('versions:listDetails', async () => {
   // state it can render.
   //
   // Routed through _effectiveCoreFor rather than defaulting here, so the rule
-  // lives in one place and the value arrives normalised - `3.6` and `3.6.0`
+  // lives in one place and the value arrives normalized - `3.6` and `3.6.0`
   // otherwise reach the renderer as different strings and compare unequal.
   // Free: it does no I/O beyond the meta read and never touches the network.
   // (2026-08-15)
@@ -8770,7 +9140,7 @@ ipcMain.handle('versions:duplicate',  async (e, { name, newName }) => {
   const token = _versionImportGate.begin();
   try {
     return await proffie.duplicateVersion(name, newName, {
-      shouldStop: () => token.cancelled,
+      shouldStop: () => token.canceled,
       onProgress: ({ copied }) => {
         try { e.sender.send('versions:importProgress', { copied }); } catch {}
       },
@@ -8830,7 +9200,7 @@ ipcMain.handle('versions:export', async (_, name) => {
     properties: ['openDirectory', 'createDirectory'],
     buttonLabel: 'Export Here',
   });
-  if (canceled || !filePaths.length) return { ok: false, error: 'cancelled' };
+  if (canceled || !filePaths.length) return { ok: false, error: 'canceled' };
   const destFolder = filePaths[0];
   // An export to a folder the user picked never refuses because something is already there, and
   // never overwrites: it lands beside it as name_1, name_2, the way a browser handles downloading
@@ -9337,7 +9707,7 @@ ipcMain.handle('sdcard:scanPath', (_, p) => sdCardDetect.assessPicked(p));
 ipcMain.handle('sdcard:listDir', (_, p) => sdCardDetect.listDir(p));
 // The volume a path sits on, for naming it on screen. A bare drive root reads as
 // "K:\\" in a sentence, which is the shortest and least identifiable thing we could
-// print about a card the user physically holds and has probably labelled. [B-403]
+// print about a card the user physically holds and has probably labeled. [B-403]
 // Read-only. Windows and macOS answer; anything else returns null.
 ipcMain.handle('sdcard:volumeInfo', async (_, p) => {
   try {
@@ -9460,7 +9830,7 @@ ipcMain.handle('webusb:fix',   async (_e, serial) => {
   return r;
 });
 
-ipcMain.handle('dfu:flash', async (_e, { sourceDir, serial = null, record = null } = {}) => {
+ipcMain.handle('dfu:flash', async (_e, { sourceDir, serial = null, record = null, fqbn = null } = {}) => {
   const _log = makeLogger();
   const tail = [];
   const log = (line, isError) => { tail.push((isError ? '! ' : '') + line); if (tail.length > 60) tail.shift(); return _log(line, isError); };
@@ -9474,11 +9844,12 @@ ipcMain.handle('dfu:flash', async (_e, { sourceDir, serial = null, record = null
   // [B-661] WHERE THE BUILD IS, same as toolchain:flash (B-216). Without it a bootloader flash
   // read the fresh-compile folder: 'No .elf file found' after a cache restore, or worse, an
   // older build that happened to be sitting there, flashed and reported as success.
-  const result = await toolchain.flashDFU(log, sourceDir, serial);
+  const result = await toolchain.flashDFU(log, sourceDir, serial, { fqbn });
   // [B-543] Recorded and logged under the serial dfu-util reported before the flash.
   const entry = result.ok && serial ? _recordFlash(serial, null, record) : null;
   if (serial) boardForensics.logEvent(app.getPath('userData'), serial, 'flash', {
     mode: 'bootloader', ok: !!result.ok, error: result.ok ? null : (result.error || null), fromCache: !!sourceDir,
+    boardMismatch: result.boardMismatch || null,
     durationMs: Date.now() - t0, configName: (record && record.configName) || null,
     configHash: (record && record.configHash) || null, buildPkgHash: (record && record.buildPkgHash) || null,
     usb: (record && record.usb) || null, flashId: entry ? entry.id : null,

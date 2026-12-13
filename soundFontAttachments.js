@@ -106,7 +106,7 @@ function hashFile(abs) {
 // stripped, because the file IS the one thing the user asked for - there is nothing left to store
 // if it goes. Easy to lose in a restructure, so it is the first thing this function does.
 //
-// Returns { ok, id } · { ok:false, blocked:true, error } · { ok:false, cancelled:true }.
+// Returns { ok, id } · { ok:false, blocked:true, error } · { ok:false, canceled:true }.
 async function storeFileStreaming(userData, srcAbsPath, label, opts = {}) {
   const { onProgress, shouldStop, role } = opts;
   if (!srcAbsPath) return { ok: false, error: 'no file' };
@@ -153,7 +153,7 @@ async function storeFileStreaming(userData, srcAbsPath, label, opts = {}) {
           stopped = true;
           try { rs.destroy(); } catch {}
           try { ws.destroy(); } catch {}
-          const e = new Error('cancelled'); e.cancelled = true;
+          const e = new Error('canceled'); e.canceled = true;
           return reject(e);
         }
         h.update(chunk);
@@ -177,7 +177,7 @@ async function storeFileStreaming(userData, srcAbsPath, label, opts = {}) {
     });
   } catch (err) {
     discard();
-    if (err && err.cancelled) return { ok: false, cancelled: true };
+    if (err && err.canceled) return { ok: false, canceled: true };
     return { ok: false, error: String((err && err.message) || err) };
   }
 
@@ -418,6 +418,20 @@ function addAttachmentToSources(userData, { filePath, label, uuids } = {}) {
   return { ok: true, id };
 }
 
+// Set an attachment's display name; an empty label shows the file name again. Only the
+// sidecar's `label` changes: the stored file, its id and every source's link stay as they are.
+// [B-730]
+function setAttachmentLabel(userData, id, label) {
+  if (!id || typeof id !== 'string' || /[\\/]/.test(id)) return { ok: false, error: 'attachment not found' };
+  const jp = path.join(attachmentsRoot(userData), id, 'attachment.json');
+  const info = attachmentInfo(userData, id);
+  if (!info) return { ok: false, error: 'attachment not found' };
+  info.label = String(label == null ? '' : label).trim().slice(0, 80);
+  try { fs.writeFileSync(jp, JSON.stringify(info, null, 2)); }
+  catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  return { ok: true, id, label: info.label, name: info.name };
+}
+
 // Read an attachment's bytes for in-app preview. Returns the raw Buffer so the
 // renderer can build a Blob (image / PDF / text) without touching disk itself.
 function readAttachment(userData, id) {
@@ -480,7 +494,7 @@ function pruneUnlinkedAttachments(userData) {
 
 // ── The streaming twin of addAttachmentToSources ──────────────── [B-475, 2026-10-06]
 // Same contract, same return shape, one read instead of two, and it can report progress and be
-// cancelled.
+// canceled.
 async function addAttachmentToSourcesStreaming(userData, { filePath, label, uuids } = {}, opts = {}) {
   if (!filePath) return { ok: false, error: 'no file' };
   const r = await storeFileStreaming(userData, filePath, label, opts);
@@ -552,5 +566,5 @@ module.exports = {
   listAllAttachments, linkAttachments, readAttachment,
   sourcesForAttachment, linkAttachmentToSources, addAttachmentToSources,
   storeFileStreaming, addAttachmentToSourcesStreaming,
-  removeAttachmentEverywhere,
+  removeAttachmentEverywhere, setAttachmentLabel,
 };

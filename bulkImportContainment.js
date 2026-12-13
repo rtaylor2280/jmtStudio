@@ -96,7 +96,7 @@ function rankByContainment(sources) {
   }
 
   // NO CHAINS. If A is inside B and B is inside C, B has been marked a loser - and A must not
-  // be held back in favour of a source that is itself being discarded. Re-point A at the survivor.
+  // be held back in favor of a source that is itself being discarded. Re-point A at the survivor.
   for (const [a, info] of out) {
     let c = info.container, guard = 0;
     while (out.has(c) && guard++ < 16) c = out.get(c).container;

@@ -1,7 +1,7 @@
 // Studio starts no Windows shell program at all. [B-681]
 //
 // PowerShell, cmd, reg, fsutil, tasklist and taskkill launched from an Electron app are the
-// pattern behaviour-based antivirus blocks (QA BUG-012). Every question they answered is now a
+// pattern behavior-based antivirus blocks (QA BUG-012). Every question they answered is now a
 // Win32 call (winDisksNative.js, winSystemNative.js, on workers started by winNativeRun.js), and
 // the two jobs that need administrator rights are done by Studio's own signed driver helper
 // (driver-helper/DriverHelper.cs), started through the Windows administrator prompt by

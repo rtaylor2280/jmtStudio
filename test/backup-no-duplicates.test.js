@@ -8,7 +8,7 @@
  *     "Should only see that track the one time."
  *
  * At merge time those bytes ARE in the library — inside the font — so the restore has to
- * recognise them and link. Raw extraction cannot: it has no idea what is already held.
+ * recognize them and link. Raw extraction cannot: it has no idea what is already held.
  *
  * AND THE SECOND HALF IS BIGGER THAN THE FIRST. Hardlinks do not survive a zip, so every
  * NAME in the library becomes its own entry carrying its own bytes. Measured on the real backup:

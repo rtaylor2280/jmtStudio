@@ -1,7 +1,7 @@
 {
   "name": "jmt-studio",
-  "version": "1.8.0",
-  "description": "ProffieOS Configuration Tool by JMT",
+  "version": "1.8.1",
+  "description": "ProffieOS editor, compiler, and flasher by JMT",
   "author": "JMT <studio@jmtfoundry.com>",
   "homepage": "https://jmtfoundry.com",
   "license": "Proprietary",
@@ -52,7 +52,7 @@
         "AppImage",
         "deb"
       ],
-      "icon": "build/icons/512x512.png",
+      "icon": "build/icons",
       "category": "Utility",
       "executableName": "jmt-studio",
       "desktop": {
@@ -73,6 +73,7 @@
       "*.js",
       "fontCatalogueData.json",
       "compileErrorData.locked.json",
+      "guideData.json",
       "renderer/**/*",
       "assets/**/*",
       "LICENSE.txt"

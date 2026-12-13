@@ -72,8 +72,8 @@ const mod = html.slice(start, end > start ? end : start + 200000);
      'if nothing closed it, blocking the backdrop would trap the user');
   ok('and closeModal is still wired to a button',
      /closeModal\(\)/.test(mod), 'there must be a deliberate way out');
-  ok('the analyze phase still names what cancelling costs [B-295]',
-     /Nothing has been imported yet, so cancelling loses this whole pass/.test(mod),
+  ok('the analyze phase still names what canceling costs [B-295]',
+     /Nothing has been imported yet, so canceling loses this whole pass/.test(mod),
      'the guard removes the accident, not the informed choice');
 }
 

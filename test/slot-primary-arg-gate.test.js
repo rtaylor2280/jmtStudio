@@ -1,12 +1,12 @@
 /**
- * The primary colour slot belongs to BASE_COLOR_ARG or to nobody  [B-460]
+ * The primary color slot belongs to BASE_COLOR_ARG or to nobody  [B-460]
  *
  * `registryArgs` is sorted by `pos`, and the slot editor took index 0 as "the base
- * colour" — true only when BASE_COLOR_ARG is actually in the set. A PARTIALLY argified
+ * color" — true only when BASE_COLOR_ARG is actually in the set. A PARTIALLY argified
  * style (args, but no base arg) had its lowest-numbered arg promoted into the headline
  * position: ALT_COLOR_ARG (2), BLAST (9), CLASH (10), or OFF_COLOR_ARG (31) on the
  * ChassisAccentStrip. The collapsed tile meanwhile fell through to `_pickSlotPrimary`
- * and showed the style's hardcoded colour, so the two views reported different colours
+ * and showed the style's hardcoded color, so the two views reported different colors
  * for one slot with nothing to say which to believe.
  *
  * The diagnosis, and the reason the fix is a condition and not a feature: *"It was
@@ -75,7 +75,7 @@ ok('the Advanced loop starts at 0 when no base arg, 1 when there is',
   const primIdx  = html.indexOf('makeArgRow(registryArgs[0]');
   const hcIdx    = html.indexOf('body.appendChild(_hcRow);');
   ok('the Advanced button is still built', btnIdx > 0);
-  ok('it is built AFTER the hardcoded-colour branch, not inside the primary one',
+  ok('it is built AFTER the hardcoded-color branch, not inside the primary one',
      btnIdx > hcIdx && hcIdx > primIdx,
      `primary@${primIdx} hardcoded@${hcIdx} button@${btnIdx} — inside the primary branch `
      + 'means a partially argified style can never open Advanced');

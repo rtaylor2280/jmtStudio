@@ -1,7 +1,7 @@
 // Windows disk facts for card detection, export destinations and safe eject. [B-681]
 //
 // The Windows counterpart of macDisks.js and linuxDisks.js. NO CHILD PROCESSES: every answer is a
-// Win32 call made in-process through koffi (winDisksNative.js), because behaviour-based antivirus
+// Win32 call made in-process through koffi (winDisksNative.js), because behavior-based antivirus
 // kills an Electron app that keeps launching PowerShell, cmd.exe and fsutil (QA BUG-012). A guard
 // test (test/windows-shellouts-one-place.test.js) holds this file at zero launches.
 //

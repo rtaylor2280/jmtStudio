@@ -231,12 +231,13 @@ const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   check('no dialog carries a "Don\'t ask again" box', !html.includes(`label: "Don't ask again"`));
   // Font rename, image rename, a font's style as its Last used style [B-569], and a style
   // rename, which shares the font rename's setting [B-651].
-  check('Never skips the question', (html.match(/if \(remembered === 'never'\) return;/g) || []).length === 4);
+  // The Last used style question returns the pairs it made, so its Never returns an empty list. [B-795]
+  check('Never skips the question', (html.match(/if \(remembered === 'never'\) return( \[\])?;/g) || []).length === 4);
   check('the Never button sits before Cancel and resolves lead',
     /id="modal-confirm-lead"[^>]*><\/button>\s*<button class="modal-btn-cancel" id="modal-confirm-cancel"/.test(html)
     && /leadBtn\.onclick\s*=\s*\(\) => cleanup\('lead'\)/.test(html));
   // [B-664] The SD Export dialog's config box opens as it was left: the tick is remembered, and
-  // only while a config is open (a greyed box the user could not touch saves nothing).
+  // only while a config is open (a grayed box the user could not touch saves nothing).
   check('SD Export remembers the config box as it was left, only with a config open',
     /if \(_cfgOpen\) \{ try \{ await window\._sfSdSetConfigChoice\(_dlg\.cfg \? 'always' : 'never'\); \} catch \{\} \}/.test(html));
   check('an image copied in the app keeps its name on Paste; a clipboard image is named after the item',
@@ -301,9 +302,14 @@ const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   const preSrc = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
   check('IPC: entries:addImportAliases handled in main and exposed in preload',
     /ipcMain\.handle\('entries:addImportAliases'[\s\S]{0,200}soundFontEntries\.addImportAliases\(/.test(mainSrc)
-    && /addImportAliases:\s*\(params\)\s*=> ipcRenderer\.invoke\('entries:addImportAliases', params\)/.test(preSrc));
+    && /addImportAliases:\s*\(params\)\s*=> invoke\('entries:addImportAliases', params\)/.test(preSrc));
   check('renderer helper records, then re-runs the open config\'s lookup only when something was added',
-    /window\._sfRecordImportAliases = async \(pairs, \{ recheck = false \} = \{\}\) => \{[\s\S]{0,400}addImportAliases\(\{ pairs: list \}\)[\s\S]{0,120}\(recheck \|\| \(r && r\.ok && r\.added > 0\)\) setTimeout\(\(\) => \{ window\._sfCheckConfigFormerNames\?\.\(\); \}, 0\)/.test(html));
+    /window\._sfRecordImportAliases = async \(pairs, \{ recheck = false \} = \{\}\) => \{[\s\S]{0,400}addImportAliases\(\{ pairs: list \}\)[\s\S]{0,120}\(recheck \|\| \(r && r\.ok && r\.added > 0\)\) _sfQueueConfigNameCheck\(\)/.test(html));
+  // [B-705] The queued check runs only on the Config Manager with no dialog open, and switching
+  // to the Config Manager runs one that is waiting.
+  check('the queued check waits for the config tab and for open dialogs to close',
+    /function _sfRunPendingConfigNameCheck\(\) \{\s*if \(!_sfConfigNameCheckPending \|\| _activeTab !== 'config'\) return;[\s\S]{0,200}document\.querySelector\('\.modal-overlay\.active'\)[\s\S]{0,200}window\._sfCheckConfigFormerNames\?\.\(\);/.test(html)
+    && /if \(name === 'config'\) window\._sfRunPendingConfigNameCheck\?\.\(\);/.test(html));
   check('card import: quick and guided mark what goes in; closeModal records the rest, matched or same download',
     /for \(const s of fresh\) s\._willImport = true;/.test(html)
     && /for \(const r of guidedRows\) if \(r\.src\) delete r\.src\._willImport;/.test(html)

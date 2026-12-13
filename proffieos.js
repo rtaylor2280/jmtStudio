@@ -665,7 +665,7 @@ async function importVersion(sourcePath, versionName, proffieVersion, coreVersio
     const copy = await copyDirCancellable(sourcePath, dest, opts);
     if (!copy.completed) {
       try { await fsRemove.rmWithRetry(versionDir); } catch { /* best effort */ }
-      return { ok: false, cancelled: true, error: 'Import cancelled.' };
+      return { ok: false, canceled: true, error: 'Import canceled.' };
     }
     const ver  = (proffieVersion || '').trim();
     const core = (coreVersion || '').trim();
@@ -718,7 +718,7 @@ function importProp(versionName, sourcePath, opts) {
   if (!/\.h$/i.test(file)) {
     return { ok: false, error: 'A prop must be a .h header file.' };
   }
-  // Defence in depth against a chosen path carrying separators in its basename.
+  // Defense in depth against a chosen path carrying separators in its basename.
   if (file !== path.basename(file) || /[\\/]/.test(file)) {
     return { ok: false, error: 'That file name cannot be used.' };
   }
@@ -1110,7 +1110,7 @@ async function duplicateVersion(versionName, newName, opts = {}) {
       // The name was refused above if it already existed, so destPath is only
       // ever a tree this call created.
       try { await fsRemove.rmWithRetry(destPath); } catch { /* best effort */ }
-      return { ok: false, cancelled: true, error: 'Duplicate cancelled.' };
+      return { ok: false, canceled: true, error: 'Duplicate canceled.' };
     }
     return { ok: true, newName: trimmed };
   } catch (e) { return { ok: false, error: e.message }; }

@@ -100,7 +100,7 @@ function makeCtx(text, opts) {
       }
       const results = [];
       if (TREE[q]) results.push({ type: 'file', path: TREE[q] });
-      // EVERY define the config declares is also found in the staged copy. Modelling this is the
+      // EVERY define the config declares is also found in the staged copy. Modeling this is the
       // only way the suite can see the self-reference.
       if (new RegExp('^[ \\t]*#[ \\t]*define[ \\t]+' + q + '\\b', 'm').test(text)) {
         results.push({ type: 'file', path: STAGED_CONFIG });

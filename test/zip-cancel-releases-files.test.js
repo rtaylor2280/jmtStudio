@@ -1,4 +1,4 @@
-// A cancelled export must not keep the source files open. [B-420]
+// A canceled export must not keep the source files open. [B-420]
 //
 // THE DEFECT THIS EXISTS FOR, and it reached a real library the day it shipped. Chunk-level
 // progress meant taking ownership of the read streams — `archive.file(path)` became
@@ -6,7 +6,7 @@
 // `archive.abort()` stops PULLING and drops the source WITHOUT destroying it, so an abandoned
 // generator sits suspended at its `yield` holding an open descriptor indefinitely.
 //
-// The user cancelled a few exports, then deleted the font and got:
+// The user canceled a few exports, then deleted the font and got:
 //     ENOTEMPTY: directory not empty, rmdir '...\soundFonts\library\Decay'
 // with exactly one file locked — the 26.7 MB payload wav ta cancel of export had been reading.
 // NOT A TEST ARTIFACT: any user who cancels an export leaks a handle per in-flight file and
@@ -75,7 +75,7 @@ for (let i = 0; i < 6; i++) {
   try { fs.rmSync(srcDir, { recursive: true }); } catch (e) { rmErr = e; }
   ok('the source folder can be deleted after a cancel', rmErr === null,
      `rmSync failed: ${rmErr && rmErr.code} ${rmErr && rmErr.message}\n       `
-     + 'a cancelled export is still holding a file open — the leak is back');
+     + 'a canceled export is still holding a file open — the leak is back');
 
   // A second, independent read of the same fact, because rmSync can succeed on some platforms
   // even with a handle open and this suite must not be POSIX-only in what it can detect.

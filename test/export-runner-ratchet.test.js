@@ -89,7 +89,7 @@ const UNMIGRATED_MAX = 1;   // primary-early ONLY                       (2026-09
 
 // ── 2. The shared ending is not bypassable ───────────────────────────
 //
-// On 2026-09-20 three doors reported a cancelled export as a success, each with its own
+// On 2026-09-20 three doors reported a canceled export as a success, each with its own
 // hand-rolled ending. The runner now owns the ending; a door calling `_sfExportOutcome` itself
 // is a door that can get `ok` vs `canceled` wrong again, because it skips the contract guard.
 {

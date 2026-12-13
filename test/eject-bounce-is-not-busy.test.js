@@ -17,7 +17,7 @@
 // family as [B-394]: reporting that a program survived in the library, which was the one outcome
 // we could prove had not happened.
 //
-// Any disk can do this - the re-mount is ordinary behaviour, not one dock's quirk. That is why
+// Any disk can do this - the re-mount is ordinary behavior, not one dock's quirk. That is why
 // this is a code fix rather than a hardware hunt.
 
 'use strict';

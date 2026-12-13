@@ -1,7 +1,7 @@
 // A config changed and changed back is clean again; a non-text change stays dirty until saved. [B-572]
 //
 // Runs the real setDirty and _editorMatchesClean out of renderer/index.html against a fake editor:
-//   · open, type, type it back: clean; Save greys out again;
+//   · open, type, type it back: clean; Save grays out again;
 //   · undo all the way back: clean;
 //   · a meta-field change (setDirty(true) from outside the editor), then a text edit and its reverse:
 //     still dirty, since only the text was put back;
@@ -54,7 +54,7 @@ ctx.setDirty(false);
 edit('abcd');
 check('a text edit is dirty', ctx.dirty() === true && saveBtn.disabled === false);
 edit('abc');
-check('typed back to the opened text: clean, Save greyed out', ctx.dirty() === false && saveBtn.disabled === true);
+check('typed back to the opened text: clean, Save grayed out', ctx.dirty() === false && saveBtn.disabled === true);
 edit('ab'); edit('a'); edit('ab'); edit('abc');
 check('several edits that end on the opened text: clean', ctx.dirty() === false);
 

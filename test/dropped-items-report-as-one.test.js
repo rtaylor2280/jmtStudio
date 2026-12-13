@@ -44,7 +44,7 @@ function ok(name, cond, extra) {
 
 // ── lift the functions out of the page ────────────────────────────────────
 // Brace-matched from the declaration, so a body that grows or moves still comes out whole.
-// CRLF normalised: the source-text assertions below anchor on line breaks, and a pattern written
+// CRLF normalized: the source-text assertions below anchor on line breaks, and a pattern written
 // with \n silently never matches a \r\n file. Brace matching is unaffected either way.
 const src = fs.readFileSync(HTML, 'utf8').replace(/\r\n/g, '\n');
 function lift(name) {
@@ -135,7 +135,7 @@ const P = (...p) => path.join(SF, ...p);
   const groups = F._sfGroupDropped(c.items);
   ok('so they report as ONE row, not two', groups.length === 1,
      JSON.stringify(groups.map(g => g.map(i => i.bucket))));
-  ok('and the row names the font, which is the name the user recognises',
+  ok('and the row names the font, which is the name the user recognizes',
      F._sfDroppedLabel(groups[0]) === 'The_Watcher sound font and its source',
      F._sfDroppedLabel(groups[0]));
 
@@ -326,7 +326,7 @@ const P = (...p) => path.join(SF, ...p);
 
 // ── ONE SENTENCE, ONE RULE ────────────────────────────────────────────────
 // The two summary lines drifted because each was written out longhand. Source-pinned on purpose:
-// the defect is a SECOND COPY appearing, which no behavioural test on either line can see.
+// the defect is a SECOND COPY appearing, which no behavioral test on either line can see.
 {
   // ONE construction of the sentence, and it is the builder's own body. A second match is a
   // screen writing it out longhand again, which is exactly how the two came apart.

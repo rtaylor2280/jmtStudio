@@ -116,7 +116,7 @@ function _proffieVariantName(destDir, srcName) {
 // folder points at something with a home.
 //
 // NOTHING IS HASHED ON THIS PATH, and that is the point rather than an
-// optimisation. The content is ALREADY in the library with a home — a source, a
+// optimization. The content is ALREADY in the library with a home — a source, a
 // pool file, another font's name for one of those. Copying from it is not a
 // dedup question ("do we hold these bytes?"), it is simply another name for a
 // file we are looking straight at. Linking is exact and free; hashing would be
@@ -162,7 +162,7 @@ async function _pointAtSourceFile(userData, sourceUuid, subPath, destDir, finalN
       }
     } catch { /* fall through to the extract route */ }
   }
-  // No file to name: materialise the bytes, give them a home, point at it.
+  // No file to name: materialize the bytes, give them a home, point at it.
   const CI = require('./soundFontContentIndex');
   const buf = await soundFontSources.readSourceFileBytes(userData, sourceUuid, subPath);
   const staging = path.join(os.tmpdir(), `jmt-pointat-${process.pid}-${Date.now()}`);
@@ -770,7 +770,7 @@ async function addFilesAt({ userData, kind, id, subPath, sourceFilePaths, destNa
   // `ok: true` THEREFORE DOES NOT MEAN "IT WROTE EVERYTHING" - callers must test `canceled`
   // BEFORE `!ok`, or a cancel reads as a clean full run. That is the exact trap three export doors
   // fell into.
-  return { ok: true, cancelled: _stopped, added, failed, refused, linkedFiles, pooled };
+  return { ok: true, canceled: _stopped, added, failed, refused, linkedFiles, pooled };
 }
 
 // Images that landed at the TOP of a location become PNG [B-530]; deeper ones are content and are

@@ -14,8 +14,8 @@
 // destination `exportDir` and another `bulkExportDir`, and pasting the wrong one in was a
 // ReferenceError that `node --check` accepts happily.
 //
-// THIS IS A SHAPE CHECK, NOT A BEHAVIOUR CHECK. It cannot tell you the delete works. It tells you
-// nobody has quietly grown a fourth copy of the sequence - the one thing a behaviour test for any
+// THIS IS A SHAPE CHECK, NOT A BEHAVIOR CHECK. It cannot tell you the delete works. It tells you
+// nobody has quietly grown a fourth copy of the sequence - the one thing a behavior test for any
 // single door will always pass while the codebase drifts apart.
 'use strict';
 
@@ -42,7 +42,7 @@ ok('and it is the thing that deletes', /electronAPI\.deleteEntry\(/.test(runner)
    && /electronAPI\.deleteSource\(/.test(runner),
    'the runner does not delete anything, so the doors must still be doing it themselves');
 ok('and the thing that speaks', /_sfDeleteOutcome\(/.test(runner),
-   'an ending outside the runner is how four doors ended up with three behaviours');
+   'an ending outside the runner is how four doors ended up with three behaviors');
 
 // ── NOBODY ELSE ORCHESTRATES A DELETE ───────────────────────────
 //
@@ -58,7 +58,7 @@ const EXEMPT = [
   // WAS TWO DECLARATIONS, NOW ONE. [B-424, 2026-10-07] Both import doors fired their own
   // `deleteSource(...).catch(() => {})` and walked away — and `deleteSource` reports failure by
   // RETURNING `{ ok:false }`, so neither catch could ever run and a failed rollback was silent.
-  // That is how a cancelled link import left a committed 25 MB source with nothing pointing at it.
+  // That is how a canceled link import left a committed 25 MB source with nothing pointing at it.
   // `_sfDiscardSource` is now the single verified discard both doors call: it checks `.ok`, retries
   // the timing failure, and hands anything it still cannot remove to the orphan sweep.
   { what: 'import rollback: the one verified discard both import doors call',

@@ -21,7 +21,16 @@ function check(label, ok, detail) {
 }
 const dirs = [];
 const tmp = (n) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `jmt-cdpool-${n}-`)); dirs.push(d); return d; };
-const wav = (fill) => { const b = Buffer.alloc(600, fill); b.write('RIFF', 0); b.write('WAVE', 8); return b; };
+// A valid minimal WAV (fmt + data). Fill bytes after "WAVE" read as a chunk claiming far more than
+// the file holds, which the corruption check rightly calls cut off [B-710].
+const wav = (fill) => {
+  const b = Buffer.alloc(44 + 556, fill);
+  b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVE', 8);
+  b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write('data', 36); b.writeUInt32LE(556, 40);
+  return b;
+};
 const poolNames = (ud) => {
   try { return fs.readdirSync(path.join(ud, 'soundFonts', 'pool')).filter((n) => !n.startsWith('.')); }
   catch { return []; }

@@ -92,7 +92,7 @@ function _hashFile(absPath) {
 // This is a GENERATOR rather than a plain function so the synchronous collector and the async one
 // can share it verbatim. The async twin exists because hashing a whole source tree in one
 // uninterrupted pass blocks the main thread — measured 2026-09-18 at 4955ms inside a single
-// importSource, which is within 45ms of the ~5s at which Windows greys the window and offers to
+// importSource, which is within 45ms of the ~5s at which Windows grays the window and offers to
 // kill the app. Yielding lets the loop pump between files.
 //
 // WHAT COUNTS AS CONTENT, FOR EVERY WALKER. The record walk and the freshness signal walk
@@ -163,7 +163,7 @@ function* _walkRecords(absDir, relDir, onFile, filter) {
     }
 }
 
-// Drain it all at once. Byte-for-byte the behaviour every existing caller already had.
+// Drain it all at once. Byte-for-byte the behavior every existing caller already had.
 function _collectRecords(itemRoot, onFile, filter) {
   return [..._walkRecords(itemRoot, '', onFile, filter)];
 }

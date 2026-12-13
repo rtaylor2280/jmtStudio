@@ -45,7 +45,7 @@ function ok(name, cond, extra) {
 // function - including the ones asserting that a given string is ABSENT from a function.
 // A slice that widens on failure turns every negative assertion into a coin flip and reports
 // PASS either way. Found 2026-09-15, the same day the helpers were written. Line endings are
-// normalised and a missing terminator now throws. (Same family as the fixed-length slices
+// normalized and a missing terminator now throws. (Same family as the fixed-length slices
 // these replaced: both fail quietly, in the direction of looking green.)
 const nsrc = src.replace(/\r\n/g, '\n');
 function sliceTo(startNeedle, endNeedle, tailLen, what) {

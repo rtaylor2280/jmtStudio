@@ -25,7 +25,7 @@
  * the carry works. The repair had no audience and came out.
  *
  * WHAT THE STRIP UNCOVERED, and it is the one part that reaches a user who never restored
- * anything: MERGE materialises items by raw zip extraction — no entry creation, no hash
+ * anything: MERGE materializes items by raw zip extraction — no entry creation, no hash
  * recompute — so a merged font landed with no record and nothing anywhere to ever make one.
  *
  * REAL ROUND TRIPS, not source-text matching. The original defect was an ABSENT string,
@@ -157,11 +157,11 @@ const countIn = (dir) => { try { return fs.readdirSync(dir).length; } catch { re
                   path.join(incoming, 'font.wav'));
 
   const withRecord = commonMod.classifyIncomingCommon(ud, incoming);
-  ok('a voicepack you own is recognised', withRecord.ownedByContent === true);
+  ok('a voicepack you own is recognized', withRecord.ownedByContent === true);
 
   fs.rmSync(path.join(SF, '.filehashes'), { recursive: true, force: true });
   const without = commonMod.classifyIncomingCommon(ud, incoming);
-  ok('and STILL recognised with no record at all — it falls back to a live walk',
+  ok('and STILL recognized with no record at all — it falls back to a live walk',
      without.ownedByContent === true,
      'commons records are a speed cache, not correctness; treating them as broken is what produced a repair nobody needed');
 }

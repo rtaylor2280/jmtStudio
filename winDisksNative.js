@@ -1,6 +1,6 @@
 // The Win32 half of winDisks.js: every disk question answered in-process through koffi. [B-681]
 //
-// NO CHILD PROCESSES. Behaviour-based antivirus kills an Electron app that keeps starting
+// NO CHILD PROCESSES. Behavior-based antivirus kills an Electron app that keeps starting
 // PowerShell and fsutil (QA BUG-012), so the volume list, the board-card lookup, the drive kind and
 // the eject are all direct Win32 calls here: GetLogicalDrives, GetDriveTypeW,
 // GetVolumeInformationW, GetDiskFreeSpaceExW, DeviceIoControl and the SetupAPI disk interfaces.
@@ -240,7 +240,11 @@ function opListReady() {
   for (const L of lettersOf(W.GetLogicalDrives())) {
     if (W.GetDriveTypeW(rootOf(L)) !== DRIVE_REMOVABLE) continue;
     const vi = volumeInfo(L);
-    if (vi) out.push({ mountPath: rootOf(L), label: vi.label });
+    if (!vi) continue;
+    // The size is read only for a card the board cannot read, whose advice depends on it. [B-762]
+    const notFat = !!vi.fileSystem && !/^FAT(12|16|32)?$/i.test(String(vi.fileSystem).trim());
+    const sz = notFat ? freeSpace(L) : null;
+    out.push({ mountPath: rootOf(L), label: vi.label, fileSystem: vi.fileSystem || null, sizeBytes: sz ? sz.total : null });
   }
   return out;
 }

@@ -209,7 +209,7 @@ const rec = (name, hash) => ({ [name]: [['a.wav', [10, 1000, hash]]] });
 // SO THE INSTRUMENT ITSELF NEEDS A CONTROL, or it can go blind and report a healthy borrow
 // while the real one broke. This does not re-prove read-once — test 1 already does that by
 // counting real `readFileSync` calls. It RECONCILES the reported number against that independent
-// count, which is the only thing that catches the counters drifting away from the behaviour.
+// count, which is the only thing that catches the counters drifting away from the behavior.
 {
   const D4 = path.join(ROOT, 'dest4');
   fs.mkdirSync(D4, { recursive: true });

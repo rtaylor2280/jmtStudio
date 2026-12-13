@@ -225,7 +225,7 @@ function compareSets(card, lib) {
     ? custInter / card.customizable.size
     : null; // null = card has no customizable sounds to compare
 
-  // How much of the LIBRARY font is in this copy: the catalogue's measure (fontCatalogue.js), so
+  // How much of the LIBRARY font is in this copy: the catalog's measure (fontCatalogue.js), so
   // sounds the copy ADDS never count against it. [B-643]
   const libCoverage = lib.core.size ? coreInter / lib.core.size : 0;
 
@@ -251,7 +251,7 @@ const DEFAULT_THRESHOLDS = {
   haveItContainment: 0.98,
   haveItJaccard: 0.90,
   // At least this much of the library font in the copy = the same font, a version of it. The
-  // catalogue's line, measured on a 210-font library: different sources never above 53%, nothing
+  // catalog's line, measured on a 210-font library: different sources never above 53%, nothing
   // from 54 to 69% but versions of one font, everything 70 to 99% versions of one font. [B-643]
   versionCoverage: 0.70,
   // A font whose character set is smaller than this can't be classified

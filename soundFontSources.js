@@ -41,7 +41,8 @@ function ensureSourcesRoot(userData) {
   return root;
 }
 
-async function hashZipFile(filePath, onProgress) {
+// Reads the whole zip, so it checks `shouldStop` on every chunk: a multi-GB zip takes minutes.
+async function hashZipFile(filePath, onProgress, shouldStop = null) {
   const totalBytes = fs.statSync(filePath).size;
   const hash = crypto.createHash('sha256');
   let bytesHashed = 0;
@@ -49,6 +50,7 @@ async function hashZipFile(filePath, onProgress) {
   await new Promise((resolve, reject) => {
     const stream = fs.createReadStream(filePath);
     stream.on('data', chunk => {
+      if (shouldStop && shouldStop()) { stream.destroy(); reject(_cancelErr()); return; }
       hash.update(chunk);
       bytesHashed += chunk.length;
       const now = Date.now();
@@ -173,7 +175,7 @@ async function copyFileStreamed(srcPath, destPath, onProgress) {
 // is UNCHANGED - only `return false` became `continue` and `return true` became a push.
 //
 // AND IT TAKES `shouldStop` AS OF 2026-10-06, BECAUSE YIELDING IS NOT STOPPING. [B-462]
-// The measurement, bulk-importing a board card: *"just finished... almost 6 min. cancelled only a
+// The measurement, bulk-importing a board card: *"just finished... almost 6 min. canceled only a
 // few seconds in."* Six minutes of work that could not be interrupted. [B-398] made this pass
 // `breathe()` so the WINDOW stays alive through it, and that fix was right - but a responsive
 // window that ignores Cancel for six minutes is the same wait with a nicer frame around it. The
@@ -192,7 +194,9 @@ async function _selectFolderFiles(srcDir, shouldStop = null) {
   const { checkWavBuffer, classifyFileBuffer } = require('./sdCardDetect');
   const { breathe } = require('./soundFontFileHash');
   const files = [];
-  for (const f of walkFolderSorted(srcDir)) {
+  // The walk itself is asynchronous too: a bundle of thousands of files walked with statSync held
+  // the main process before the first file was looked at. [B-737]
+  for (const f of await walkFolderSortedAsync(srcDir)) {
     if (_isNoisePath(f.relPath)) continue;
     await breathe();
     // Between files, beside the yield. Nothing has been written at this point on either caller's
@@ -319,15 +323,16 @@ async function _purgeExecutablesAsync(rootDir) {
   return { blocked, noted };
 }
 
-// First 256 bytes of a file, or null if it cannot be opened. 256 is what
-// checkWavBuffer needs to walk a RIFF chunk list; the executable magic numbers
-// need 4. One size serves both so there is one read per file, not two.
+// The head of a file, or null if it cannot be opened: WAV_HEAD bytes, what checkWavBuffer
+// needs to walk a RIFF chunk list; the executable magic numbers need 4. One size serves both
+// so there is one read per file, not two.
 function _readHead(absPath) {
   let fd;
   try { fd = fs.openSync(absPath, 'r'); } catch { return null; }
   try {
-    const buf = Buffer.alloc(256);
-    const n = fs.readSync(fd, buf, 0, 256, 0);
+    const size = require('./sdCardDetect').WAV_HEAD;
+    const buf = Buffer.alloc(size);
+    const n = fs.readSync(fd, buf, 0, size, 0);
     return n > 0 ? buf.subarray(0, n) : Buffer.alloc(0);
   } catch { return null; }
   finally { try { fs.closeSync(fd); } catch {} }
@@ -335,14 +340,14 @@ function _readHead(absPath) {
 
 // One constructor for the cancel signal so the rejecting path and the returning path cannot
 // drift into throwing two different things. [B-005 item 4]
-function _cancelErr() { return new (require('./sfExportCopy').ExportCancelled)(); }
+function _cancelErr() { return new (require('./sfExportCopy').ExportCanceled)(); }
 
 async function zipFolderToFile(srcDir, destZipPath, onProgress, opts = {}) {
   const archiver = require('archiver');
   const { Transform, Readable } = require('stream');
 
   // `opts.shouldStop` reaches the SELECTION pass too, not just the archive loop below. [B-462]
-  // The two checks at the archive stage were useless to anyone cancelling during the inspection,
+  // The two checks at the archive stage were useless to anyone canceling during the inspection,
   // which on a board card is the long half.
   const { files, strippedFiles, blockedFiles, notedFiles } =
     await _selectFolderFiles(srcDir, opts.shouldStop || null);
@@ -388,7 +393,12 @@ async function zipFolderToFile(srcDir, destZipPath, onProgress, opts = {}) {
       callback();
     },
   });
-  const fileStream = fs.createWriteStream(destZipPath);
+  // Written to <name>.partial and renamed only once it is complete, as the common-folder zip
+  // writer does, so an interrupted export never leaves a half-built archive under the real
+  // name. [B-419]
+  const partialPath = destZipPath + '.partial';
+  try { fs.unlinkSync(partialPath); } catch {}
+  const fileStream = fs.createWriteStream(partialPath);
   archive.pipe(hashTap).pipe(fileStream);
 
   const EPOCH = new Date(0);
@@ -435,7 +445,7 @@ async function zipFolderToFile(srcDir, destZipPath, onProgress, opts = {}) {
   // on the lifecycle archiver used to handle. `archive.abort()` stops PULLING and drops the source
   // WITHOUT destroying it — so an abandoned generator sits suspended at its `yield` holding an open
   // descriptor, indefinitely.
-  // MEASURED COST, ON A REAL LIBRARY, THE DAY IT SHIPPED: a few cancelled exports, then a delete of
+  // MEASURED COST, ON A REAL LIBRARY, THE DAY IT SHIPPED: a few canceled exports, then a delete of
   // the entry and got `ENOTEMPTY: directory not empty`. Exactly one file was locked —
   // `Angelic_Plazma_stereo_track.wav`, the customized payload file ta cancel of export had been
   // reading. A leaked handle is not a slow leak here; it is a file that cannot be deleted.
@@ -504,7 +514,7 @@ async function zipFolderToFile(srcDir, destZipPath, onProgress, opts = {}) {
       // DESTROY THE SINK TOO, OR NOTHING SETTLES FOR NINETY SECONDS. abort() stops archiver
       // feeding the stream but does not close it, so the promise below sat there until the
       // stall watchdog gave up - and that watchdog's whole job is to say the SOURCE is damaged.
-      // Reported: the user cancelled during compress and eventually got "the source has a damaged
+      // Reported: the user canceled during compress and eventually got "the source has a damaged
       // or unreadable file", about a font that is perfectly fine. [B-005 item 4]
       try { fileStream.destroy(); } catch {}
       return;
@@ -643,22 +653,50 @@ async function zipFolderToFile(srcDir, destZipPath, onProgress, opts = {}) {
   });
   } catch (err) {
     // THE REJECTING PATH SKIPS THE CLEANUP BELOW, so it does its own. Without this a
-    // cancelled zip export left the half-built archive sitting at the destination - the one
-    // artefact most likely to be mistaken for a finished export. [B-005 item 4]
-    if (require('./sfExportCopy').isCancel(err)) { try { fs.unlinkSync(destZipPath); } catch {} }
+    // canceled zip export left the half-built archive sitting at the destination - the one
+    // artifact most likely to be mistaken for a finished export. [B-005 item 4]
+    // Any failure, cancel or not, leaves only the .partial, and it goes. [B-419]
+    try { fs.unlinkSync(partialPath); } catch {}
     throw err;
   }
 
   // Belt and braces: if 'close' won the race before _canceled was read, the rejection above
   // never happened and we land here instead. Either way the half-written zip goes. [B-005 item 4]
   if (_canceled) {
-    try { fs.unlinkSync(destZipPath); } catch {}
+    try { fs.unlinkSync(partialPath); } catch {}
     throw _cancelErr();
   }
+  try { fs.renameSync(partialPath, destZipPath); }
+  catch (e) { try { fs.unlinkSync(partialPath); } catch {} throw e; }
   // THE SUCCESS PATH RELEASES THEM TOO. Every stream should already have ended on its own, and
   // "should already" is exactly the assumption that left a 26.7 MB file locked on a real library. One
   // sweep costs nothing and makes the guarantee unconditional rather than probable.
   return { hash: hasher.digest('hex'), totalBytes, fileCount, strippedFiles, blockedFiles, notedFiles };
+}
+
+// walkFolderSorted's asynchronous twin: the same entries in the same order, without holding the
+// main process for the length of the walk. [B-737]
+async function walkFolderSortedAsync(rootDir) {
+  const fsp = fs.promises;
+  const out = [];
+  const walk = async (dir, relBase) => {
+    let entries;
+    try { entries = await fsp.readdir(dir, { withFileTypes: true }); }
+    catch { return; }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const e of entries) {
+      const abs = path.join(dir, e.name);
+      const rel = relBase ? `${relBase}/${e.name}` : e.name;
+      if (e.isDirectory()) await walk(abs, rel);
+      else if (e.isFile()) {
+        let size = 0;
+        try { size = (await fsp.stat(abs)).size; } catch {}
+        out.push({ relPath: rel, absPath: abs, size });
+      }
+    }
+  };
+  await walk(rootDir, '');
+  return out;
 }
 
 // Walk a folder tree, return an array of {relPath, absPath, size} sorted
@@ -957,7 +995,7 @@ function findByHash(userData, hash) {
 //
 // A SIDECAR IS USER-EDITABLE, so this is a CLAIM, not proof. It is used only
 // to say "you already have this" — a recognition, never a permission and never
-// a licence to overwrite the source it points at.
+// a license to overwrite the source it points at.
 function findByProvenance(userData, provenance) {
   if (!provenance) return null;
   const { archiveHash, contentHash } = provenance;
@@ -1056,8 +1094,8 @@ function deleteSource(userData, uuid) {
     // the stored file only when no other source still links it - so this is
     // reusing that rule, not inventing a second one. A receipt shared by five
     // sources survives the deletion of one. (2026-09-03.)
-    // Found via the import review: cancelling an import deletes the staged
-    // source, so every cancelled import that had touched a receipt leaked one.
+    // Found via the import review: canceling an import deletes the staged
+    // source, so every canceled import that had touched a receipt leaked one.
     try {
       const att = require('./soundFontAttachments');
       const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
@@ -1115,6 +1153,8 @@ async function copyFolderRecursive(srcDir, destDir, onFile, opts) {
     const srcPath = path.join(srcDir, e.name);
     const destPath = path.join(destDir, e.name);
     if (e.isDirectory()) {
+      // A folder that is a font of its own is left out of this one. [B-793]
+      if (opts && opts.skipDirs && opts.skipDirs.has(path.resolve(srcPath).toLowerCase())) continue;
       await copyFolderRecursive(srcPath, destPath, onFile, opts);
     } else if (e.isFile()) {
       let linked = false;
@@ -1166,7 +1206,7 @@ async function _linkAgainstLibrary(userData, destDir, records, onProgress) {
     if (_isCompositePath(r.relPath)) continue;
     const abs = path.join(destDir, r.relPath.replace(/\//g, path.sep));
     // findExisting re-hashes the candidate: the index narrows the search, it
-    // never authorises the link.
+    // never authorizes the link.
     // Never a copy inside this same tree: once the source is in the index (linking at commit),
     // its own file is a candidate, and linking to it changes nothing.
     const existing = CI.findExisting(index, r.fileHash, { notUnder: destDir });
@@ -1236,7 +1276,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
   if (!sourcePath) return { ok: false, error: 'Missing sourcePath' };
   // Sweep corrupt source dirs (meta without archive, archive without
   // meta) BEFORE the hash dedup check. A stale meta from a crashed or
-  // half-cancelled earlier import would otherwise let findByHash report
+  // half-canceled earlier import would otherwise let findByHash report
   // "already imported" pointing at a source whose archive is missing,
   // which is the exact stuck-state the user hit. Cleaning first
   // guarantees the dedup answer is honest.
@@ -1376,7 +1416,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
   let hash;
   // [B-415] The digest of what the font CONTAINS, as opposed to `hash` which identifies the
   // source artifact. Equal for a folder; different for a zip. The intra-batch twin check reads
-  // this one, so a zip and its extracted copy can recognise each other.
+  // this one, so a zip and its extracted copy can recognize each other.
   let contentHash;
   // [B-415] Unique per-file digests of the staged tree, for the batch containment check.
   let fileHashes = [];
@@ -1412,11 +1452,12 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
           bytes: bytesHashed,
           totalBytes: tb,
         });
-      });
+      }, shouldStop);
       fileSize = stat.size;
       totalBytes = stat.size;
       fileCount = 1;
     } catch (err) {
+      if (err && err.canceled === true) { _dropCurationTmp(); throw err; }
       return { ok: false, error: `Hash failed: ${err.message}` };
     }
     }
@@ -1459,7 +1500,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // a separate strip-and-repack that extracted everything, re-zipped it, and left this call to
       // extract it all over again.
       // `shouldStop` IS WIRED AS OF 2026-10-04. It used to be a deliberate `null` with a note
-      // saying an import staging pass was not yet cancellable - which is why the renderer greyed its
+      // saying an import staging pass was not yet cancellable - which is why the renderer grayed its
       // Cancel button rather than offering one that lied. The checkpoint inside `_extractZipSubtree`
       // was always there; only the caller's half was missing.
       const result = await _extractZipSubtree(sourcePath, '', destDir, (p) => {
@@ -1471,7 +1512,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // Expand before measuring, so the figures describe what we actually keep
       // rather than the archives we just threw away.
       // Its OWN stage: this is a distinct operation with its own denominator, and
-      // reusing 'copying' gave the user two consecutive bars labelled identically
+      // reusing 'copying' gave the user two consecutive bars labeled identically
       // with the second appearing to restart for no reason. (Caught, 2026-09-04.)
       innerArchives = await _expandInnerArchives(destDir, (p) => emit('expanding', p));
       // AFTER the inner expand, so a program inside a nested archive is caught too,
@@ -1544,14 +1585,14 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       const selTotal = vendorFiles.reduce((s, f) => s + f.size, 0);
       // AWAITED COPY, NOT copyFileSync. [B-398] This loop was the single worst offender
       // measured on a real machine: 4955ms of unbroken main-thread work inside one folder source
-      // (importSource:Techno), against the ~5s at which Windows greys the window and offers to
+      // (importSource:Techno), against the ~5s at which Windows grays the window and offers to
       // kill the app mid-write. A folder of several hundred wavs copied with no yield anywhere.
       // The ZIP route never had this problem because _extractZipSubtree already awaited —
       // which is why the bug looked intermittent: it depended on whether the source was a folder.
       for (const f of vendorFiles) {
         // CANCEL CHECKPOINT, between files. [2026-10-04] The same place the loop already yields,
         // so it costs nothing - and a throw here lands in the catch that calls
-        // `cleanupPartialSource`, which is what makes cancelling safe rather than merely possible.
+        // `cleanupPartialSource`, which is what makes canceling safe rather than merely possible.
         if (shouldStop && shouldStop()) throw _cancelErr();
         const abs = path.join(destDir, f.relPath.replace(/\//g, path.sep));
         fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -1675,7 +1716,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
     // FINISHED: a cancel arriving during the commit itself was noticed by nobody. The source
     // was fully written - meta stamped, candidates computed - `importSource` returned ok, and
     // the renderer's rollback was left racing a main process that had been busy writing it.
-    // Found 2026-10-07 by the dev pass: a cancelled 129 MB link import left a complete source
+    // Found 2026-10-07 by the dev pass: a canceled 129 MB link import left a complete source
     // with nothing pointing at it, and the same shape had produced a 25 MB orphan an hour before.
     // IT DELETES WHAT IT JUST BUILT, which is the only honest reading of the rule:
     // *"if I click it, it should just discard on an import."* An import writes nothing to the
@@ -1698,13 +1739,13 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
     cleanupPartialSource(uuidDir);
     _dropCurationTmp();
     // A CANCEL IS NOT A FAILURE, AND THIS CATCH CALLED EVERY ONE OF THEM ONE. [B-424]
-    // The checkpoints throw `ExportCancelled`, which landed here and came back as
+    // The checkpoints throw `ExportCanceled`, which landed here and came back as
     // "Import failed: ..." - the user's own click reported to them as a red error. That is the
-    // identical defect three export doors already inherited, and the reason `cancelled` is a
+    // identical defect three export doors already inherited, and the reason `canceled` is a
     // flag rather than something callers infer from `ok:false`. The partial (or the committed
     // source, if the last checkpoint fired) is already gone by this line either way.
-    if (err && (err.name === 'ExportCancelled' || err.cancelled)) {
-      return { ok: false, cancelled: true, error: 'Import cancelled.' };
+    if (err && (err.name === 'ExportCanceled' || err.canceled)) {
+      return { ok: false, canceled: true, error: 'Import canceled.' };
     }
     return { ok: false, error: `Import failed: ${err.message}` };
   }
@@ -1760,7 +1801,7 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
   //    originContentHash. IT DOES NOT OVERWRITE `hash`. `hash` is the
   //    sha256 of the source.zip we actually hold, and a great deal downstream
   //    verifies against it — a meta that lies about its own file is worse than
-  //    one that cannot recognise a re-import. These are separate fields
+  //    one that cannot recognize a re-import. These are separate fields
   //    precisely so both statements stay true: this IS the same content, and
   //    this is NOT the same file.
   const _prov = (curation && curation.provenance) || null;
@@ -1778,7 +1819,7 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
     if (_prov.vendorAutoDetected) meta.vendorAutoDetected = true;
     if (_prov.archiveHash) meta.originArchiveHash = _prov.archiveHash;
     if (_prov.contentHash) meta.originContentHash = _prov.contentHash;
-    // originalName IS PROVENANCE, and not carrying it made an artefact COMPOUND.
+    // originalName IS PROVENANCE, and not carrying it made an artifact COMPOUND.
     // It is normally taken from the FILENAME OF THE FILE PICKED (:653). An export
     // written beside an existing one gets auto-numbered, so importing
     // "Outcast_Knight (1).zip" bakes that suffix into the library permanently -
@@ -1825,7 +1866,7 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
       // DEFERRAL IS KIND-SPECIFIC. [B-493, 2026-10-18]
       // A customized FONT is a row in the candidate review, chosen like every other row.
       // A customized COMMON FOLDER is not offered and does not wait: whatever was in the
-      // common before the export comes back on arrival. The font behaviour is unchanged -
+      // common before the export comes back on arrival. The font behavior is unchanged -
       // the auto-restore is specific to commons, not a new rule for both.
       // Indices are indices into `curation.customized`, so both halves here keep the
       // ORIGINAL position: the renderer sends them back as picks, and a renumbered list
@@ -2195,7 +2236,7 @@ async function _extractZipSubtree(zipPath, subPath, destDir, onProgress, shouldS
     for (const entry of matching) {
       // Between entries: the file just written is complete, the next never starts. The
       // `finally` below still closes the zip handle on the way out. [B-005 item 4]
-      if (shouldStop && shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+      if (shouldStop && shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
       const rel = norm ? entry.fileName.slice(prefix.length) : entry.fileName;
       if (!rel) continue;
       // OUR FILES BRANCH OFF HERE, inside the same loop, so they cost one write like everything
@@ -2267,7 +2308,7 @@ const INNER_ARCHIVE_MAX_DEPTH = 4;
 // Proffie/ and Proffie.zip is telling us something we cannot read, and merging one
 // over the other silently picks a winner between two things that may differ. The
 // cost of leaving it is only that this source keeps the old deferred-candidate
-// behaviour, which is the honest outcome, and `left` reports it so the case stops
+// behavior, which is the honest outcome, and `left` reports it so the case stops
 // being hypothetical if it ever occurs.
 async function _expandInnerArchives(rootDir, onProgress) {
   const expanded = [], left = [];
@@ -2366,25 +2407,29 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
     format: 'folder',
 
     async listAll() {
+      // Asynchronous, in the same order as before: a source of thousands of files walked with
+      // readdirSync/statSync held the main process for over a second, so the window stopped
+      // answering through an export's per-source passes. [B-737]
+      const fsp = fs.promises;
       const out = [];
-      const walk = (dir, relBase) => {
+      const walk = async (dir, relBase) => {
         let entries;
-        try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
+        try { entries = await fsp.readdir(dir, { withFileTypes: true }); }
         catch { return; }
         for (const e of entries) {
           const abs = path.join(dir, e.name);
           const rel = relBase ? `${relBase}/${e.name}` : e.name;
           if (e.isDirectory()) {
             out.push({ fileName: `${rel}/`, size: 0, isDir: true });
-            walk(abs, rel);
+            await walk(abs, rel);
           } else if (e.isFile()) {
             let size = 0;
-            try { size = fs.statSync(abs).size; } catch {}
+            try { size = (await fsp.stat(abs)).size; } catch {}
             out.push({ fileName: rel, size, isDir: false });
           }
         }
       };
-      walk(folderRoot, '');
+      await walk(folderRoot, '');
       return out;
     },
 
@@ -2427,7 +2472,7 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
       // way in, so pressing Cancel a second later did nothing until the entire tree had copied.
       // The real check is inside copyFolderRecursive's per-file callback below. Kept here only
       // as the cheap early-out for a cancel that beat us to the door. [B-005 item 4]
-      if (opts && opts.shouldStop && opts.shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+      if (opts && opts.shouldStop && opts.shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
       const norm = _normalizeSubPath(subPath);
       const srcDir = norm ? path.join(folderRoot, norm) : folderRoot;
       if (!fs.existsSync(srcDir)) throw new Error(`Not found in source: ${norm}`);
@@ -2445,15 +2490,18 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
         if (onProgress) onProgress({ fileCount, totalBytes, currentFile: path.basename(srcDir) });
         return { fileCount, totalBytes };
       }
+      // `opts.exclude`: source-relative folders inside this one that are fonts of their own. [B-793]
+      const _skip = Array.isArray(opts && opts.exclude) && opts.exclude.length
+        ? new Set(opts.exclude.map(p => path.resolve(folderRoot, _normalizeSubPath(p)).toLowerCase())) : null;
       await copyFolderRecursive(srcDir, destDir, (srcFile) => {
         // THE PER-FILE CHECK LIVES HERE, not at the function entry where it started - see the
         // note up top. This callback fires once per file, which is exactly the granularity the
         // promise on the button ("finishing current file") claims. [B-005 item 4]
-        if (opts && opts.shouldStop && opts.shouldStop()) throw new (require('./sfExportCopy').ExportCancelled)();
+        if (opts && opts.shouldStop && opts.shouldStop()) throw new (require('./sfExportCopy').ExportCanceled)();
         fileCount++;
         try { totalBytes += fs.statSync(srcFile).size; } catch {}
         if (onProgress) onProgress({ fileCount, totalBytes, currentFile: path.relative(srcDir, srcFile) });
-      }, opts);
+      }, _skip ? { ...opts, skipDirs: _skip } : opts);
       return { fileCount, totalBytes };
     },
 
@@ -2472,7 +2520,7 @@ function _createFolderSource({ uuid, uuidDir, meta }) {
       // the filename user-overridable by the back door, which is the one thing he
       // ruled out. The suffix-compounding it was meant to solve is already fixed
       // upstream: a restore now takes originalName from the sidecar, so the
-      // artefact never enters the library to be re-emitted.
+      // artifact never enters the library to be re-emitted.
       const baseName = String(meta.originalName || uuid).replace(/\.zip$/i, '');
       const files = (await this.listAll()).filter(e => !e.isDir);
       const folders = _topFolders(files.map(e => ({ relPath: e.fileName })));
@@ -3294,7 +3342,7 @@ function _pickCanonical(paths) {
 
 
 // §13 for a source stored as a TREE rather than an archive. Same rule as the zip path — one
-// canonical copy per unique file, Proffie preferred, verify before commit — realised in the
+// canonical copy per unique file, Proffie preferred, verify before commit — realized in the
 // filesystem instead of in a manifest.
 //
 // THE DUPLICATES BECOME HARDLINKS, AND THAT IS WHY THIS IS SMALLER THAN THE ZIP PATH.
@@ -3456,6 +3504,7 @@ module.exports = {
   isNoisePath: _isNoisePath,
   zipFolderToFile,
   walkFolderSorted,
+  walkFolderSortedAsync,
   // exported for testing — lets a harness time the REAL selection walk rather
   // than a reimplementation of it ([B-361] cost measurement, 2026-09-09).
   _selectFolderFiles,

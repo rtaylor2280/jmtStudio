@@ -157,5 +157,5 @@ function ok(name, cond, extra) {
      'frozen means frozen for this opening, not forever');
 }
 
-console.log(failures ? `\n${failures} FAILURE(S)` : '\nall facet dropdown behaviour tests passed');
+console.log(failures ? `\n${failures} FAILURE(S)` : '\nall facet dropdown behavior tests passed');
 process.exit(failures ? 1 : 0);

@@ -71,7 +71,7 @@ const comp = T.slice(T.indexOf('async function compile('));
 ok('compile never re-probes the system plugin for a JMT build',
   /_useIsolatedCore = coreVersions\.isJmtVersion\(getActiveCoreVersion\(\)\) \|\| !\(await _systemCoreCanBuild\(\)\)/.test(comp));
 const iCheck = comp.indexOf('checkPlatformUsed('), iProv = comp.indexOf('writeBuildProvenance('), iCache = comp.indexOf('cacheCompileResult(');
-ok('the check runs before the build is labelled or cached', iCheck > 0 && iCheck < iProv && iCheck < iCache);
+ok('the check runs before the build is labeled or cached', iCheck > 0 && iCheck < iProv && iCheck < iCache);
 ok('an unconfirmed build is not cached', /if \(!bench && !result\.platformUnverified\)/.test(comp));
 const C = fs.readFileSync(path.join(__dirname, '..', 'cacheManager.js'), 'utf8');
 const lk = C.slice(C.indexOf('function lookupCache('), C.indexOf('function lookupCache(') + 600);

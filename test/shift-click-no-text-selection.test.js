@@ -1,4 +1,4 @@
-// A Shift or Ctrl click in a selectable list selects rows, never the page's text: the press is cancelled
+// A Shift or Ctrl click in a selectable list selects rows, never the page's text: the press is canceled
 // before the browser can paint a text selection, everywhere a list takes Shift or Ctrl. A rename field keeps
 // its own selection. And a change to common folders asks for the footer's library size. [QA16]
 'use strict';
@@ -28,9 +28,9 @@ const press = (mods, matches) => { let prevented = false; handler({ ...mods, tar
 
 for (const row of ['#sf-common-list .sf-common-row-header', '[data-tree-file]', '[data-st-file]',
   '#sf-entry-files-browser [data-file-path]', '#sf-source-files-browser [data-file-path]', '.sf-entry-files-row[data-idx]', '.preset-row']) {
-  check(`Shift on ${row} is cancelled`, press({ shiftKey: true }, [row]));
+  check(`Shift on ${row} is canceled`, press({ shiftKey: true }, [row]));
 }
-check('Ctrl on a common folder is cancelled', press({ ctrlKey: true }, ['#sf-common-list .sf-common-row-header']));
+check('Ctrl on a common folder is canceled', press({ ctrlKey: true }, ['#sf-common-list .sf-common-row-header']));
 check('a plain click is left alone', !press({}, ['#sf-common-list .sf-common-row-header']));
 check('Shift outside the lists is left alone (editor, output, text)', !press({ shiftKey: true }, ['.monaco-editor']));
 check('Shift in a rename field inside a row keeps its selection',

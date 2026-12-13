@@ -95,7 +95,7 @@ let _coreVersionIsExplicit = false;
 // when they are only dormant, and the next sweep takes them. (2026-08-15)
 let _recordPlugin = null;
 let _forgetPlugin = null;
-// Bracket an install so an interrupted one is recognisable next launch.
+// Bracket an install so an interrupted one is recognizable next launch.
 //
 // arduino-cli unpacks as it goes, so a process killed mid-install can leave a
 // platform directory complete enough that `isVersionInstalled` says yes -
@@ -446,7 +446,7 @@ function _isCompileErrorLine(line) {
   return !/\b(warning|note)\s*:/i.test(line);
 }
 
-// arduino-cli colours its post-build "Used library / Used platform" summary with
+// arduino-cli colors its post-build "Used library / Used platform" summary with
 // ANSI SGR escapes. Nothing downstream renders them - the modal log, the Build
 // Output panel and the error extractor all treat them as literal text - so they
 // reach the user as `[92m` garbage in front of every column. Strip once at the
@@ -454,7 +454,7 @@ function _isCompileErrorLine(line) {
 // the captured stdout/stderr the classifier and size parser read is clean too.
 // (2026-08-12)
 //
-// Imported rather than redefined: when the summariser moved to ./compileErrors.js
+// Imported rather than redefined: when the summarizer moved to ./compileErrors.js
 // it took a copy of this with it, and two copies of a stripping rule is how the
 // display path and the classifier drift apart. (2026-08-15)
 const { _stripAnsi } = require('./compileErrors');
@@ -499,7 +499,7 @@ function runCli(args, onLog, opts = {}) {
       `--config-file=${path.join(dataPath, 'arduino-cli.yaml')}`
     ];
 
-    onLog(`> arduino-cli ${fullArgs.join(' ')}`, false);
+    // The command itself is not echoed to Build Output: internal, and noise to a maker. [B-721]
 
     // detached on POSIX makes the child a process-group leader so abort() can
     // tree-kill the whole gcc/cc1plus group (see _killTree). No-op on Windows,
@@ -567,7 +567,9 @@ function runCli(args, onLog, opts = {}) {
       };
     }
 
-    const outReader = makeLineReader(l => { stdout += l + '\n'; onLog(l, false); });
+    // arduino-cli's "Skipping tool configuration...." lines stay in stdout, not on screen. [B-721]
+    const _quiet = l => /^Skipping tool configuration\b/i.test(l);
+    const outReader = makeLineReader(l => { stdout += l + '\n'; if (!_quiet(l)) onLog(l, false); });
     const errReader = makeLineReader(l => { stderr += l + '\n'; onLog(l, _isCompileErrorLine(l)); });
 
     proc.stdout.on('data', d => outReader.push(d.toString()));
@@ -601,8 +603,8 @@ async function ensureCliConfig(onLog, dataPath = getArduinoDataPath()) {
 
   fs.mkdirSync(dataPath, { recursive: true });
 
+  // Written silently: on a first run it landed after "Toolchain ready." and read as still busy. [B-721]
   if (!fs.existsSync(yamlPath)) {
-    onLog('Writing arduino-cli config...', false);
     _writeCliConfig(dataPath);
   }
 }
@@ -818,7 +820,7 @@ async function _installCoreInto(onLog, version, dataPath, sentinelPath) {
     return {
       ok: false,
       // Names what the USER wanted, not the step we were on. "Index" is
-      // arduino-cli's vocabulary for a catalogue file; nobody asked for one.
+      // arduino-cli's vocabulary for a catalog file; nobody asked for one.
       // They asked for a plugin, and they did not get it. (2026-08-15)
       error: `Could not download Proffieboard Plugin ${version}. Check your internet connection and try again.`,
     };
@@ -1127,12 +1129,12 @@ async function uninstallCore(onLog, version) {
  * keeping. Same reasoning the reset already uses to remove emptied trees.
  *
  * Does NOT touch `_aborted`. That flag belongs to the compile path, and setting
- * it here would make the next compile believe it had been cancelled.
+ * it here would make the next compile believe it had been canceled.
  * (2026-08-15)
  */
 async function cancelCoreInstall(version) {
-  // A JMT plugin's tree is "4.6.0-jmt", its own directory: cancelling one removes THAT tree and
-  // never the stock tree beside it. Before B-668 the mark was normalised away and this would have
+  // A JMT plugin's tree is "4.6.0-jmt", its own directory: canceling one removes THAT tree and
+  // never the stock tree beside it. Before B-668 the mark was normalized away and this would have
   // targeted arduino-data/4.6.0.
   const target = coreVersions.normalizeVersion(version);
   if (!/^\d+\.\d+\.\d+(-jmt)?$/.test(target)) {
@@ -1566,11 +1568,11 @@ async function compile(configContent, fqbn, buildOptions, onLog) {
           stylesContent, durationMs, buildOptions && buildOptions.configId);
       } catch (e) {
         cacheSaveError = e.message;
-        // Say it, do not swallow it, and colour it RED. The build itself is fine - it is in
+        // Say it, do not swallow it, and color it RED. The build itself is fine - it is in
         // build-output and the flash reads it from there - but the app was asked to store it and
         // could not, so it is a failed operation and should look like one. What is lost is the next
         // build of this config being instant, which the second line says outright rather than
-        // leaving it implied by a soft colour.
+        // leaving it implied by a soft color.
         //
         // Report the REAL reason instead of guessing "disk full": build-output and build-cache are
         // siblings under userData and a compile writes far more than this copy does, so a space
@@ -1629,7 +1631,7 @@ async function compile(configContent, fqbn, buildOptions, onLog) {
       return { ok: false, aborted: true, error: 'Compile aborted' };
     }
     onLog('--- Compile failed ---', true);
-    // Capacity comes from the same output being summarised, so it can never
+    // Capacity comes from the same output being summarized, so it can never
     // describe a different board than the one that failed.
     const cleanError = extractCompileError(result.stderr + result.stdout, {
       ..._boardCapacityFrom(result.stdout),
@@ -1680,7 +1682,7 @@ async function benchCompile(configContent, fqbn, buildOptions, optList, onLog) {
 //      are usually cascading from it.
 // Falls back to the last 10 non-empty lines when no `error:` line matches.
 // A line that is an echoed command, not a message. arduino-cli prints the full
-// Compile-failure summarisation moved to ./compileErrors.js so the test suite can
+// Compile-failure summarization moved to ./compileErrors.js so the test suite can
 // import the SAME code it checks - it previously kept a private copy, which passed
 // while this one was broken. See that file's header. (2026-08-15)
 const { extractCompileError } = require('./compileErrors');
@@ -1710,6 +1712,21 @@ function _selectedPropFiles() {
   } catch { return []; }
 }
 
+// The FLASH region's LENGTH in the board's linker script, in bytes: what ld measures an
+// overflow against. On a V3 it is 16 KB more than upload.maximum_size. Null when unreadable.
+function _linkerFlashFrom(boardsTxt, escId, platformDir) {
+  try {
+    const variant = boardsTxt.match(new RegExp(`^${escId}\\.build\\.variant=(.+)$`, 'm'));
+    const ld      = boardsTxt.match(new RegExp(`^${escId}\\.build\\.ldscript=(.+)$`, 'm'));
+    if (!variant || !ld) return null;
+    const script = fs.readFileSync(path.join(platformDir, 'variants', variant[1].trim(), ld[1].trim()), 'utf8');
+    const m = script.match(/^\s*FLASH\b[^:\n]*:[^\n]*LENGTH\s*=\s*(0x[0-9a-f]+|\d+)\s*([KM])?/im);
+    if (!m) return null;
+    const n = /^0x/i.test(m[1]) ? parseInt(m[1], 16) : Number(m[1]);
+    return n * (m[2] ? (m[2].toUpperCase() === 'M' ? 1048576 : 1024) : 1);
+  } catch { return null; }
+}
+
 function _boardCapacityFrom(output) {
   const m = String(output || '').match(_PLATFORM_LINE_RE);
   if (!m) return null;
@@ -1723,6 +1740,7 @@ function _boardCapacityFrom(output) {
     return {
       boardName: name ? name[1].trim() : boardId,
       maxFlash:  Number(max[1]),
+      linkerFlash: _linkerFlashFrom(txt, esc, platformDir),
     };
   } catch { return null; }
 }
@@ -1942,7 +1960,7 @@ function waitForDfuAccessible(onLog, deadlineMs = 25000) {
           // Keep the diagnostic, drop what is not diagnostic. dfu-util prints a copyright and
           // warranty banner on every run, and on a busy machine it also reports failing to open
           // USB devices that have nothing to do with us - a webcam, a keyboard. Verbatim, that
-          // handed a maker a licence notice and someone else's hardware ID as the explanation for
+          // handed a maker a license notice and someone else's hardware ID as the explanation for
           // their flash failing.
           //
           // Anything mentioning OUR ids survives untouched, and so does any other genuine error,
@@ -2006,6 +2024,30 @@ function withDfuSuffix(bin) {
 }
 
 // ── Prepare firmware (shared by flash and flashDFU) ───
+// A stored build's .dfu, copied to the flash's own folder: the image is checked by rebuilding its
+// 16-byte DFU suffix from the bytes before it, so a damaged file is refused, not flashed. [B-684]
+function _prepareFromStoredDfu(onLog, buildPath, name) {
+  try {
+    const dfu = fs.readFileSync(path.join(buildPath, name));
+    if (dfu.length <= 16 || Buffer.compare(withDfuSuffix(dfu.subarray(0, dfu.length - 16)), dfu) !== 0) {
+      const msg = 'The stored firmware is damaged. Compile again before flashing.';
+      onLog(msg, true);
+      return { ok: false, error: msg };
+    }
+    const stagePath = getFlashStagePath();
+    fs.mkdirSync(stagePath, { recursive: true });
+    const dfuPath = path.join(stagePath, 'ProffieOS.dfu');
+    // The .bin beside it too, as the conversion leaves one: Board Forensics records the flash from it.
+    fs.writeFileSync(path.join(stagePath, 'ProffieOS.bin'), dfu.subarray(0, dfu.length - 16));
+    fs.writeFileSync(dfuPath, dfu);
+    onLog('Firmware ready.', false);
+    return { ok: true, dfuPath, toolsDir: getToolsPath() };
+  } catch (e) {
+    onLog(`Could not read the stored firmware: ${e.message}`, true);
+    return { ok: false, error: e.message };
+  }
+}
+
 // Converts .elf → .bin → .dfu and returns { ok, dfuPath, toolsDir }
 async function prepareFirmware(onLog, sourceDir) {
   // WHERE THE BUILD IS, rather than where builds are made. A fresh compile leaves it in
@@ -2021,7 +2063,10 @@ async function prepareFirmware(onLog, sourceDir) {
   }
 
   const elfFiles = fs.readdirSync(buildPath).filter(f => f.endsWith('.elf'));
-  if (!elfFiles.length) {
+  // A cache entry keeps the build's .dfu and not its .elf [B-684]; it is the same image the
+  // conversion below makes, so it is used as it is, once its suffix is confirmed.
+  const storedDfu = !elfFiles.length && fs.readdirSync(buildPath).find(f => /\.dfu$/i.test(f));
+  if (!elfFiles.length && !storedDfu) {
     const msg = 'No .elf file found in build output. Run Compile before flashing.';
     onLog(msg, true);
     return { ok: false, error: msg };
@@ -2048,6 +2093,8 @@ async function prepareFirmware(onLog, sourceDir) {
       return { ok: false, error: msg, sourceChanged: true };
     }
   }
+
+  if (storedDfu) return _prepareFromStoredDfu(onLog, buildPath, storedDfu);
 
   const elfPath  = path.join(buildPath, elfFiles[0]);
   // Flash artifacts land in a directory the FLASH owns, never beside the .elf. Beside the .elf
@@ -2191,7 +2238,59 @@ function makeTermEmu(onFlush) {
   };
 }
 
-async function runDfuFlash(dfuPath, toolsDir, onLog, expectedSN) {
+// [B-029] The chip a build is made for, from its FQBN: L452 on a V3, L433 on a V2 or V1.
+function chipForFqbn(fqbn) {
+  const f = String(fqbn || '');
+  if (/L452/i.test(f)) return 'L452';
+  if (/L433/i.test(f)) return 'L433';
+  return null;
+}
+const _CHIP_BOARD = { L452: 'Proffieboard V3', L433: 'Proffieboard V2 (or V1)' };
+function _boardNameForFqbn(fqbn) {
+  const f = String(fqbn || '');
+  if (/L452/i.test(f)) return 'Proffieboard V3';
+  if (/ProffieboardV2-L433/i.test(f)) return 'Proffieboard V2';
+  if (/L433/i.test(f)) return 'Proffieboard V1';
+  return null;
+}
+
+// [B-029] The chip of the board in bootloader mode, from the flash size its ROM bootloader reports
+// (512 KB on the L452, 256 KB on the L433). Null when it cannot be read.
+async function bootloaderChip(serial) {
+  if (!serial) return null;
+  const bf = require('./boardForensics');
+  const flash = bf.parseDfuListing(await bf.dfuList(), serial).find(r => r.alt === 0);
+  const gen = flash ? bf.generationForFlashSize(flash.size) : null;
+  return gen === 'V3' ? 'L452' : gen === 'V2' ? 'L433' : null;
+}
+
+// [B-029] Before anything is written: a build for one chip never goes onto the other. A board that
+// cannot be read is not a mismatch. Returns the result to hand back when the flash stops, or null
+// to go on.
+async function _boardMismatchStop(guard, expectedSN, onLog) {
+  if (!guard || !guard.fqbn || !expectedSN) return null;
+  const built = chipForFqbn(guard.fqbn);
+  if (!built) return null;
+  let found = null;
+  try { found = await bootloaderChip(expectedSN); } catch {}
+  if (!found) return null;
+  if (found === built) {
+    onLog(`Board check: ${expectedSN} is a ${_CHIP_BOARD[found]}, as this firmware is built for.`, false);
+    return null;
+  }
+  const builtName = _boardNameForFqbn(guard.fqbn), foundName = _CHIP_BOARD[found];
+  const msg = `Nothing was flashed. This firmware is built for a ${builtName}, and the board in bootloader mode `
+            + `(${expectedSN}) is a ${foundName}. On the wrong board every pad and power channel is mapped wrong.`;
+  onLog(msg, true);
+  if (guard.leaveOnMismatch) {
+    try { await require('./boardForensics').leaveBootloader(expectedSN); } catch {}
+  }
+  return { ok: false, error: msg, boardMismatch: { built: builtName, found: foundName, serial: expectedSN } };
+}
+
+async function runDfuFlash(dfuPath, toolsDir, onLog, expectedSN, guard = null) {
+  const stop = await _boardMismatchStop(guard, expectedSN, onLog);
+  if (stop) return stop;
   onLog(expectedSN ? `Flashing firmware to board ${expectedSN}...` : 'Flashing firmware...', false);
   ensureExecutable(getDfuUtilPath());
 
@@ -2205,7 +2304,7 @@ async function runDfuFlash(dfuPath, toolsDir, onLog, expectedSN) {
     // actually present. Since 0483:df11 is the GENERIC STM32 bootloader ID, the unconstrained
     // form can also target a non-Proffieboard STM32 sitting in DFU.
     // When the serial is unknown (manual Bootloader Mode with no port selected) we keep
-    // the old behaviour, because there is nothing better to go on.
+    // the old behavior, because there is nothing better to go on.
     const dfuArgs = ['-d', '1209:6668,0483:df11'];
     if (expectedSN) dfuArgs.push('-S', expectedSN);
     dfuArgs.push('-a', '0', '-s', '0x08000000:leave', '-D', dfuPath);
@@ -2343,7 +2442,7 @@ function ensureDfuDriver(onLog) {
         dbg(`launch done; err=${error ? (error.message || error.code) : 'none'}`);
         if (error) {
           // The helper did not start: almost always the administrator prompt declined.
-          return resolve({ ok: false, status: 'cancelled', detail: 'Driver install was cancelled. Accept the Windows permission prompt to continue.' });
+          return resolve({ ok: false, status: 'canceled', detail: 'Driver install was canceled. Accept the Windows permission prompt to continue.' });
         }
         // Poll for the helper's result file (its final write) up to ~3 minutes,
         // which also covers the user answering the device-software prompt.
@@ -2408,7 +2507,7 @@ function fixWebUsbWindows(serial) {
   // [B-681] Started by winSystem.launchWebUsbFixHelper, as ensureDfuDriver starts it.
   return new Promise((resolve) => {
     require('./winSystem').launchWebUsbFixHelper(helper, serial, resultPath, async (error) => {
-        if (error) return resolve({ ok: false, status: 'cancelled', detail: 'The Windows permission prompt was declined.' });
+        if (error) return resolve({ ok: false, status: 'canceled', detail: 'The Windows permission prompt was declined.' });
         const deadline = Date.now() + 60000;
         let result = null;
         while (Date.now() < deadline) {
@@ -2437,13 +2536,15 @@ function fixWebUsbWindows(serial) {
 // back to the instance-path fragment (e.g. "6&1832F585&0&0000"), and handing THAT to
 // `dfu-util -S` would match nothing and fail a flash on a perfectly good board. So only a
 // value that looks like a board serial is allowed to pin anything; anything else is treated
-// as "unknown", which restores the previous behaviour rather than breaking the flash.
+// as "unknown", which restores the previous behavior rather than breaking the flash.
 const _isBoardSerial = (sn) => typeof sn === 'string' && /^[0-9A-Fa-f]{12}$/.test(sn.trim());
 
 // expectedSN is the serial of the board the USER selected. It pins the flash to that
 // board (see runDfuFlash) and lets us refuse when a different one is in the bootloader.
 async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
   onLog('--- Flash started ---', false);
+  // [B-029] A mismatched board is let back out of the bootloader, so it is left as it was.
+  const guard = { fqbn, leaveOnMismatch: true };
   if (expectedSN && !_isBoardSerial(expectedSN)) expectedSN = null;
 
   if (!port) {
@@ -2503,7 +2604,7 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
       const target = _resolveTarget(already.serials);
       if (target.error) return target.error;
       onLog('Board is already in bootloader mode - flashing directly.', false);
-      return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn)), flashedSN: target.sn || null };
+      return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn, guard)), flashedSN: target.sn || null };
     }
     let msg;
     if (resetResult.cause === 'port-locked') {
@@ -2534,7 +2635,7 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
   if (acc.openable) {
     const target = _resolveTarget(acc.serials);
     if (target.error) return target.error;
-    return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn)), flashedSN: target.sn || null };
+    return { ...(await runDfuFlash(dfuPath, toolsDir, onLog, target.sn, guard)), flashedSN: target.sn || null };
   }
 
   if (acc.wrongDriver) {
@@ -2554,8 +2655,8 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
     // `-l` and usually succeeds here. Only a genuine failure means the driver
     // is actually wrong/missing and we should offer the setup flow.
     onLog('Attempting flash directly...', false);
-    const direct = await runDfuFlash(dfuPath, toolsDir, onLog, expectedSN);
-    if (direct.ok || direct.needsDfuDriver) return direct;
+    const direct = await runDfuFlash(dfuPath, toolsDir, onLog, expectedSN, guard);
+    if (direct.ok || direct.needsDfuDriver || direct.boardMismatch) return direct;
     // Real access failure. runDfuFlash only flags needsDfuDriver on Linux
     // (udev); on Windows set it here so we still route into the driver-setup
     // flow for a genuinely broken driver state.
@@ -2577,7 +2678,7 @@ async function flash(port, fqbn, onLog, expectedSN, sourceDir) {
  * onLog(line, isError) streams output back to renderer.
  * Returns { ok, error? }
  */
-async function flashDFU(onLog, sourceDir, expectedSN = null) {
+async function flashDFU(onLog, sourceDir, expectedSN = null, opts = {}) {
   onLog('--- DFU Flash started ---', false);
 
   const prep = await prepareFirmware(onLog, sourceDir);
@@ -2585,7 +2686,9 @@ async function flashDFU(onLog, sourceDir, expectedSN = null) {
 
   // The board's serial, from dfu-util's own list, pins the flash to it as the regular flash does.
   if (expectedSN && !_isBoardSerial(expectedSN)) expectedSN = null;
-  return { ...(await runDfuFlash(prep.dfuPath, prep.toolsDir, onLog, expectedSN || undefined)), flashedSN: expectedSN || null };
+  // [B-029] The user put the board in the bootloader, so on a mismatch it stays there.
+  const guard = { fqbn: opts.fqbn || null, leaveOnMismatch: false };
+  return { ...(await runDfuFlash(prep.dfuPath, prep.toolsDir, onLog, expectedSN || undefined, guard)), flashedSN: expectedSN || null };
 }
 
 // ── Extract readable flash error ───────────────────────
@@ -2773,6 +2876,8 @@ module.exports = {
   benchCompile,
   flash,
   flashDFU,
+  chipForFqbn,
+  bootloaderChip,
   detectDFU,
   ensureDfuDriver,
   checkWebUsbWindows,
@@ -2824,6 +2929,7 @@ module.exports = {
   waitForDfuAccessible,
   runDfuFlash,
   withDfuSuffix,
+  prepareFirmware,   // exported for testing: a flash prepared from a trimmed cache entry [B-684]
   getDfuUtilPath,
   getToolsPath,
   getDfuEnv,

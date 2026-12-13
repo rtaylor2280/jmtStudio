@@ -1,12 +1,12 @@
-// Copying onto B1 keeps the preset's colour, and a default colour can be matched. [B-519]
+// Copying onto B1 keeps the preset's color, and a default color can be matched. [B-519]
 //
-// Copy onto B1, when the new style takes a base colour:
-//   1. B1's style takes a non-black base colour (set or default): keep it.
-//   2. Otherwise the first other blade, B2 first, with a non-black base colour.
+// Copy onto B1, when the new style takes a base color:
+//   1. B1's style takes a non-black base color (set or default): keep it.
+//   2. Otherwise the first other blade, B2 first, with a non-black base color.
 //   3. Otherwise the style arrives as written.
-// Match: a blade whose base colour shows B1's old colour, set or default, moves with B1.
+// Match: a blade whose base color shows B1's old color, set or default, moves with B1.
 //
-// Runs the renderer's own functions, extracted from index.html. Colour resolution is stubbed with a
+// Runs the renderer's own functions, extracted from index.html. Color resolution is stubbed with a
 // table of style defaults; the argument writer is the real one (effect-args.js).
 'use strict';
 
@@ -71,14 +71,14 @@ const copyOntoB1 = (p, text) => sandbox._keepMatchedColor({ preset: p, bladeNum:
 const green = pa.writeRegistryArg('BASE_COLOR_ARG', GREEN, '');
 const white = pa.writeRegistryArg('BASE_COLOR_ARG', WHITE, '');
 
-console.log('copy onto B1 keeps the preset colour');
+console.log('copy onto B1 keeps the preset color');
 {
   const r = copyOntoB1(preset(`StylePtr<MainCalKestisSurvivorBlueBaseColor>("${green}")`, 'StylePtr<PixelSwitchWrapper>()'), KESTIS);
-  check('1. B1 has a set colour: the copy keeps it', eq(baseOf(r), GREEN), r);
+  check('1. B1 has a set color: the copy keeps it', eq(baseOf(r), GREEN), r);
 }
 {
   const r = copyOntoB1(preset('StylePtr<PixelSwitchWrapper>()', 'StylePtr<Black>()'), KESTIS);
-  check('1. B1 has a default colour: the copy keeps that too', eq(baseOf(r), WHITE), r);
+  check('1. B1 has a default color: the copy keeps that too', eq(baseOf(r), WHITE), r);
 }
 {
   const r = copyOntoB1(preset('StylePtr<Black>()', `StylePtr<PixelSwitchWrapper<Black>>("${green}")`), KESTIS);
@@ -90,14 +90,14 @@ console.log('copy onto B1 keeps the preset colour');
 }
 {
   const r = copyOntoB1(preset(`StylePtr<MainCalKestisSurvivorBlueBaseColor>("${pa.writeRegistryArg('BASE_COLOR_ARG', BLUE, '')}")`), KESTIS);
-  check('a kept colour equal to the style\'s own default writes nothing', r === KESTIS, r);
+  check('a kept color equal to the style\'s own default writes nothing', r === KESTIS, r);
 }
 {
   const r = sandbox._keepMatchedColor({ preset: preset('StylePtr<Black>()', `StylePtr<PixelSwitchWrapper>("${green}")`), bladeNum: 2 }, KESTIS);
   check('a copy onto another blade is untouched here', r === KESTIS, r);
 }
 
-console.log('a default colour can be matched');
+console.log('a default color can be matched');
 {
   // Cal_Indigo: Kestis set to white, the pixel switch left at its default white. B1 goes blue.
   const p = preset(`StylePtr<MainCalKestisSurvivorBlueBaseColor>("${white}")`, 'StylePtr<PixelSwitchWrapper>()');
@@ -109,12 +109,12 @@ console.log('a default colour can be matched');
 {
   const p = preset(`StylePtr<MainCalKestisSurvivorBlueBaseColor>("${white}")`, `StylePtr<PixelSwitchWrapper>("${green}")`);
   const edits = sandbox._colorMatchEditsAt({ preset: p, bladeNum: 1 }, KESTIS, [], []);
-  check('a colour changed by hand stays where it is', edits.length === 0, JSON.stringify(edits));
+  check('a color changed by hand stays where it is', edits.length === 0, JSON.stringify(edits));
 }
 {
   const p = preset(`StylePtr<MainCalKestisSurvivorBlueBaseColor>("${green}")`, 'StylePtr<PixelSwitchWrapper>()');
   const edits = sandbox._colorMatchEditsAt({ preset: p, bladeNum: 1 }, KESTIS, [], []);
-  check('a default that does not show B1\'s colour is not matched', edits.length === 0, JSON.stringify(edits));
+  check('a default that does not show B1\'s color is not matched', edits.length === 0, JSON.stringify(edits));
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passing');

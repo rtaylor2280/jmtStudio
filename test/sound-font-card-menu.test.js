@@ -4,7 +4,7 @@
  * Three faults in one menu, reported 2026-09-12: "right click on sound font card add to
  * config fails silently when no presets in config. Also, replace existing preset
  * shouldn't be visible when there aren't any. Additionally, when no config is open,
- * these options should also not show up." Then, on the last two: "or greyed out".
+ * these options should also not show up." Then, on the last two: "or grayed out".
  *
  * THE SILENT FAILURE IS A SCOPE BUG WEARING A GUARD. `_sfAddPresetWithFont` sits
  * at ~36176, OUTSIDE `presetSidecarModule` (an IIFE spanning ~39210-47800). Its two
@@ -17,7 +17,7 @@
  * fixed the same day. With it, an unreachable branch reads as defensive programming and
  * converts a crash into a silence — and nobody reports a silence.
  *
- * THE RULING on the other two, 2026-09-13: grey-with-a-reason when a config is open but
+ * THE RULING on the other two, 2026-09-13: gray-with-a-reason when a config is open but
  * cannot take the action, HIDE when no config is open.
  *
  * Run: node test/sound-font-card-menu.test.js
@@ -84,7 +84,7 @@ function ok(name, cond, extra) {
   // AND IT MUST NOT BE REPORTED TO THE USER. A missing bridge is our defect: the
   // user did not cause it and cannot act on it, so a toast blames the wrong party and
   // offers no way out. It also cannot reach a release — the publication assertions
-  // below turn this suite red before a build exists — so the toast was defence for an
+  // below turn this suite red before a build exists — so the toast was defense for an
   // impossible state, wearing a message that implied the user had done something.
   // Shipped 2026-09-13, removed 2026-09-14.
   // SCOPED TO THE GUARD BLOCK, not the function — this file raises legitimate toasts
@@ -204,14 +204,14 @@ function ok(name, cond, extra) {
   ok('Replace is absent with no config open, and on any multi-selection',
      /const replaceItem = \(!_cfgOpen \|\| _many\) \? null :/.test(menu),
      'it picks ONE preset from a submenu, so with several fonts selected the verb is undefined');
-  ok('Replace is greyed WITH A REASON when there are no presets',
+  ok('Replace is grayed WITH A REASON when there are no presets',
      /_presetCount === 0[\s\S]{0,200}?disabledReason:/.test(menu));
   ok('the reason names the way forward',
      /Use "Add to config" to create one\./.test(menu),
      'a disabled control that does not say what it needs is just a dead control');
 
-  // A disabled item must not be clickable — the class alone is styling, not behaviour.
-  // The early return is what makes "disabled" behaviour rather than styling: the
+  // A disabled item must not be clickable — the class alone is styling, not behavior.
+  // The early return is what makes "disabled" behavior rather than styling: the
   // addEventListener below it is never reached for such an item.
   const disabledBranch = (menu.match(/if \(opts && opts\.disabledReason\) \{[\s\S]*?\n\s*\}/) || [''])[0];
   ok('a disabled item never binds a handler',

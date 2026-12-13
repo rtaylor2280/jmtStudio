@@ -10,7 +10,7 @@ webFrame.insertCSS(
   + '*::-webkit-scrollbar-thumb{background:#333333;border-radius:3px}'
   + '*::-webkit-scrollbar-corner{background:transparent}');
 
-// In the window that imports from a link: a click on something labelled Download shows a bar until
+// In the window that imports from a link: a click on something labeled Download shows a bar until
 // the download starts (the window then hides), because a site can take seconds to prepare a
 // download (OneDrive zips a folder first) and nothing on the page says so. [BUG-029]
 const WAIT_MS = 60000;
@@ -21,7 +21,7 @@ if ((process.argv || []).includes('--jmt-download-wait')) {
     if (!bar) {
       bar = document.createElement('div');
       bar.setAttribute('role', 'status');
-      // In the app's colours: light mode when Studio passed --jmt-light.
+      // In the app's colors: light mode when Studio passed --jmt-light.
       const light = (process.argv || []).includes('--jmt-light');
       bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;'
         + 'padding:10px 14px;border-radius:6px;'

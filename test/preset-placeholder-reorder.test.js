@@ -46,7 +46,7 @@ check('an over-count preset still moves',
 check('out of range is no move',
   pp.planPresetReorder([MB, CC], 4, 5, 0), null);
 
-check('the placeholder text is recognised',
+check('the placeholder text is recognized',
   pp.isPlaceholderText('StylePtr< MISSING_STYLE >()'), true);
 const slots = pp.parsePresets(`Preset presets[] = {\n{ "F;common", "", ${MB}, ${P}, "x" },\n};`).arrays[0].presets[0].styles;
 check('the parser reads a placeholder as a slot in its position', slots.length, 2);

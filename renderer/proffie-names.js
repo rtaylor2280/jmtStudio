@@ -1,4 +1,4 @@
-// ProffieOS's own style, function, transition and colour names (8.10 and 7.15: styles/, functions/,
+// ProffieOS's own style, function, transition and color names (8.10 and 7.15: styles/, functions/,
 // transitions/, test files left out), generated from the source 2026-10-28. A Style Library helper,
 // segment or style may not take one: `using VolumeLevel = ...` replaces ProffieOS's VolumeLevel for
 // every style that uses it, and refers to itself if it uses it too. [B-177]

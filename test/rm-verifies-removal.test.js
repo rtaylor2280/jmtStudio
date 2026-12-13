@@ -48,7 +48,7 @@ const mkTree = (root, dirs = ['a', 'b/c'], files = 3) => {
   // ── 2. rm resolves, path survives -> MUST THROW ─────────────────────
   //
   // The real `fs.rm` is swapped for one that reports success and removes nothing. That is
-  // precisely the observed behaviour, and the ONLY way to produce it on demand.
+  // precisely the observed behavior, and the ONLY way to produce it on demand.
   {
     const t = mkTree(path.join(tmp, 'stubborn'));
     const realRm = fs.promises.rm;
@@ -73,7 +73,7 @@ const mkTree = (root, dirs = ['a', 'b/c'], files = 3) => {
   // ── 3. THE SWEEP THAT IS NOT HERE ──────────────────────────────────
   //
   // A `sweepDisposalLeftovers(destDir)` helper was written and REMOVED the same evening, so
-  // this asserts its ABSENCE rather than its behaviour. The reasoning, settled 2026-09-26: "meaning we delete
+  // this asserts its ABSENCE rather than its behavior. The reasoning, settled 2026-09-26: "meaning we delete
   // something later? On a separate export? Don't think we should. Reporting is good."
   // It deleted during an operation unrelated to what was being deleted, and it worked against
   // the reporting added in the same change - a leftover quietly swept by the next export is one

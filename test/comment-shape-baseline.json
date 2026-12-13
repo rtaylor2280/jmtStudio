@@ -1,5 +1,5 @@
 {
-  "renderer/index.html": 531,
+  "renderer/index.html": 530,
   "main.js": 62,
   "soundFontSources.js": 52,
   "renderer/buildPanel.js": 26,
@@ -48,7 +48,7 @@
   "bulkImportGate.js": 3,
   "sfSyncManifest.js": 3,
   "soundFontAttachments.js": 3,
-  "test/cancel-flag-spelling.test.js": 3,
+  "test/cancel-flag-spelling.test.js": 0,
   "test/customized-export-cycle.test.js": 3,
   "test/dest-folder-count.test.js": 3,
   "test/empty-source-review.test.js": 3,

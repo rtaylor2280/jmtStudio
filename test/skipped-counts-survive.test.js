@@ -75,7 +75,7 @@ function ok(name, cond, extra) {
   ok('the row is still rendered from it',
      /if \(_owned\)\s+rows\.push\(\['Already in your library \(skipped\)', _owned\]\);/.test(html));
 
-  // Behaviour, not shape: run the real expression against the states that occur.
+  // Behavior, not shape: run the real expression against the states that occur.
   const rowValue = (st) => Math.max(st.owned || 0, st.duplicate || 0);
   ok('ownership pass ran: owned already includes the duplicates',
      rowValue({ owned: 3, duplicate: 1 }) === 3,
@@ -83,7 +83,7 @@ function ok(name, cond, extra) {
   ok('ownership pass did NOT run: duplicate is the floor',
      rowValue({ owned: 0, duplicate: 1 }) === 1,
      'this is his case — the row vanished entirely');
-  ok('a cancelled pass still reports what the dedup knew',
+  ok('a canceled pass still reports what the dedup knew',
      rowValue({ owned: 0, duplicate: 4 }) === 4);
   ok('nothing owned reports nothing', rowValue({ owned: 0, duplicate: 0 }) === 0,
      'the row must still disappear when there is genuinely nothing to say');

@@ -121,6 +121,14 @@ const FAULTS = [
   { id: 'wrong_argument_count', sig: 'wrong-template-arg-count',
     edits: [['InOutHelper<Blue, 300, 800, Black>', 'InOutTrL<Blue>']],
     see: 'Compile anyway: wrong number of arguments.' },
+  { id: 'template_style_without_brackets', sig: 'template-style-without-brackets',
+    edits: [['#ifdef CONFIG_PRESETS\n', '#ifdef CONFIG_PRESETS\ntemplate<int W = 100> using TestStripes = Stripes<W, 100, Red, Blue>;\n'],
+            [STYLE1, 'StylePtr<TestStripes>()']],
+    see: 'Compile anyway: TestStripes needs <> after its name.' },
+  { id: 'plain_style_given_brackets', sig: 'style-is-not-a-template',
+    edits: [['#ifdef CONFIG_PRESETS\n', '#ifdef CONFIG_PRESETS\nusing TestPlain = Stripes<100, 100, Red, Blue>;\n'],
+            [STYLE1, 'StylePtr<TestPlain<>>()']],
+    see: 'Compile anyway: TestPlain takes no <>.' },
   { id: 'number_where_style_goes', sig: 'template-type-value-mismatch',
     edits: [['InOutHelper<Blue, 300, 800, Black>', 'Layers<Blue, 5>']],
     see: 'Compile anyway: a number where a style goes.' },
@@ -342,7 +350,7 @@ const TEST_ORDER = [
 
   'extra_string_in_preset', 'misspelled_colour', 'near_miss_name', 'unknown_name',
   'unquoted_font', 'extra_angle_bracket', 'missing_angle_bracket', 'missing_style_parens',
-  'empty_styleptr', 'wrong_argument_count', 'number_where_style_goes',
+  'empty_styleptr', 'wrong_argument_count', 'template_style_without_brackets', 'plain_style_given_brackets', 'number_where_style_goes',
   'string_where_number_goes', 'element_in_wrong_position', 'stray_brace',
   'pixel_count_is_text', 'too_many_leds',
 

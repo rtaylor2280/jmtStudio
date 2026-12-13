@@ -47,7 +47,7 @@ function soundFontsRoot(userData) {
 }
 
 // The figure is stamped onto the library's own meta rather than kept in a side cache, because it
-// is a property OF the library rather than an optimisation about it. A reader that has the meta
+// is a property OF the library rather than an optimization about it. A reader that has the meta
 // has the number, and nothing has to stay in agreement with anything else.
 function metaPath(userData) {
   return path.join(soundFontsRoot(userData), '_jmt_library_meta.json');
@@ -104,7 +104,7 @@ async function compute(userData, { shouldStop = null, onProgress = null } = {}) 
   const started = Date.now();
   let apparent = 0, onDisk = 0, files = 0, folders = 0;
   // Keyed on device AND inode. On Windows this is the NTFS file ID, which is how a hardlinked
-  // name is recognised as the same bytes rather than a second copy.
+  // name is recognized as the same bytes rather than a second copy.
   const seen = new Set();
 
   const walk = async (dir) => {

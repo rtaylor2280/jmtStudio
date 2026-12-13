@@ -34,7 +34,7 @@
 // A stale index that reports a match would link to content that has since
 // changed, and that is the one way to get a WRONG FILE silently — the worst
 // outcome this code can produce, far worse than storing a duplicate. So the
-// index NARROWS THE SEARCH; IT NEVER AUTHORISES THE LINK. Every candidate is
+// index NARROWS THE SEARCH; IT NEVER AUTHORIZES THE LINK. Every candidate is
 // re-hashed and proven to be what the index claims before anything points at
 // it. A miss costs a copy: correct, only larger. A wrong link costs the audio.
 //
@@ -348,7 +348,7 @@ function buildIndex(userData) {
 // Every content hash the library holds, for a question of the form "is this file anywhere in the
 // library?" (the import's "N elsewhere in your library, M new" note). Built from the same index,
 // so it is reading manifests, not hashing. A SOURCE COUNTS ONLY WHEN COMMITTED (its meta.json
-// exists): an import stages the card it is analysing as a source before it decides anything, and
+// exists): an import stages the card it is analyzing as a source before it decides anything, and
 // counting that copy would call every file on the card already owned. `excludeSourceUuids` drops
 // a committed source too: the single import's own, written before its review. [B-643]
 // Returns a Map: hash -> Set of where it is held, 'src:<uuid>' for a source and 'lib' for anything
@@ -439,7 +439,7 @@ function recordContent(index, hash, absPath) {
 // we do not.
 //
 // THE INCOMING FILE IS HASHED HERE AND THE CALLER CANNOT SUPPLY THE ANSWER.
-// This took a hash argument at first, as an optimisation for a caller that had
+// This took a hash argument at first, as an optimization for a caller that had
 // already hashed the file. That is a way to lose someone's audio: hand it a
 // hash that does not describe srcAbs, and if the library happens to hold THAT
 // content the destination gets those bytes instead — a wrong file, reported as

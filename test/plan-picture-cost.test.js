@@ -37,7 +37,7 @@ ok('it shares one listings map across the selection', /const listings = new Map\
   && /planFolderWrite\([^)]*listings/.test(h));
 ok('and yields between fonts', /for \(const name of names\) \{\s*await breathe\(\);/.test(h));
 
-// Behaviour: the one-folder read picks the image beside the item, ignoring other folders.
+// Behavior: the one-folder read picks the image beside the item, ignoring other folders.
 (async () => {
   const { pickPicture } = require('../soundFontPicture');
   ok('a_ names win, then alphabetical', pickPicture(['z.png', 'a_hero.jpg', 'b.png']) === 'a_hero.jpg'

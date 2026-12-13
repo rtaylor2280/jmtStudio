@@ -13,7 +13,7 @@
 // door is free to be wrong about what it did, and the runner must not pass that wrongness
 // through to the screen.
 //
-// The rule for adding to this file: every assertion must trace to a SURFACE. If a normalised
+// The rule for adding to this file: every assertion must trace to a SURFACE. If a normalized
 // field cannot change what the user sees, it does not belong in the guard or in here.
 'use strict';
 
@@ -72,8 +72,8 @@ const RULES = [
 ];
 for (const [name, re, why] of RULES) ok(name, re.test(runner), why);
 
-// ── ORDER: normalise BEFORE reading ──────────────────────────────
-// Normalising after the reads would leave `out.ok` false on a cancel and still report a failure
+// ── ORDER: normalize BEFORE reading ──────────────────────────────
+// Normalizing after the reads would leave `out.ok` false on a cancel and still report a failure
 // — the guard would be present, correct, and useless.
 {
   const norm = runner.indexOf('if (res.canceled) res.ok = true;');
@@ -85,7 +85,7 @@ for (const [name, re, why] of RULES) ok(name, re.test(runner), why);
 
 // ── AND THE GUARD MUST NOT BE THE ONLY COPY OF THE RULE ──────────
 // `_sfExportStoppedNotice` is reachable from callers that never touched the runner, so it has to
-// recognise a named leftover on its own. Two independent checks of one rule is correct here — the
+// recognize a named leftover on its own. Two independent checks of one rule is correct here — the
 // failure mode is a false all-clear, and belt-and-braces is cheap.
 //
 // RE-ANCHORED 2026-09-23. This asserted `_namedLeftovers`, a local that existed only to decide
@@ -98,7 +98,7 @@ for (const [name, re, why] of RULES) ok(name, re.test(runner), why);
   const notice = H.slice(H.indexOf('async function _sfExportStoppedNotice'),
                          H.indexOf('window._sfExportStoppedNotice'));
   ok('the stopped notice was located', notice.length > 200);
-  ok('the stopped notice independently recognises named leftovers',
+  ok('the stopped notice independently recognizes named leftovers',
      /\^ORIGINAL\\\./.test(notice) && /\^DELETE\\\./.test(notice),
      'the notice is reachable from callers that never touched the runner');
   ok('and it tells the user not to delete a restored original',

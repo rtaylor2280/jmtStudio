@@ -5340,7 +5340,7 @@ behaviour and are not tests.
 | BUG-024 | Dev testing | P3 | With several boards and none preferred, the port box showed a port that was not selected. | ✅ Fixed, commit ad51b87 |
 | BUG-025 | Windows pass L8 | P3 | Copy to all presets: a colour matching B1 by default did not re-match each preset's B1. | ✅ Fixed, commit 18b574c |
 | BUG-026 | Windows pass L7 | P3 | Add to config added after the template's empty placeholder preset instead of filling it. | ✅ Fixed, commit 18b574c |
-| NOTE-018 | Windows pass L12, L13 | P4 | A config needing a common folder the library does not have shows a chip but no preflight check. | 1.8.1 |
+| NOTE-018 | Windows pass L12, L13 | P4 | A config needing a common folder the library does not have shows a chip but no preflight check. | 1.8.1: B-752 |
 | NOTE-019 | Windows pass | P4 | Sound Fonts footer: the legend overlapped the library size at a narrow width. | ✅ Fixed, commit 18b574c |
 | BUG-027 | Windows pass | P3 | A bulk import filed beside the originals reported 0 fonts and no space line. | ✅ Fixed, commit 18b574c |
 | BUG-028 | Windows pass L45 | P2 | Save page as proof of purchase never finished on a page and said nothing. | ✅ Fixed, commit 18b574c (stops with a message); see BUG-046 |

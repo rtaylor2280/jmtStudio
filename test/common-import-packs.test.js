@@ -1,6 +1,6 @@
 // A source holding several packs (<Pack>/common each) becomes one common folder per pack, all from
 // the one source and named from each pack's folder; one pack behaves as before. A zip whose top
-// level is other zips is recognised from its listing so the import can refuse it up front.
+// level is other zips is recognized from its listing so the import can refuse it up front.
 // Built through the real common import, so the source layout is the importer's.
 'use strict';
 
@@ -92,7 +92,7 @@ function wav(fill) {
     check('no pack list on a single import', !(r.commons && r.commons.length > 1));
   }
 
-  console.log('a zip of zips is recognised; a zip of folders is not');
+  console.log('a zip of zips is recognized; a zip of folders is not');
   {
     const work = tmp('zip'); dirs.push(work);
     // Build zips with the archiver the app already depends on.

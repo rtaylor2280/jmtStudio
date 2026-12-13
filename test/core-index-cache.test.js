@@ -44,7 +44,7 @@ fs.writeFileSync(path.join(tmp, 'core-index-cache.json'), JSON.stringify({
 
     // Installing a core is what makes a directory a tree, so the fixtures below
     // create one. The original fixture wrote only the tool directories, which
-    // modelled a tree holding no core at all - the one case where every tool is
+    // modeled a tree holding no core at all - the one case where every tool is
     // genuinely an orphan - and so could not tell the two rules below apart.
     const mkTree = (name, installed) => {
       const root = path.join(tmp, name);

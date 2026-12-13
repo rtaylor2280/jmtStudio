@@ -100,15 +100,20 @@
   /**
    * Read a C string literal starting at pos (which must be `"`).
    * Returns { value, end } where end is the position after the closing `"`.
+   * The value is the text between the quotes as written, escapes included, so "Ezra\nBridger"
+   * reads back with its \n and is written back unchanged.
+   * A C string ends on its own line: an unclosed quote returns null at the newline, so it
+   * cannot pair with quotes in later presets. [B-713]
    */
   function readString(text, pos) {
     if (text[pos] !== '"') return null;
-    let i = pos + 1, s = '';
+    let i = pos + 1;
     while (i < text.length) {
       const ch = text[i];
-      if (ch === '\\') { s += text[i + 1] || ''; i += 2; continue; }
-      if (ch === '"')  { return { value: s, end: i + 1 }; }
-      s += ch; i++;
+      if (ch === '\\' && text[i + 1] !== '\n') { i += 2; continue; }
+      if (ch === '"')  { return { value: text.slice(pos + 1, i), end: i + 1 }; }
+      if (ch === '\n') return null;
+      i++;
     }
     return null;
   }
@@ -389,6 +394,9 @@
    * 'helper' = single named template from Style Library (CamelCase, ≤2 angle pairs, no top-level comma)
    * 'inline' = complex expression tree defined directly
    */
+  // The all-caps colors ProffieOS defines as Rgb<> (styles/rgb.h).
+  const ALL_CAPS_COLORS = new Set(['BLACK', 'BLUE', 'CYAN', 'GREEN', 'MAGENTA', 'RED', 'WHITE', 'YELLOW']);
+
   function classifyStyle(type, expr) {
     if (type === 'ref') return 'ref';
     if (!expr) return 'inline';
@@ -402,8 +410,9 @@
     // More than 2 angle-bracket pairs → complex nested tree
     if ((expr.match(/</g) || []).length > 2) return 'inline';
 
-    // Single ALL_CAPS identifier with no angles (e.g. CYAN, WHITE) → inline color constant used as style
-    if (/^[A-Z][A-Z0-9_]*$/.test(outerName(expr))) return 'inline';
+    // ProffieOS's all-caps color constant used as a style (e.g. CYAN) → inline. Any other all-caps
+    // name (e.g. EXE) is a named style. [B-782]
+    if (ALL_CAPS_COLORS.has(expr.trim())) return 'inline';
 
     return 'helper';
   }
@@ -1025,7 +1034,17 @@
    *     warnings:   string[]
    *   }
    */
+  // The last text parsed and its result. The same text is parsed once; each caller gets its own copy
+  // of the result, so a caller that changes what it gets back changes nothing for the next one.
+  let _lastParse = null;
   function parsePresets(text) {
+    if (_lastParse && _lastParse.text === text) return structuredClone(_lastParse.result);
+    const result = _parsePresetsOnce(text);
+    _lastParse = { text, result: structuredClone(result) };
+    return result;
+  }
+
+  function _parsePresetsOnce(text) {
     const warnings    = [];
     const bladeCount  = extractBladeCount(text);
     const declarations = findPresetArrayDeclarations(text);

@@ -52,6 +52,36 @@ function ensureEntriesRoot(userData) {
   return root;
 }
 
+// [B-502] A font folder being built has a marker beside it in the library folder,
+// .creating-<name>, from before its first file until its meta.json is written. A kill in
+// between leaves the marker, and sweepInterruptedCreates removes the half-made folder at the
+// next start-up. A folder with no marker is never touched by the sweep.
+function _creatingMarker(root, name) { return path.join(root, `.creating-${name}`); }
+function _markCreating(root, name) { fs.writeFileSync(_creatingMarker(root, name), ''); }
+function _clearCreating(root, name) { try { fs.rmSync(_creatingMarker(root, name), { force: true }); } catch {} }
+
+// [B-502] At start-up, before the pool releases what nothing uses: a marked folder with no
+// meta.json was never a font, so it goes, and the pool files only it linked are then released.
+// A marked folder that has its meta.json was finished before the kill, so only the marker goes.
+function sweepInterruptedCreates(userData) {
+  const root = entriesRoot(userData);
+  const out = { removed: [], cleared: 0 };
+  let names;
+  try { names = fs.readdirSync(root); } catch { return out; }
+  for (const f of names) {
+    if (!f.startsWith('.creating-')) continue;
+    const name = f.slice('.creating-'.length);
+    const dir = path.join(root, name);
+    if (name && fs.existsSync(dir) && !fs.existsSync(path.join(dir, 'meta.json'))) {
+      try { fs.rmSync(dir, { recursive: true, force: true }); out.removed.push(name); } catch { continue; }
+    } else {
+      out.cleared++;
+    }
+    _clearCreating(root, name);
+  }
+  return out;
+}
+
 // Central per-file manifest store, kept OUTSIDE entry/source folders so it can never
 // export to an SD card. Keyed by uuid: entries/<entryUuid>.json (the live current state
 // of a library font), sources/<sourceUuid>.json (the static source version). See
@@ -315,7 +345,9 @@ async function _copyFolderIntoDir(folderPath, destDir, onProgress, contentIndex,
             // ingestFile only reports !ok when the COPY failed too, which is a
             // real error; let the plain copy below raise it so the message is
             // the one this path has always produced.
-            if (r.ok) linked = r.linked;
+            // Counted as saved space only when the pool already held these bytes; a file it
+            // stored just now is new space, even though the name is linked to it. [B-759]
+            if (r.ok) linked = r.linked && home.stored === false;
             else fs.copyFileSync(abs, dest);
           } else {
             fs.copyFileSync(abs, dest);
@@ -444,6 +476,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
   };
 
   try {
+    _markCreating(root, entryName);
     fs.mkdirSync(entryDir, { recursive: true });
     emit('extracting', { percent: 0 });
 
@@ -472,7 +505,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
       // the option is a request, not a requirement.
       result = await source.extractTo(candidate.path || '', entryDir, (p) => {
         emit('extracting', p);
-      }, { link: true });
+      }, { link: true, exclude: Array.isArray(candidate.excludeDirs) ? candidate.excludeDirs : [] });   // [B-793]
     }
 
     // Tags array. When the caller supplies metadata.tags, that wins (the
@@ -542,6 +575,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
         : [],
       tags: initialTags,
       linkedStyleLibraryEntry: (metadata && metadata.linkedStyleLibraryEntry) || null,
+      linkedStyleColors: (metadata && metadata.linkedStyleColors) || '',   // [B-738]
       purchased: !!(metadata && metadata.purchased),
       author: (metadata && metadata.author) || '',
       acquisitionDate: (metadata && metadata.acquisitionDate)
@@ -599,6 +633,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
     }
 
     fs.writeFileSync(path.join(entryDir, 'meta.json'), JSON.stringify(meta, null, 2));
+    _clearCreating(root, entryName);
 
     // Stamp the content hash at creation so future surveyMerge /
     // exportBackup calls can skip the per-item tree walk and read the
@@ -671,6 +706,7 @@ async function createEntry({ userData, sourceUuid, candidate, name, metadata, on
   } catch (err) {
     // Cleanup partial entry so the library stays consistent.
     try { fs.rmSync(entryDir, { recursive: true, force: true }); } catch {}
+    _clearCreating(root, entryName);
     return { ok: false, error: String(err && err.message || err) };
   }
 }
@@ -759,6 +795,35 @@ async function replaceEntryFiles({ userData, name, folderPath, stripDamagedWavs 
   }
 }
 
+// [B-728] A version takes the place of the font it is a version of. The
+// font gets the version's files (replaceEntryFiles, so it keeps its name, details, place in its
+// source and the configs that use it) and the version goes; its name, and the names it had, become
+// names of the font, so a config that names the version is offered the font when it opens.
+// Only when the font has nothing of its own: its files are still in its source. A version is a
+// font in the same source made from the same font there (the same candidatePath).
+async function makeVersionTheFont({ userData, versionName, fontName, onProgress }) {
+  if (!userData || !versionName || !fontName) return { ok: false, error: 'Missing name' };
+  if (versionName === fontName) return { ok: false, error: 'That is the same font' };
+  const root = entriesRoot(userData);
+  const vDir = path.join(root, versionName);
+  const vm = _readEntryMeta(vDir), fm = _readEntryMeta(path.join(root, fontName));
+  if (!vm || !fm) return { ok: false, error: 'Font not found' };
+  if (!vm.sourceUuid || vm.sourceUuid !== fm.sourceUuid || (vm.candidatePath || '') !== (fm.candidatePath || '')) {
+    return { ok: false, error: `${versionName} is not a version of ${fontName}` };
+  }
+  const cust = getEntryCustomization(userData, fontName);
+  if (!cust || !cust.known) return { ok: false, error: `Could not tell whether ${fontName} has changes of its own` };
+  if (cust.customized) return { ok: false, error: `${fontName} has changes of its own`, customized: true };
+  const rr = await replaceEntryFiles({ userData, name: fontName, folderPath: vDir, onProgress });
+  if (!rr || !rr.ok) return rr || { ok: false, error: 'The files could not be replaced' };
+  const names = [versionName, ...(Array.isArray(vm.formerNames) ? vm.formerNames : [])];
+  const del = await deleteEntry(userData, versionName);
+  for (const n of names) { if (n && n.toLowerCase() !== fontName.toLowerCase()) { try { addFormerName(userData, fontName, n); } catch {} } }
+  try { getEntryCustomization(userData, fontName); } catch {}
+  return { ok: true, name: fontName, removed: versionName, versionLeft: !(del && del.ok),
+    refused: rr.refused || [], added: rr.added };
+}
+
 // Duplicate an existing entry into a new entry of the given name.
 //   mode === 'current': copy the source entry's directory verbatim
 //     (current files + accumulated edits). Meta is copied too, then
@@ -807,20 +872,18 @@ async function duplicateEntry({ userData, sourceName, newName, mode = 'current' 
           const d = path.join(dd, ent.name);
           if (ent.isDirectory()) walkCopy(s, d);
           else if (ent.isFile()) {
-            // meta.json IS NEVER LINKED. It is per-entry state, and the caller
-            // rewrites the destination's copy immediately below — through a shared
-            // name that write would land in the ORIGINAL entry's meta and rename a
-            // font nobody touched. The one file here that is written rather than
-            // only read is the one file that must stay private.
-            const isEntryMeta = (sd === srcDir && ent.name === 'meta.json');
+            // meta.json is not copied: the duplicate's own is written below, last, from the
+            // original's meta in memory. Linked, a write through the shared name would land in the
+            // ORIGINAL entry's meta; and a meta.json present before the end would make a folder
+            // half-made by a kill look finished to sweepInterruptedCreates. [B-502]
+            if (sd === srcDir && ent.name === 'meta.json') continue;
             let linked = false;
-            if (!isEntryMeta) {
-              try { fs.linkSync(s, d); linked = true; } catch { linked = false; }
-            }
+            try { fs.linkSync(s, d); linked = true; } catch { linked = false; }
             if (!linked) fs.copyFileSync(s, d);
           }
         }
       };
+      _markCreating(root, sanitized);
       walkCopy(srcDir, destDir);
       // Patch meta: new identity, fresh timestamps, drop the
       // additions log since the duplicated tree IS the new baseline.
@@ -851,10 +914,12 @@ async function duplicateEntry({ userData, sourceName, newName, mode = 'current' 
       delete meta.contentHash;
       delete meta.contentHashedAt;
       fs.writeFileSync(path.join(destDir, 'meta.json'), JSON.stringify(meta, null, 2));
+      _clearCreating(root, sanitized);
       try { recomputeEntryContentHash(userData, sanitized); } catch {}
       return { ok: true, name: sanitized, meta };
     } catch (err) {
       try { fs.rmSync(destDir, { recursive: true, force: true }); } catch {}
+      _clearCreating(root, sanitized);
       return { ok: false, error: String(err && err.message || err) };
     }
   }
@@ -880,6 +945,7 @@ async function duplicateEntry({ userData, sourceName, newName, mode = 'current' 
       userNotes: srcMeta.userNotes || '',
       purchased: !!srcMeta.purchased,
       linkedStyleLibraryEntry: srcMeta.linkedStyleLibraryEntry || null,
+      linkedStyleColors: srcMeta.linkedStyleColors || '',   // [B-738]
     };
     const r = await createEntry({
       userData,
@@ -962,7 +1028,7 @@ function addFormerName(userData, entryName, incomingName) {
 // matched, by entry name, or by source uuid when the match was a whole stored download (a source
 // with exactly one font names it; a bundle cannot and is skipped). The incoming name is the folder
 // or archive it came from, so `.zip` is dropped: a config names the folder, never the archive.
-// Called only for matches the user went along with - left unticked, or the import cancelled or
+// Called only for matches the user went along with - left unticked, or the import canceled or
 // closed with "Open existing" - never for a copy they imported. [B-641]
 function addImportAliases(userData, pairs) {
   if (!userData || !Array.isArray(pairs)) return { ok: false, error: 'Missing argument' };
@@ -1462,7 +1528,7 @@ function entryFolderExistsAt(name, destDir) {
 // [B-400] `opts.onBytes` reports the DESTINATION-side hashing, which is the expensive half of
 // this question and used to run in total silence behind a right-click Export. A font is hundreds
 // of files; on a card this is seconds of nothing happening.
-// `opts.shouldStop` HONOURED 2026-09-24 [B-420]. This is a READ - it hashes a whole font at
+// `opts.shouldStop` HONORED 2026-09-24 [B-420]. This is a READ - it hashes a whole font at
 // the destination to answer "is it already there" - and it had no stop check, so a cancel during
 // the primary export's conflict scan waited for the current font to finish hashing. Same defect as
 // `planExport`, one size smaller: bounded by a font rather than by a hundred tracks.
@@ -1473,7 +1539,7 @@ function entryFolderExistsAt(name, destDir) {
 // Trusted, and cheap, because they were computed when the entry was hashed and live in the
 // central manifest alongside `meta.contentHash`. Re-deriving them reads the library to learn what
 // is already written down; the dirty flag is the app's own signal that they need recomputing and
-// is honoured rather than second-guessed.
+// is honored rather than second-guessed.
 //
 // EXTRACTED BECAUSE THE DIFFERENTIAL WRITE NEEDS THE SAME ANSWER AS THE COMPARE. If the write
 // resolved the library's hashes even slightly differently from the compare that decided the
@@ -1550,7 +1616,7 @@ async function entryMatchesAt(userData, name, destDir, opts = {}) {
   // hashed and live in the central manifest, kept in step with meta.contentHash
   // by the same walk. Re-deriving them would read the library to learn what we
   // already wrote down. The dirty flag is the app's own signal that they need
-  // recomputing, and it is honoured here rather than second-guessed.
+  // recomputing, and it is honored here rather than second-guessed.
   const { hashFile } = require('./soundFontFileHash');
   let libRecords = _libRecordsFor(userData, name, srcDir);
   if (!libRecords) return { ok: true, exists: true, identical: false, reason: 'unreadable' };
@@ -1706,7 +1772,7 @@ async function _moveAside(fromRoot, toRoot, rel) {
   const from = path.join(fromRoot, rel), to = path.join(toRoot, rel);
   await fs.promises.mkdir(path.dirname(to), { recursive: true });
   // Windows `rename` will not replace a directory and is unreliable over an existing file on
-  // some filesystems; removing the target first makes the behaviour the same everywhere.
+  // some filesystems; removing the target first makes the behavior the same everywhere.
   try { await fs.promises.rm(to, { force: true }); } catch {}
   await fs.promises.rename(from, to);
 }
@@ -1872,7 +1938,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
       // move rather than add.
       //
       // A caller that does not pre-plan still works: door 1, the tests, and anything written
-      // later fall through to planning here. One behaviour, two entry points - not two designs.
+      // later fall through to planning here. One behavior, two entry points - not two designs.
       const plan = (opts.plan && opts.plan.ok) ? opts.plan
         : await planFolderWrite(userData, name, destDir, { shouldStop: opts.shouldStop || null });
       if (plan && plan.canceled) {
@@ -1910,7 +1976,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
         if (typeof opts.onUnits === 'function') { try { opts.onUnits(PER_FILE_UNIT); } catch {} }
         // ONLY A SUPERSEDED FILE IS EXPECTING A REPLACEMENT. An EXTRA is parked because the
         // library does not have it and never will, so the post-copy check below must not treat
-        // its absence as a write that failed and put it back. First run of the behavioural test
+        // its absence as a write that failed and put it back. First run of the behavioral test
         // caught exactly that: the extra was dutifully restored and Replace stopped meaning
         // make-it-match.
         if (toWrite.has(rel)) _awaitingWrite.add(rel);
@@ -1939,7 +2005,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
           if (!_awaitingWrite.has(rel)) continue;   // an extra: it was parked to GO
           // `isFile`, not `existsSync`. A library entry that is a DIRECTORY makes the copy
           // walker create a directory of that name at the destination, which exists happily and
-          // is not the file that was supposed to arrive. Found by the behavioural test.
+          // is not the file that was supposed to arrive. Found by the behavioral test.
           let arrived = false;
           try { arrived = fs.statSync(path.join(targetDir, rel)).isFile(); } catch {}
           if (arrived) continue;
@@ -1955,7 +2021,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
         }
       }
     } catch (err) {
-      // ── Cancelled: take the half-written font back off the card ───── [B-005 item 4]
+      // ── Canceled: take the half-written font back off the card ───── [B-005 item 4]
       //
       // REMOVING THE PARTIAL IS THE SAFER ANSWER, AND IT IS SAFE TO DO HERE. `targetDir` is
       // always a folder THIS call created a few lines above - 'rename' minted a fresh name,
@@ -1992,7 +2058,7 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
         // AND IT RETURNS HERE. Falling through reaches the retry-rm of `targetDir` below,
         // which is the ordinary path's way of taking a half-written font back off the card - and
         // under a differential write `targetDir` is the user's whole font. Found by the
-        // behavioural test on its first run: cancelling mid-copy left an EMPTY folder.
+        // behavioral test on its first run: canceling mid-copy left an EMPTY folder.
         if (_differential) {
           await _undoDifferential(targetDir, asideDir, _displaced, _created);
           restoredOriginal = true;
@@ -2023,8 +2089,8 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
             out.leftovers.push(asideDir);
           }
           // THE SAME OFFER THE NON-REPLACE PATH MAKES. [B-005 item 4] Found reviewing for
-          // parity 2026-09-21: cancelling a REPLACE renamed the partial to DELETE.<name> and
-          // merely MENTIONED it, while cancelling a fresh export OFFERED to clear it. Same
+          // parity 2026-09-21: canceling a REPLACE renamed the partial to DELETE.<name> and
+          // merely MENTIONED it, while canceling a fresh export OFFERED to clear it. Same
           // situation, same slow delete, two different treatments - and replace is the case
           // where the user most wants the card tidy, because they were deliberately
           // overwriting something.
@@ -2080,12 +2146,12 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
           } catch { /* rename failed - fall through and try the ordinary removal */ }
         }
 
-        // RETRIED, BECAUSE THIS SILENTLY FAILED ON THE CARD. The user cancelled an export to a
+        // RETRIED, BECAUSE THIS SILENTLY FAILED ON THE CARD. The user canceled an export to a
         // board card and the partial folder was still there afterwards. A single `rm` here
         // looked sufficient and was not: on Windows a directory containing a file whose
         // handle is still open cannot be removed (EBUSY/EPERM), and the write stream's handle
         // release is asynchronous. The real fix is upstream - the copy now waits for 'close'
-        // before unlinking - but this is the second line of defence for a handle held by
+        // before unlinking - but this is the second line of defense for a handle held by
         // something else, and the failure it guards against is invisible without it.
         // `removed` is REPORTED, not swallowed: the renderer tells the user a partial may
         // still be at the destination rather than claiming a clean stop.
@@ -2266,9 +2332,9 @@ async function exportEntryToFolder(userData, name, destDir, mode = 'rename', onB
     // font, put back by the failure path above, and this line would delete it - turning a
     // recoverable failure into data loss. The rm is only safe while that path can only
     // contain a partial WE wrote. [B-005 item 4]
-    // AND NEVER FOR A DIFFERENTIAL WRITE, RESTORED OR NOT. This line's whole licence is that
+    // AND NEVER FOR A DIFFERENTIAL WRITE, RESTORED OR NOT. This line's whole license is that
     // `targetDir` could only ever hold a partial WE created. A differential replace writes INTO
-    // the user's existing folder, so that licence is gone: here the line deletes the font.
+    // the user's existing folder, so that license is gone: here the line deletes the font.
     if (!restoredOriginal && !_differential) {
       try { fs.rmSync(targetDir, { recursive: true, force: true }); } catch {}
     }
@@ -2741,7 +2807,7 @@ function resolveEntryEffectsDirty(userData, entryName) {
 // the user's own work is worse than an unflagged one.
 // [B-313] Each file's standing against the font's source, for the Files list:
 //   added / changed / renamed  - customized (blue)
-//   removed                    - in the source, not in the font (grey; can be added back)
+//   removed                    - in the source, not in the font (gray; can be added back)
 //   missing                    - the font had it, it is no longer on disk and the app did not remove it
 //                                (red; can be added back when the source has it)
 // Missing files are noticed where the record is rebuilt (recomputeEntryContentHash), before the rebuild
@@ -2792,7 +2858,7 @@ function getEntryFileStates(userData, entryName) {
   files.push(...st.files);
   const srcHash = st.srcHash;
   // A picture at the top of the folder is left out of the comparison (it never makes a font Customized),
-  // so one the font no longer has is listed here as removed, to show greyed and be added back. [B-511]
+  // so one the font no longer has is listed here as removed, to show grayed and be added back. [B-511]
   const listed = new Set(files.map(f => f.path));
   for (const [k] of srcHash) {
     if (!/^[^/]+\.(png|jpe?g|gif|webp|bmp)$/i.test(k) || listed.has(k) || missing.has(k)) continue;
@@ -3228,6 +3294,8 @@ function planWorkBytes(plan) {
 }
 
 module.exports = {
+  sweepInterruptedCreates,
+  makeVersionTheFont,
   entriesRoot,
   ensureEntriesRoot,
   listEntries,

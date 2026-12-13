@@ -81,7 +81,7 @@ check('the preload carries the lock and the bring-forward',
 
 const opened = (main.match(/new BrowserWindow\(\{\s*parent: win,/g) || []).length;
 const kept = (main.match(/_keepWithStudio\(bw\);/g) || []).length;
-check('every browser window opened over Studio goes through it', opened === 2 && kept === 2, `${opened} opened, ${kept} kept`);
+check('every browser window opened over Studio goes through it', opened >= 2 && kept === opened, `${opened} opened, ${kept} kept`);
 
 console.log(failures ? `\n${failures} failing` : '\nall passed');
 process.exit(failures ? 1 : 0);

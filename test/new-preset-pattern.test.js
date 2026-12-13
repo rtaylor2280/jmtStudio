@@ -2,10 +2,10 @@
 //
 // Each blade takes what most of the bank's live presets have there, a tie going to the earliest.
 // A wrapper around its own preset's B1 counts as one pattern and lands around the new B1, its
-// matched colour moved to B1's. Disabled presets and the charge preset do not count.
+// matched color moved to B1's. Disabled presets and the charge preset do not count.
 //
 // Runs the renderer's own functions, extracted from index.html, over configs parsed by the real
-// preset parser. Colour resolution is stubbed with a table of style defaults, as in
+// preset parser. Color resolution is stubbed with a table of style defaults, as in
 // color-copy-keeps-preset.test.js; the argument writer is the real one (effect-args.js).
 'use strict';
 
@@ -153,7 +153,7 @@ console.log('only live presets count');
   check('a bank holding only the charge preset gives Black', out[1] === 'StylePtr<Black>()' && out[2] === 'StylePtr<Black>()', out.join(' | '));
 }
 
-console.log('matched colours');
+console.log('matched colors');
 {
   const g = pa.writeRegistryArg('BASE_COLOR_ARG', GREEN, '');
   const r = pa.writeRegistryArg('BASE_COLOR_ARG', RED, '');
@@ -164,8 +164,8 @@ console.log('matched colours');
   ]), 'StylePtr<BlueStyle>()');
   const one = sandbox.presetParser.extractStyleSlots(out[1])[0];
   const rgb = one && one.colorArg ? Array.from(pa.readRegistryArg('BASE_COLOR_ARG', one.colorArg).values) : null;
-  check('wrappers matched to their B1\'s colour count as one pattern', /PixelSwitchWrapper<BlueStyle>/.test(out[1]), out[1]);
-  check('and take the new B1\'s colour', JSON.stringify(rgb) === JSON.stringify(BLUE), `${out[1]} -> ${JSON.stringify(rgb)}`);
+  check('wrappers matched to their B1\'s color count as one pattern', /PixelSwitchWrapper<BlueStyle>/.test(out[1]), out[1]);
+  check('and take the new B1\'s color', JSON.stringify(rgb) === JSON.stringify(BLUE), `${out[1]} -> ${JSON.stringify(rgb)}`);
 }
 
 console.log('an empty bank');

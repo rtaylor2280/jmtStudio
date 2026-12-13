@@ -25,7 +25,7 @@ const MAX_SIGNATURES = 2000;
 const MAX_TEXT = 1000;
 const PATTERN_BUDGET_MS = 50;
 // About shows SCHEMA.n, where n is the dataset versions added together less this base, so the data 1.8
-// shipped with (error messages 4, locked catalogue 8) reads 1.0 and each dataset publish adds one.
+// shipped with (error messages 4, locked catalog 8) reads 1.0 and each dataset publish adds one.
 const RELEASE_BASE = 12;
 
 const SAMPLES = ['a'.repeat(2000), `'${'a'.repeat(1000)}' was not declared in this scope`, ' '.repeat(2000),
@@ -66,7 +66,7 @@ const _sha256 = text => crypto.createHash('sha256').update(text, 'utf8').digest(
 
 class DataRail {
   // opts: userData, appVersion, bundled (the locked shipped copy), unlock(locked) -> Promise<data>,
-  //       apply(data), get(url) -> Promise<string>, isAtLeast(have, want), catalogue (optional)
+  //       apply(data), get(url) -> Promise<string>, isAtLeast(have, want), catalog (optional)
   constructor(opts) {
     this.opts = opts;
     this.current = { version: opts.bundled.version, updated: opts.bundled.updated };
@@ -124,7 +124,8 @@ class DataRail {
       const index = JSON.parse(await this.opts.get(`${BASE_URL}index.json`));
       const entry = index && index.schema === SCHEMA && index.datasets && index.datasets[DATASET];
       if (!entry) return 'failed';
-      const results = [await this._checkErrors(entry), await this._checkCatalogue(index.datasets[CATALOGUE_DATASET])];
+      const results = [await this._checkErrors(entry), await this._checkCatalogue(index.datasets[CATALOGUE_DATASET]),
+        await this._checkGuide(index.datasets.guide)];
       if (results.includes('failed')) return 'failed';
       return results.includes('updated') ? 'updated' : 'current';
     } catch { return 'failed'; }
@@ -137,6 +138,12 @@ class DataRail {
   async _checkCatalogue(entry) {
     if (!this.opts.catalogue || !entry || this._tooNew(entry)) return 'current';
     return this.opts.catalogue.check(BASE_URL, entry);
+  }
+
+  // The getting-started guide (guideRail.js). [B-742]
+  async _checkGuide(entry) {
+    if (!this.opts.guide || !entry || this._tooNew(entry)) return 'current';
+    return this.opts.guide.check(BASE_URL, entry, this.opts.get);
   }
 
   async _checkErrors(entry) {

@@ -1,7 +1,7 @@
 // The Win32 half of winSystem.js: registry, device, process-list and process-kill calls made
 // in-process through koffi. [B-681]
 //
-// NO CHILD PROCESSES. Behaviour-based antivirus kills an Electron app that keeps starting
+// NO CHILD PROCESSES. Behavior-based antivirus kills an Electron app that keeps starting
 // reg.exe, tasklist, taskkill and PowerShell (QA BUG-012), so each of those is a direct Win32
 // call here:
 //   regValue      RegGetValueW on HKEY_LOCAL_MACHINE, read-only            (was reg query)

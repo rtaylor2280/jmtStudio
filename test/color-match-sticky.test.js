@@ -1,8 +1,8 @@
-// Sticky Match B1: a colour matched to B1 moves when B1's colour moves.
+// Sticky Match B1: a color matched to B1 moves when B1's color moves.
 //
 // The rule, 2026-10-21: "once you match it stays matched till you either delete/change the style
-// for it (B2 in this case) or manually change the color." Nothing records the match; a colour set on
-// a blade that still equals B1's OLD colour is matched, so rematchColors rewrites exactly those.
+// for it (B2 in this case) or manually change the color." Nothing records the match; a color set on
+// a blade that still equals B1's OLD color is matched, so rematchColors rewrites exactly those.
 'use strict';
 
 const fs = require('fs');
@@ -27,29 +27,29 @@ const base = (p) => Array.from(pa.readRegistryArg('BASE_COLOR_ARG', p).values);
 const alt = (p) => Array.from(pa.readRegistryArg('ALT_COLOR_ARG', p).values);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-console.log('sticky colour match');
+console.log('sticky color match');
 {
   const p = pa.writeRegistryArg('BASE_COLOR_ARG', RED, '');
   const r = pa.rematchColors(p, RED, BLUE);
-  check('A COLOUR STILL EQUAL TO B1\'S OLD COLOUR MOVES TO ITS NEW ONE', r !== null && eq(base(r), BLUE), r);
+  check('A COLOR STILL EQUAL TO B1\'S OLD COLOR MOVES TO ITS NEW ONE', r !== null && eq(base(r), BLUE), r);
 }
 {
   const p = pa.writeRegistryArg('BASE_COLOR_ARG', GREEN, '');
-  check('a colour changed by hand stays where it is', pa.rematchColors(p, RED, BLUE) === null);
+  check('a color changed by hand stays where it is', pa.rematchColors(p, RED, BLUE) === null);
 }
 {
   const p = pa.writeRegistryArg('ALT_COLOR_ARG', GREEN, pa.writeRegistryArg('BASE_COLOR_ARG', RED, ''));
   const r = pa.rematchColors(p, RED, BLUE);
-  check('only the matched colour moves; the blade\'s other colours keep theirs', eq(base(r), BLUE) && eq(alt(r), GREEN), r);
+  check('only the matched color moves; the blade\'s other colors keep theirs', eq(base(r), BLUE) && eq(alt(r), GREEN), r);
 }
 {
   const p = pa.writeRegistryArg('ALT_COLOR_ARG', RED, pa.writeRegistryArg('BASE_COLOR_ARG', RED, ''));
   const r = pa.rematchColors(p, RED, BLUE);
-  check('every colour matched on the blade moves (any colour row can be matched)', eq(base(r), BLUE) && eq(alt(r), BLUE), r);
+  check('every color matched on the blade moves (any color row can be matched)', eq(base(r), BLUE) && eq(alt(r), BLUE), r);
 }
 {
   const p = pa.writeRegistryArg('ALT_COLOR_ARG', GREEN, '');
-  check('A DEFAULT IS NEVER A MATCH: an unset colour is not touched', pa.rematchColors(p, [0, 0, 0], BLUE) === null);
+  check('A DEFAULT IS NEVER A MATCH: an unset color is not touched', pa.rematchColors(p, [0, 0, 0], BLUE) === null);
 }
 {
   const r = pa.rematchColors('65535,0,0', RED, BLUE);

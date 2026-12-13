@@ -124,7 +124,7 @@ window.clearToolchainBusy = () => {
 //
 // That indicator is written once by toolchain:initialize at startup and never
 // revisited, so it went on reading "Toolchain ready" while the plugin the next
-// build needs was absent. Reachable three ways, not just one: cancelling an
+// build needs was absent. Reachable three ways, not just one: canceling an
 // install, an install that failed offline, or pinning to a plugin you have never
 // downloaded. Deliberately does NOT overwrite _lastToolchainStatus, so the real
 // startup answer is still there to restore. (2026-08-15)
@@ -180,7 +180,7 @@ let _userChosenPortPath = null;   // the path they chose
 // preference order, no change to auto-select.
 //
 // NOTHING SHOWING IS NOT A CHOICE. If no port is selected we deliberately promote
-// nothing, so a board arriving later can still be picked up - behaviour it was confirmed is
+// nothing, so a board arriving later can still be picked up - behavior it was confirmed is
 // already correct and must not regress ("if no board was available at the time of compile
 // and one shows up... we can use that / we already do").
 function lockDisplayedPort() {
@@ -350,14 +350,14 @@ function _typeFlashHint(sdFlash) {
 // Reported on the Crucible (topic 7957) by a Steam Deck user who believed the flash was wiping
 // their SOUND FONTS. It is not - a flash never touches the SD card. What was on screen was
 // dfu-util's ERASE pass drawing a progress bar to 100% before the download bar: two
-// identical-looking bars back to back, the first labelled Erase.
+// identical-looking bars back to back, the first labeled Erase.
 //
 // THE CONDITION IS WHICH dfu-util IS BUNDLED, NOT WHICH OS. Measured 2026-09-26:
 //   · 0.9  (our Windows, and the Arduino package on ALL platforms) mentions erasing only as a
 //     verbose log line, "Erasing page size %i at address ...". No bar.
 //   · 0.11 (our mac + linux) draws a full `Erase [====] 100%` bar, same treatment as Download.
 // BOTH ERASE. Erasing before writing is how flash memory works; 0.11 simply narrates it. So this
-// is not a platform behaviour and must not be described to anyone as one.
+// is not a platform behavior and must not be described to anyone as one.
 // The platform test below is therefore a STAND-IN for "does this build ship 0.11" - true as
 // written, and the thing to re-check before trusting it is the bundled version, not the OS.
 function _platformFlashHint() {
@@ -396,6 +396,12 @@ let _portsBeforeDfu = [];      // port paths present before entering DFU — use
 let _dfuRetryRecheck     = false;  // retry button should re-poll (not restart flash flow)
 let _dfuRetryAutoFlash   = true;   // whether to auto-flash when retry re-poll succeeds
 window._isFlashing = false;
+let _serialPlugRetrying = false;   // the plug-in open retry is running [BUG-015]
+// [BUG-017] Board forensics found the board in bootloader mode with no usable driver. The driver step
+// runs first; then the flash records the board before flashing (_forensicsRecordAfterDriver), or a
+// forensics run on its own finishes its copy (_dfuReadyThen, called once the board can be reached).
+let _forensicsRecordAfterDriver = false;
+let _dfuReadyThen = null;
 window.onEditorContentChanged = () => {
   if (compileSuccess) {
     compileSuccess = false;
@@ -455,7 +461,7 @@ async function initBuildPanel() {
       // with a startup race in it - and the failure was silent, so a real
       // download went unshown. A `downloading` phase happens only during a
       // plugin install, so it is sufficient on its own. `index` is deliberately
-      // excluded: that step is a small catalogue fetch and it is where an
+      // excluded: that step is a small catalog fetch and it is where an
       // offline attempt dies, which is the case that should NOT open a panel.
       // (2026-08-15)
       if (phase !== 'downloading') return;
@@ -634,6 +640,13 @@ async function initBuildPanel() {
     stopPortWatch();
     _flashFollowsCompile = false;
     document.getElementById('build-modal').style.display = 'none';
+    if (isDfuMode && !dfuDeviceReady && (_forensicsRecordAfterDriver || _dfuReadyThen)) {
+      _forensicsRecordAfterDriver = false;
+      _dfuReadyThen = null;
+      const msg = "The original firmware was not saved, and nothing was flashed.";
+      appendLog(msg, true);
+      setStatus('flash', 'warn', 'Original firmware not saved');
+    }
   });
   document.getElementById('bm-v1-feedback-link').addEventListener('click', e => {
     e.preventDefault();
@@ -700,7 +713,7 @@ async function initBuildPanel() {
       startDfuWaitModal(true, _dfuRetryAutoFlash, true);
     } else {
       appendModalLog('', false);
-      appendModalLog(result.detail || 'Driver install was cancelled or failed.', true);
+      appendModalLog(result.detail || 'Driver install was canceled or failed.', true);
       appendModalLog("The driver was not installed. Try again, or email studio@jmtfoundry.com and we'll help you get it set up.", false);
       setupBtn.textContent = '▶ Install DFU Driver';
       setupBtn.style.display = 'inline-block';
@@ -768,7 +781,7 @@ async function initBuildPanel() {
 // dirty prompts. Preflight reads and searches the OS tree over IPC, so the window is long enough
 // to read as a dead click.
 //
-// It raises the app's busy overlay - the small centred card with the knight rider bar and one
+// It raises the app's busy overlay - the small centered card with the knight rider bar and one
 // line of text. Not the build modal: that one carries a log pane and an Abort, and during the
 // gates there is nothing to log and nothing to abort, so it renders as an empty terminal.
 //
@@ -784,17 +797,18 @@ async function initBuildPanel() {
 // Raising it is this function's job; taking it down is the SUCCESSOR's, per the modal handoff
 // rule - the preflight dialog and the build modal each close it as they paint. The only closes
 // here are terminal ones: a cancel, or a gate the user declined.
-let _gateCancelled = false;
+let _gateCanceled = false;
+window.isCompileGateCanceled = () => _gateCanceled;
 
 function setGatePhase(on) {
   if (typeof showBusy !== 'function') return;
   if (on) {
-    _gateCancelled = false;
+    _gateCanceled = false;
     // "Preparing to compile", not "Checking your config": the window covers the guard, the
     // checks AND the save prompts, so a label naming only the checking is wrong for the last
     // third of it. One line names the umbrella; naming the current STEP is what the progress
     // detail line is for, and this card does not have one.
-    showBusy('Preparing to compile...', { onCancel: () => { _gateCancelled = true; hideBusy(); } });
+    showBusy('Preparing to compile...', { onCancel: () => { _gateCanceled = true; hideBusy(); } });
   } else {
     hideBusy();
   }
@@ -808,6 +822,7 @@ let _compileOnly = false;
 
 async function doCompile(opts) {
   if (isBusy) return;
+  _gateCanceled = false;   // a new click is a new run; an earlier Cancel ended only its own
   _compileOnly = !!(opts && opts.compileOnly);
   // [B-470] A CLICK DURING THE CACHE CHECK IS REFUSED. The button stays enabled while the check
   // runs, because disabling it blinked it on every config switch (tried and reverted 2026-10-21),
@@ -854,7 +869,7 @@ async function doCompile(opts) {
   const _sdCompile = window.checkMassStorageSafety
     ? await window.checkMassStorageSafety(selectedUsb, 'compile')
     : true;
-  if (!_sdCompile || _gateCancelled) { setGatePhase(false); return; } // Cancel from the SD guard
+  if (!_sdCompile || _gateCanceled) { setGatePhase(false); return; } // Cancel from the SD guard
 
   // [B-668] Compiling a Mass Storage build on a standard plugin that has a JMT version: the same
   // offer as picking the USB type. Whatever the answer, the compile goes on, with the plugin it leaves.
@@ -877,7 +892,7 @@ async function doCompile(opts) {
   const _preflight = window.runPreflight
     ? await window.runPreflight()
     : true;
-  if (!_preflight || _gateCancelled) { setGatePhase(false); return; } // Cancel from the preflight gate
+  if (!_preflight || _gateCanceled) { setGatePhase(false); return; } // Cancel from the preflight gate
 
   // Dirty checks — prompt the user instead of auto-saving. Config first (Save As is
   // offered since the user may want to compile a copy at a new path), then Style
@@ -907,7 +922,7 @@ async function doCompile(opts) {
     hideBusy();
     const choice = await _unsaved;
     if (choice === 'cancel') { setGatePhase(false); return; }
-    // Cancelling the Save / Save As file picker (or a write failure) bails the
+    // Canceling the Save / Save As file picker (or a write failure) bails the
     // compile — same effect as picking Cancel on the dirty modal.
     if (choice === 'save'   && !await window.doSave())   { setGatePhase(false); return; }
     if (choice === 'saveas' && !await window.doSaveAs()) { setGatePhase(false); return; }
@@ -1031,9 +1046,9 @@ async function doFlash() {
     return;
   }
 
-  // NOTE: do NOT add a pre-flight guard that refuses when the selected port is not a recognised
+  // NOTE: do NOT add a pre-flight guard that refuses when the selected port is not a recognized
   // Proffieboard. One was tried on 2026-08-14 and removed the same hour: a board we do not
-  // recognise but which DOES answer the 1200-bps touch reset - a clone, a future revision, a custom
+  // recognize but which DOES answer the 1200-bps touch reset - a clone, a future revision, a custom
   // build - is precisely the case ungating exists for, and a guard here refuses it before the reset
   // is ever sent. The attempt has to happen. Anything that reads as "we know this will fail"
   // belongs AFTER the attempt, where the touch reset has actually answered. (2026-08-14)
@@ -1046,9 +1061,9 @@ async function doFlash() {
     : true;
   if (_sdFlash === 'recompile') { _flashAfterSdFix(); return; }
   if (!_sdFlash) {
-    // Cancelled — the auto-flash-after-compile path pre-sets "flashing..." and
+    // Canceled — the auto-flash-after-compile path pre-sets "flashing..." and
     // hides Close, so restore a usable, closable state instead of stranding it.
-    if (el('bm-status')) el('bm-status').textContent = 'Flash cancelled. Click Flash to try again.';
+    if (el('bm-status')) el('bm-status').textContent = 'Flash canceled. Click Flash to try again.';
     if (el('bm-close'))  el('bm-close').style.display = 'inline-block';
     if (el('bm-abort'))  el('bm-abort').style.display = 'none';
     setFlashEnabled(true);
@@ -1127,9 +1142,18 @@ async function doFlash() {
     setBusy(true);
     const _bfStage = await _forensicsStageInFlash();
     setBusy(false);
+    if (_bfStage === 'driver') {
+      // [BUG-017] The board is waiting in bootloader mode. Set up its driver, then the bootloader-mode
+      // flash records it before anything is flashed.
+      stopFlashTimer();
+      _forensicsRecordAfterDriver = true;
+      _setupDfuModeUI();
+      startDfuWaitModal(true, true, false);
+      return;
+    }
     if (_bfStage === 'cancel') {
       stopFlashTimer();
-      setBuildTitle('Flash cancelled', { busy: false, color: 'var(--c-text-bright)' });
+      setBuildTitle('Flash canceled', { busy: false, color: 'var(--c-text-bright)' });
       document.getElementById('bm-bar').className = '';
       document.getElementById('bm-status').textContent = 'Nothing was flashed. Click Flash to try again.';
       document.getElementById('bm-close').style.display = 'inline-block';
@@ -1346,7 +1370,8 @@ async function showBoardRecords(sn) {
         main.textContent = `${fmt(it.at)} · ${what}`;
         d.title = main.textContent + (it.version ? ` · ${_osLabel(it.version)}` : '');
         d.appendChild(main);
-        const tags = [it.isOriginal ? 'original' : '', _sameStamp(it.stamp, _boardInstalled) ? 'on the board now' : ''].filter(Boolean);
+        const tags = [it.isOriginal ? 'original' : '', _sameStamp(it.stamp, _boardInstalled) ? 'on the board now' : '',
+                      it.kind === 'forensics' && !it.firmware ? 'firmware not copied' : ''].filter(Boolean);
         if (tags.length) { const t = document.createElement('span'); t.className = 'br-tag br-rec-tags'; t.textContent = tags.join(' · '); d.appendChild(t); }
         d.onclick = () => { _recsScroll = s.scrollTop; selected = it; render(); };
       }
@@ -1462,7 +1487,7 @@ function _forensicsOpenModal(title) {
   setBarMode('knightrider');
 }
 
-// Ends the way a compile or flash ends: finishBuildModal sets the title colour, bar, status and buttons.
+// Ends the way a compile or flash ends: finishBuildModal sets the title color, bar, status and buttons.
 function _forensicsEndModal(ok, title, statusText, { isFlash = false } = {}) {
   finishBuildModal(ok, title, statusText || '', { isFlash });
 }
@@ -1476,10 +1501,45 @@ async function runBoardForensics() {
   _forensicsOpenModal('Running board forensics');
   const r = await _forensicsCaptureInModal(sn);
   setBusy(false);
+  if (!r.ok && r.needsDfuDriver) {
+    // [BUG-017] The board is waiting in bootloader mode with no usable driver. Set the driver up, then
+    // finish the copy from bootloader mode and send the board back to its firmware.
+    _dfuReadyThen = () => _finishForensicsAfterDriver(sn);
+    _setupDfuModeUI();
+    startDfuWaitModal(true, false, false);
+    return;
+  }
   // The board was reset, so what it reported before is stale. Forget it, THEN look for the board
   // again so it is asked afresh, the order a regular flash uses.
   forgetBoardOSVersion();
   try { await refreshPorts(); } catch {}
+  _forensicsEndModal(r.ok, r.ok ? '✓ Board recorded' : '✗ Board forensics did not finish',
+    r.ok ? (window.isConfigOpen?.()
+      ? 'Right-click Flash to flash the original firmware back or show the board records.'
+      : 'Use Show Board Records to view it or flash the original firmware back.') : (r.error || ''));
+}
+
+// [BUG-017] Board forensics on its own, after its driver was set up: the copy from bootloader mode, then
+// the board is sent back to its firmware.
+async function _finishForensicsAfterDriver(sn) {
+  setBusy(true);
+  _forensicsOpenModal('Running board forensics');
+  const r = await _forensicsCaptureInModal(sn, { bootloader: true });
+  try { await window.electronAPI.forensicsLeaveBootloader(sn); } catch {}
+  setBusy(false);
+  exitDfuMode();
+  forgetBoardOSVersion();
+  // The board comes back on its own port a moment after leaving the bootloader; pick that port again.
+  for (let i = 0; i < 20; i++) {
+    try { await refreshPorts(); } catch {}
+    const back = (cachedPorts || []).find(p => String(p.serialNumber || '').toUpperCase() === String(sn).toUpperCase());
+    if (back) {
+      const sel = el('bp-port-select');
+      if (sel && selectedPort !== back.path) { sel.value = back.path; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      break;
+    }
+    await new Promise(r => setTimeout(r, 500));
+  }
   _forensicsEndModal(r.ok, r.ok ? '✓ Board recorded' : '✗ Board forensics did not finish',
     r.ok ? (window.isConfigOpen?.()
       ? 'Right-click Flash to flash the original firmware back or show the board records.'
@@ -1712,6 +1772,7 @@ async function _forensicsStageInFlash({ sn: givenSN = null, bootloader = false }
   if (!sn || (!bootloader && !selectedPort)) return 'flash';
   const r = await _forensicsCaptureInModal(sn, { bootloader });
   if (r && r.ok) return 'flash';
+  if (r && r.needsDfuDriver && !bootloader) return 'driver';
   const go = await _askInBuildModal({
     title: 'Board forensics did not finish',
     message: `${(r && r.error) || 'The firmware was not copied.'}\n\nFlash anyway?`,
@@ -1843,7 +1904,7 @@ async function refreshPorts() {
     //
     // This branch runs when NO Proffieboard is detected, which is exactly when a
     // user is most likely to be choosing a port by hand - and it used to blank
-    // the selection unconditionally. The multi-board branch above has honoured
+    // the selection unconditionally. The multi-board branch above has honored
     // `manualPath` all along; this one never did, so a pick made here was
     // silently discarded by the next refresh. Since flashing was ungated, an
     // unrecognised port is now a legitimate choice and has to survive.
@@ -1912,9 +1973,28 @@ async function refreshPorts() {
   //   - !window._isFlashing: don't grab the port mid-flash
   //   - !_serialAutoPaused: the post-flash reopen is owned by resumeSerialAfterFlash;
   //     don't race it
-  if (_serialActive && !_serialOpen && selectedPort && !window._isFlashing && !_serialAutoPaused) {
-    await openSerialMonitor();
-    el('bp-serial-input')?.focus();
+  // A port that has just appeared can refuse the first open (Access denied) while Windows finishes
+  // setting it up, so the open is retried every 500 ms for up to 5 s before an error shows. [BUG-015]
+  if (_serialActive && !_serialOpen && selectedPort && !window._isFlashing && !_serialAutoPaused && !_serialPlugRetrying) {
+    _serialPlugRetrying = true;
+    try {
+      const port = selectedPort;
+      const t0 = Date.now();
+      const keepTrying = () => _serialActive && !_serialOpen && selectedPort === port
+        && !window._isFlashing && !_serialAutoPaused && Date.now() - t0 < 5000;
+      _serialSetStatus(`connecting ${port}...`, false);
+      await openSerialMonitor({ quiet: true });
+      while (keepTrying()) {
+        await new Promise(r => setTimeout(r, 500));
+        await openSerialMonitor({ quiet: true });
+      }
+      if (_serialActive && !_serialOpen && selectedPort === port && !window._isFlashing && !_serialAutoPaused) {
+        await openSerialMonitor();
+      }
+      if (_serialOpen) el('bp-serial-input')?.focus();
+    } finally {
+      _serialPlugRetrying = false;
+    }
   }
   _refreshInterruptedFlashStatus();
 }
@@ -2038,9 +2118,9 @@ function updateUsbChangedIndicator() {
 }
 
 // Two things can make the port worth a second look, and they share the existing `.field-changed`
-// red rather than inventing a second warning colour.
+// red rather than inventing a second warning color.
 //
-// Flashing is no longer gated on the port being a recognised Proffieboard, so this is what replaces
+// Flashing is no longer gated on the port being a recognized Proffieboard, so this is what replaces
 // the block: the control is live, and it says plainly that we did not find a board here. Marking is
 // not refusing - the user may know better, and `flash()` resolves identity by serial number anyway.
 // (2026-08-14)
@@ -2215,7 +2295,7 @@ function onBuildLog({ line, isError }) {
   appendModalLog(shown, isError);
 }
 
-function onBuildStatus({ type, ok, needsProffieOS, message, coreVersion, running, detail }) {
+function onBuildStatus({ type, ok, needsProffieOS, message, coreVersion, running, detail, aborted }) {
   // A background repair is fetching a plugin nothing is pinned to. The panel has
   // to know, so it does not offer to install the same one again - but Compile
   // stays available, because this plugin is not what the current build needs and
@@ -2344,6 +2424,9 @@ function onBuildStatus({ type, ok, needsProffieOS, message, coreVersion, running
   } else if (type === 'compile') {
     if (ok === null) {
       setStatus('compile', 'pending', message);
+    } else if (!ok && aborted) {
+      // A compile the user stopped did not fail: the neutral dot, not the failure red. [B-689]
+      setStatus('compile', '', 'Compile stopped');
     } else {
       setStatus('compile', ok ? 'ok' : 'error', ok ? 'Compile successful' : 'Compile error');
       // Same dead hover as the flash chip had: the label repeated over itself. extractCompileError
@@ -2611,7 +2694,20 @@ function _refreshFlashProvenance(currentConfigHash, currentBuildPkgHash, isKnown
     : 'Flashed from a different version of this config.';
 }
 
-function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sourceChanged, interrupted, coreVersion, osVersion, addonsVersion, compiledFqbn, compiledUsb }) {
+// [B-029] The board in bootloader mode is not the one the firmware is built for, so nothing was
+// flashed, and nothing can be: the dialog's one button closes it and the flash window behind it.
+async function _showBoardMismatch(m) {
+  await window.promptConfirm({
+    title: 'This firmware is for a different board',
+    message: `This firmware is built for a ${m.built}, and the connected board (${m.serial}) is a ${m.found}. `
+           + `Nothing was flashed. On the wrong board every pad and power channel is mapped wrong, `
+           + `which can damage what is wired to it. Pick the right board and compile again.`,
+    confirmText: 'Close', confirmKind: 'danger', hideCancel: true,
+  });
+  el('bm-close')?.click();
+}
+
+function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sourceChanged, interrupted, coreVersion, osVersion, addonsVersion, compiledFqbn, compiledUsb, boardMismatch }) {
   if (type === 'compile') {
     if (ok) {
       compileSuccess = true;
@@ -2721,6 +2817,15 @@ function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sour
         // is actually looking at when this happens.
         _dfuPortNote = note;
       }
+      if (boardMismatch) {
+        _flashTargetPort = null;
+        _flashTargetSN   = null;
+        finishBuildModal(false, '✗ Not Flashed', error);
+        if (error) appendLog(`
+⚠ ${error}`, true);
+        _showBoardMismatch(boardMismatch);
+        return;
+      }
       // Auto-recovery: touch reset succeeded and the board IS in DFU, but the WinUSB
       // driver isn't bound on this USB instance. Switch to DFU mode and run the driver
       // install flow with autoFlash=true so the flash continues once the driver lands.
@@ -2783,7 +2888,7 @@ function onBuildDone({ type, ok, error, aborted, retriable, needsDfuDriver, sour
       // compile, watcher-triggered flash) where the target wasn't frozen.
       // Never record an UNIDENTIFIED port as this config's last-flashed port. `_flashTargetPort` is
       // the board the resolver actually settled on, so it is always trustworthy; the fallback is
-      // live state, and since flashing is no longer gated on the port being a recognised
+      // live state, and since flashing is no longer gated on the port being a recognized
       // Proffieboard that fallback can now be something like COM3. Persisting it means the config
       // reopens pointed at a port no board will ever appear on, and the next flash sits waiting for
       // a connection that cannot happen. Better to record nothing than a wrong port. (2026-08-14)
@@ -2842,6 +2947,8 @@ function showBuildModal(title) {
 // us, passes busy:false. Same construction as _sfSetImportBar - one owner of
 // every write means the class cannot be left on. [B-322]
 function setBuildTitle(text, { busy = false, color = null } = {}) {
+  if (/Compile Successful/.test(text)) window.jmtGuide?.event('compile-done');   // [B-742]
+  if (/Flash Complete|Flashed, one more step/.test(text)) window.jmtGuide?.event('flash-done');
   const t = document.getElementById('bm-title');
   if (!t) return;
   t.textContent = text;
@@ -2994,7 +3101,7 @@ function showMultiBoardSelect(proffieports) {
 }
 
 /**
- * Render a terminal status: first line emphasised, the rest muted beneath it.
+ * Render a terminal status: first line emphasized, the rest muted beneath it.
  *
  * Every summary already arrives as "what happened\nwhat to do", so the split is
  * structural and needs no knowledge of the message - it improves all of them,
@@ -3057,7 +3164,7 @@ function _withUserConfigName(text) {
   if (!text) return text;
   const el = document.getElementById('input-filename');
   const base = (el && el.value.trim()) || '';
-  // No name yet means the staging basename IS the name the user would recognise, so
+  // No name yet means the staging basename IS the name the user would recognize, so
   // there is nothing to substitute — the default in the filename field is my_config.
   if (!base) return text;
   const own = base.toLowerCase().endsWith('.h') ? base : `${base}.h`;
@@ -3067,7 +3174,7 @@ function _withUserConfigName(text) {
 
 // [B-289] An interrupted flash's next step depends on one thing: whether the board still has a port.
 // With one, flashing again is the step and Bootloader Mode the fallback; without one, the Flash button
-// is greyed, so Bootloader Mode is the only step offered. Redrawn as the port list changes while the
+// is grayed, so Bootloader Mode is the only step offered. Redrawn as the port list changes while the
 // message is up, since a board can take a moment to come back on its port.
 let _interruptedFlashBase = null;
 // In Bootloader Mode there is no port; the bootloader check below is what says the board is back.
@@ -3156,6 +3263,7 @@ function _refreshInterruptedFlashStatus() {
   _applyInterruptedFlashAction();
 }
 function finishBuildModal(success, title, statusMsg, { retriable = false, isFlash = false } = {}) {
+  if (!success) window.jmtGuide?.event(isFlash || /Flash/.test(title || '') ? 'flash-failed' : 'compile-failed');   // [B-742]
   stopCompileHints();
   stopPortWatch();
   stopCompileTimer();
@@ -3270,7 +3378,7 @@ const SERIAL_MAX_LINES = 1000;
 // so every shipped build since has logged a line to the console on every serial packet —
 // found 2026-10-05 when the noise buried the console we were debugging an import in.
 // Left in place rather than deleted because it is genuinely useful for the collapse/pause
-// behaviour it was written for; flip it to turn it back on for that, and off again after.
+// behavior it was written for; flip it to turn it back on for that, and off again after.
 const SERIAL_DEBUG = false;
 let _serialRxBytes = 0;
 // When the board last said anything, and what it has said since a reset was sent
@@ -3604,16 +3712,17 @@ function _serialSetStatus(text, connected) {
   if (input) input.disabled = !connected;
 }
 
-async function openSerialMonitor() {
+async function openSerialMonitor({ quiet = false } = {}) {
   if (_serialOpen) return;
   if (!selectedPort) {
     _serialSetStatus('no port selected', false);
     _updateSerialPauseButton();
     return;
   }
-  _serialSetStatus(`connecting ${selectedPort}...`, false);
+  if (!quiet) _serialSetStatus(`connecting ${selectedPort}...`, false);
   const res = await window.electronAPI.openSerial(selectedPort, 115200);
   if (!res || !res.ok) {
+    if (quiet) return;   // a caller that is retrying says what it is waiting for
     _serialSetStatus(`error: ${res?.error || 'failed to open'}`, false);
     _updateSerialPauseButton();
     return;
@@ -3809,7 +3918,13 @@ function _syncSerialLogActions() {
 function _fieldText(id) {
   const f = document.getElementById(id);
   if (!f) return '';
-  if (f.tagName === 'SELECT') return (f.selectedOptions[0]?.textContent || f.value || '').trim();
+  if (f.tagName === 'SELECT') {
+    // A placeholder ("Select board…") is no choice, so its row is left out; a missing value
+    // ("ProffieOS 7.13 needed") says something, and stays. [B-721]
+    const o = f.selectedOptions[0];
+    if (!f.value && !(o && o.dataset.missing)) return '';
+    return (o?.textContent || f.value || '').trim();
+  }
   return String(f.value || '').trim();
 }
 function _logHeader(title, lineCount, appVersion) {
@@ -3899,8 +4014,22 @@ async function resumeSerialAfterFlash() {
   if (_serialAutoPaused) {
     _serialAutoPaused = false;
     if (_serialActive && selectedPort) {
-      // Give the board ~800ms to enumerate after reset
-      setTimeout(() => { if (_serialActive && !window._isFlashing) openSerialMonitor(); }, 800);
+      // The board takes a while to come back on its port after a flash, so the monitor keeps trying
+      // every 500 ms for up to 20 s, and stops if it is closed or a flash starts. [B-697]
+      // The port is named from before the flash: while the board is away no port is selected. [BUG-015]
+      const port = selectedPort;
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const t0 = Date.now();
+      await sleep(800);
+      while (_serialActive && !window._isFlashing && !_serialOpen && Date.now() - t0 < 20000) {
+        _serialSetStatus(`waiting for ${port}...`, false);
+        if (selectedPort) await openSerialMonitor({ quiet: true });
+        if (!_serialOpen) await sleep(500);
+      }
+      if (_serialActive && !window._isFlashing && !_serialOpen) {
+        _serialSetStatus(`${port} didn't come back after the flash. Click ↺ (Refresh ports) to try again.`, false);
+        _updateSerialPauseButton();
+      }
     }
   }
 }
@@ -3997,7 +4126,7 @@ function wireSerialMonitor() {
 
 // Single source of truth for whether Compile can run, and — the part that was
 // missing — WHY it can't. Compile has six independent preconditions and only one
-// of them (no file open) is evident from looking at the screen, so a greyed-out
+// of them (no file open) is evident from looking at the screen, so a grayed-out
 // button with no explanation leaves the user guessing. That is especially true
 // for a first-timer, whose most likely blocker is an OS version they never
 // noticed they had to choose.
@@ -4058,7 +4187,7 @@ function applyCompileButtonState() {
   if (!btn) return;
   const reason = compileBlockedReason();
   btn.disabled = !!reason;
-  // A cache answer that lands while the menu is open greys Compile; the menu goes with it rather
+  // A cache answer that lands while the menu is open grays Compile; the menu goes with it rather
   // than offering a build the button no longer allows. [B-466]
   if (btn.disabled && _closeCompileMenu) _closeCompileMenu();
   // A check in flight does not disable the button (that blinks it on every config switch); the
@@ -4230,6 +4359,119 @@ async function restartBoardViaMonitor(portPath) {
   return { ok: true, status: 'restarted', via: 'monitor', back: true, ready: _serialOpen };
 }
 window._bpRestartBoardViaMonitor = restartBoardViaMonitor;
+
+// A plugin whose USB mass storage is safe past 4 GiB: any JMT build ("4.6.0-jmt"), or a standard plugin newer
+// than 4.6 ("4.7.0"). Unknown is not safe.
+function _mscSafeCore(core) {
+  const v = String(core || '').trim().toLowerCase();
+  if (!v) return false;
+  if (/-jmt$/.test(v)) return true;
+  const m = v.match(/^(\d+)\.(\d+)/);
+  if (!m) return false;
+  const major = +m[1], minor = +m[2];
+  return major > 4 || (major === 4 && minor > 6);
+}
+
+// Whether SD Export can offer "Enable SD via Proffieboard" [B-088]: a Proffieboard on the selected port, nothing
+// building or flashing, the open config set to a Mass Storage USB type with an active MOUNT_SD_SETTING, and that
+// config is what is flashed on this board: this session's flash, or the board's last recorded flash holding
+// the same config text. Resolves { port, sn } or null.
+async function enableSdReadiness() {
+  if (!selectedPort || !selectedPortIsProffieboard || !selectedPortSN) return null;
+  if (isBusy || isDfuMode || window._isFlashing) return null;
+  if (!/msc/i.test(selectedUsb || '')) return null;
+  let text = '';
+  try { text = window.getEditorContent() || ''; } catch {}
+  if (!(typeof window._configHasMountSdSetting === 'function' && window._configHasMountSdSetting(text))) return null;
+  let flashed = !!(_flashedBuildKey && _lastKnownConfigHash && _flashedBuildKey.configHash === _lastKnownConfigHash
+    && (!_flashedBuildKey.sn || _flashedBuildKey.sn === selectedPortSN));
+  let last = null;
+  try {
+    const r = await window.electronAPI.forensicsRecords(selectedPortSN);
+    last = ((r && r.recordings) || []).filter(x => x.kind === 'flash').pop() || null;
+  } catch {}
+  if (!flashed && last && last.configSha256) {
+    try {
+      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      const hex = Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
+      flashed = hex === last.configSha256;
+    } catch {}
+  }
+  if (!flashed) return null;
+  // The firmware on the board has to be built with the JMT plugin, or a standard plugin newer than 4.6: up to
+  // 4.6 the plugin's USB mass storage wraps every address past 4 GiB and can damage the card (B-668).
+  if (!_mscSafeCore(last && last.detail && last.detail.coreVersion)) return null;
+  return { port: selectedPort, sn: selectedPortSN };
+}
+window._bpEnableSdReadiness = enableSdReadiness;
+
+// Sends `sd 1` through this Serial Monitor, echoed in the log like anything typed there, and waits for the
+// board's "SD Access ON" (main records it, board:sdSharedInApp). Waits for a quiet line first and sends once
+// more on "Whut?", since the first command after the monitor connects can arrive damaged (B-649).
+// Resolves { status: 'on' | 'no-answer' | 'unavailable' }.
+async function enableSdViaMonitor(portPath, { cardMounted = null } = {}) {
+  const up = s => String(s || '').toUpperCase();
+  if (!portPath || up(selectedPort) !== up(portPath) || isBusy || isDfuMode || window._isFlashing) return { status: 'unavailable' };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const shared = async () => {
+    try { const r = await window.electronAPI.boardSdSharedInApp(portPath); return !!(r && r.shared); }
+    catch { return false; }
+  };
+  // Already sharing, but Enable is only offered while the card is not showing: the card was ejected and the
+  // board kept sharing it. Windows does not bring an ejected card back on its own; `sd 0` then `sd 1` does.
+  // sd 0 under a MOUNTED card cuts it off like pulling it out, so it goes only when Windows is asked fresh
+  // and has no card from this board; a card that is mounted is simply 'on'. Unknown counts as mounted.
+  const wasShared = await shared();
+  // Always a fresh connection: one left open across a board restart can take writes that never reach the
+  // board. The port can be held for a moment (the on-connect version probe after a reload or a reconnect),
+  // so the monitor gets a few tries over about 5 s before the port counts as unavailable.
+  await window.electronAPI.closeSerial();
+  _serialOpen = false;
+  for (let i = 0; i < 7 && !_serialOpen; i++) { await openSerialMonitor(); if (!_serialOpen) await sleep(700); }
+  if (!_serialOpen) return { status: 'unavailable' };
+  await sleep(500);
+  const tSettle = Date.now();
+  if (!_serialLastRxAt) _serialLastRxAt = tSettle;
+  while (Date.now() - _serialLastRxAt < 1500 && Date.now() - tSettle < 15000) await sleep(100);
+  const send = async () => {
+    _serialAppend('> sd 1\n');
+    const log = el('bp-serial-log');
+    if (log) log.scrollTop = log.scrollHeight;
+    _serialRxSinceReset = '';
+    const w = await window.electronAPI.writeSerial('sd 1\n');
+    return !!(w && w.ok);
+  };
+  try {
+    if (wasShared) {
+      // Asked right before sd 0, so nothing can mount in between.
+      let mounted = true;
+      try { mounted = typeof cardMounted === 'function' ? await cardMounted() : true; } catch { mounted = true; }
+      if (mounted) return { status: 'on' };
+      _serialAppend('> sd 0\n');
+      const w = await window.electronAPI.writeSerial('sd 0\n');
+      if (!(w && w.ok)) return { status: 'no-answer' };
+      const t0 = Date.now();
+      while (Date.now() - t0 < 4000 && (await shared())) await sleep(100);
+      if (await shared()) return { status: 'no-answer' };
+      await sleep(500);
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!(await send())) return { status: 'no-answer' };   // the port opened; the board did not take the write
+      const t0 = Date.now();
+      let garbled = false;
+      while (Date.now() - t0 < 4000) {
+        if (await shared()) return { status: 'on' };
+        if (/Whut\?/.test(_serialRxSinceReset || '')) { garbled = true; break; }
+        await sleep(100);
+      }
+      if (!garbled) break;
+    }
+  } finally {
+    _serialRxSinceReset = null;
+  }
+  return { status: 'no-answer' };
+}
+window._bpEnableSdViaMonitor = enableSdViaMonitor;
 
 // Why Flash is unavailable, in plain terms. Deliberately does NOT restructure the
 // enable logic the way compileBlockedReason() does: setFlashEnabled() takes an
@@ -4532,7 +4774,7 @@ async function checkCacheForConfig(missStatus, opts) {
     // the check alone would leave the old claim standing, which is how the status
     // line kept promising a ready build over an empty selection. Narrowed to this
     // reason on purpose — the other !canCheck paths (+ New with no content or no
-    // FQBN yet) must keep their existing behaviour.
+    // FQBN yet) must keep their existing behavior.
     if (!hasVer && window._configOsVersionMissing && seq === _cacheCheckSeq) {
       compileSuccess = false;
       _currentBuildDir = null;
@@ -4727,6 +4969,7 @@ async function _checkDfuOnEntry() {
 function exitDfuMode() {
   isDfuMode      = false;
   dfuDeviceReady = false;
+  _forensicsRecordAfterDriver = false;   // [BUG-017] never carried past bootloader mode
 
   // Restore normal port elements
   ['bp-port-select', 'bp-board-display', 'bp-btn-refresh-ports',
@@ -4790,9 +5033,9 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   document.getElementById('bm-timer-flash').style.display = 'none';
   document.getElementById('bm-abort').textContent = '⊘ Cancel';
 
-  let cancelled = false;
+  let canceled = false;
   const abortBtn = document.getElementById('bm-abort');
-  const cancelHandler = () => { cancelled = true; };
+  const cancelHandler = () => { canceled = true; };
   abortBtn.addEventListener('click', cancelHandler, { once: true });
 
   let dfuResult = { found: false, accessible: false };
@@ -4800,7 +5043,7 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   let notAccessibleStart = null;
   const retryStart  = isRetry ? Date.now() : null;
 
-  while (!cancelled) {
+  while (!canceled) {
     dfuResult = await window.electronAPI.detectDFU();
 
     if (dfuResult.found && dfuResult.accessible) break;  // fully ready — always stop
@@ -4838,7 +5081,7 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   }
   abortBtn.removeEventListener('click', cancelHandler);
 
-  if (cancelled) {
+  if (canceled) {
     document.getElementById('build-modal').style.display = 'none';
     // Stay in DFU mode — user can compile and Flash later to resume
     if (dfuResult.found && !dfuResult.accessible) {
@@ -4875,6 +5118,9 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
         appendModalLog('If it still fails, click Install DFU Driver below.', false);
       } else {
         appendModalLog('The board is in bootloader mode, but JMT Studio cannot reach it until its driver is set up.', false);
+        if (_forensicsRecordAfterDriver || _dfuReadyThen) {
+          appendModalLog('Board forensics needs it to copy the board\'s firmware. Nothing is flashed until the copy is made.', false);
+        }
         appendModalLog('', false);
         appendModalLog('  Detected: STM32 Bootloader (0483:df11)', false);
         appendModalLog('', false);
@@ -4973,6 +5219,12 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
   setBuildTitle('⚡ DFU Device Ready', { color: 'var(--c-title-accent)' });
   setBarMode('success');
 
+  if (_dfuReadyThen) {
+    const then = _dfuReadyThen;
+    _dfuReadyThen = null;
+    await then();
+    return;
+  }
   if (autoFlash && compileSuccess) {
     appendModalLog('Firmware ready. Flashing now...', false);
     doFlashDFU();
@@ -5013,8 +5265,8 @@ async function doFlashDFU() {
     : true;
   if (_sdFlash === 'recompile') { _flashAfterSdFix(); return; }
   if (!_sdFlash) {
-    // Cancelled — restore a usable, closable state instead of stranding it.
-    if (el('bm-status')) el('bm-status').textContent = 'Flash cancelled. Click Flash to try again.';
+    // Canceled — restore a usable, closable state instead of stranding it.
+    if (el('bm-status')) el('bm-status').textContent = 'Flash canceled. Click Flash to try again.';
     if (el('bm-close'))  el('bm-close').style.display = 'inline-block';
     if (el('bm-abort'))  el('bm-abort').style.display = 'none';
     setFlashEnabled(true);
@@ -5046,7 +5298,8 @@ async function doFlashDFU() {
   } catch {}
   let _dfuRecorded = false;
   if (_dfuFlashSN) {
-    const ans = await _forensicsAskBeforeFlash({ sn: _dfuFlashSN, bootloader: true });
+    const ans = _forensicsRecordAfterDriver ? 'record' : await _forensicsAskBeforeFlash({ sn: _dfuFlashSN, bootloader: true });
+    _forensicsRecordAfterDriver = false;
     if (ans === 'cancel') { document.getElementById('build-modal').style.display = 'none'; setFlashEnabled(true); return; }
     if (ans === 'record') {
       document.getElementById('bm-log').innerHTML = '';
@@ -5076,7 +5329,7 @@ async function doFlashDFU() {
   setStatus('flash', 'pending', 'Flashing via DFU...');
   _typeFlashHint(_sdFlash);
 
-  await window.electronAPI.flashDFU(_currentBuildDir, _dfuFlashSN, _flashRecordInfo());   // [B-661] the build's real folder, as the normal flash does
+  await window.electronAPI.flashDFU(_currentBuildDir, _dfuFlashSN, _flashRecordInfo(), selectedFqbn);   // [B-661] the build's real folder, as the normal flash does
   setBusy(false);
   // onBuildDone handles success/failure via IPC
 }
@@ -5225,7 +5478,7 @@ async function _onWebUsbFixClick() {
   btn.classList.remove('busy-dots');
   btn.textContent = 'Fix WebUSB';
   closeBtn.style.display = 'inline-block';
-  if (res && res.status === 'cancelled') {
+  if (res && res.status === 'canceled') {
     _setWebUsbStatus('Firmware flashed successfully.',
       'WebUSB was not fixed, so browser tools like ProffieOS Workbench will not connect until it is.');
   } else {
@@ -5236,12 +5489,25 @@ async function _onWebUsbFixClick() {
 
 let _dfuFlashSN = null;   // the board a bootloader-mode flash went to, from dfu-util's list [B-543]
 async function watchForSerialAfterDfu() {
-  const timeout    = 10000;
+  // A board flashed on this computer for the first time comes back only once Windows has set it
+  // up, which can outlast 10 s; the watch goes on to 45 s and says why after the first 10. [B-691]
+  const timeout    = 45000;
+  const slowAfter  = 10000;
+  let saidSlow     = false;
   const start      = Date.now();
   const preDfuPaths = new Set(_portsBeforeDfu);
 
-  while (Date.now() - start < timeout) {
-    await new Promise(r => setTimeout(r, 500));
+  // After the 45 s the window says the board was not seen, and the watch goes on, once a second,
+  // until the window is closed: a board plugged back in then is still picked up. [BUG-014]
+  let late = false;
+  const windowOpen = () => document.getElementById('build-modal').style.display !== 'none';
+  while (Date.now() - start < timeout || (late && windowOpen())) {
+    await new Promise(r => setTimeout(r, late ? 1000 : 500));
+    if (!late && !saidSlow && Date.now() - start > slowAfter) {
+      saidSlow = true;
+      document.getElementById('bm-status').textContent =
+        'Waiting for the board. The first time a board is flashed on this computer, Windows sets it up, which can take a minute.';
+    }
     const result = await window.electronAPI.getRecommendedPort();
     if (result.ok && result.proffieports && result.proffieports.length > 0) {
       // With the flashed board's serial known (dfu-util, before the flash), wait for that board; another
@@ -5272,20 +5538,28 @@ async function watchForSerialAfterDfu() {
         window.electronAPI.forensicsRecordLastFlash?.(lastFlashedSN, _flashRecordInfo())?.catch?.(() => {});
       }
       _dfuFlashSN = null;
-      setTimeout(() => exitDfuMode(), 1500);
+      if (late) refreshPorts();
+      else setTimeout(() => exitDfuMode(), 1500);
       _webUsbCheckAfterDfu(lastFlashedSN);   // [B-660]
       return;
     }
+    if (!late && Date.now() - start >= timeout) {
+      late = true;
+      _portsBeforeDfu = [];
+      exitDfuMode();
+      setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
+      document.getElementById('bm-close').style.display = 'inline-block';
+      document.getElementById('bm-status').textContent =
+        'Flash complete, but the board has not been detected yet. Try power cycling.';
+      appendModalLog('Board not detected after restart. Try power cycling or reconnecting.', true);
+    }
   }
-
-  _portsBeforeDfu = [];
-  exitDfuMode();
-  setBuildTitle('✓ Flash Complete', { color: 'var(--c-success-text)' });
-  document.getElementById('bm-close').style.display = 'inline-block';
+  if (!late) {
+    // The loop ended without a pass past the timeout (the window was closed first).
+    _portsBeforeDfu = [];
+    exitDfuMode();
+  }
   _dfuFlashSN = null;
-  document.getElementById('bm-status').textContent =
-    'Flash complete, but the board has not been detected yet. Try power cycling.';
-  appendModalLog('Board not detected after restart. Try power cycling or reconnecting.', true);
 }
 
 // ── OS version signal ──────────────────────────────────
@@ -5421,7 +5695,7 @@ function applyOSVersionSignal() {
   // what made "could not read" render identically to "board agrees" - the whole
   // defect this entry opens with. Only speaks when there is a REASON: a null
   // reason means the probe has not run yet, which resolves in a moment and is not
-  // worth a line. Deliberately no colour change: nothing is known to be WRONG, the
+  // worth a line. Deliberately no color change: nothing is known to be WRONG, the
   // selected version may be perfectly right, and red would be a claim we cannot
   // support. This states what is unknown, which is all we have. (2026-08-19)
   if (!_boardOSVersion && _boardOSReason && selectedPort && selectedPortIsProffieboard) {

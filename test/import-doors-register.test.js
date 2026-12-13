@@ -6,12 +6,12 @@
 // anyone reading code. The import count has the same history - eight doors on 2026-10-01, thirteen
 // on 2026-10-04, twenty-nine once routes were separated from doors.
 //
-// A BEHAVIOUR SWEEP IS NOT A REGISTER. 2026-10-04 swept the check and the eject across every
+// A BEHAVIOR SWEEP IS NOT A REGISTER. 2026-10-04 swept the check and the eject across every
 // door by hand. That sweep rots the moment someone adds a door; this is what fails when they do.
 //
 // WHAT THIS CAN AND CANNOT SEE. It reconciles COUNTS and HANDLER NAMES. It cannot tell whether a
 // door's eject is on the right surface or whether its ending matches the unit/files rule - those
-// are judgements, and the register records them in prose for a human. A name-shaped detector also
+// are judgments, and the register records them in prose for a human. A name-shaped detector also
 // misses a door whose name does not admit what it does: `versions:copyProp` slipped past the
 // handler sweep on 2026-09-29 because "copy" is not "import". That limit travels with the result.
 'use strict';

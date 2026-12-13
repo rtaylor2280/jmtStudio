@@ -5,7 +5,7 @@
  * font, merged the backup, and set the single font conflict to "Keep yours". Result:
  * "Nothing to merge", and the track was never restored. 53 tracks where the backup had 54.
  *
- * A DECISION ABOUT A FONT CANCELLED WORK ON TRACKS. Tracks are never a conflict — the
+ * A DECISION ABOUT A FONT CANCELED WORK ON TRACKS. Tracks are never a conflict — the
  * merge dialog says so itself: "Shared tracks merge silently: any tracks from the backup that
  * you don't already have are added." So no choice the user makes covers them, and counting only
  * the buckets that CAN conflict makes them invisible.

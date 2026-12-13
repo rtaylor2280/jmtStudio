@@ -61,7 +61,7 @@ check('a row holds its image (a new one drops one saved earlier this session, ke
 check('the × drops it and deletes the file', /closest\('\.cand-image-clear'\)[\s\S]{0,200}_sfDropReviewImage\(row\.dataset\.image\);\s*delete row\.dataset\.image;/.test(html));
 check('Import carries it with the row', /demoUrl,\s*image: row\.dataset\.image \|\| '',\s*\}\);/.test(html));
 check('once the font is created, its image goes in keeping its own name, then the file goes',
-  /else if \(pick\.image\) \{[\s\S]{0,600}_sfReplaceItemImage\(\{ kind: 'entry', id: fontName, oldSubPath: own && own\.subPath, filePath: pick\.image, keepName: true \}\)[\s\S]{0,60}_sfDropReviewImage\(pick\.image\);/.test(html));
+  /if \(res && res\.ok && pick\.image\) \{[\s\S]{0,600}_sfReplaceItemImage\(\{ kind: 'entry', id: fontName, oldSubPath: own && own\.subPath, filePath: pick\.image, keepName: true \}\)[\s\S]{0,60}_sfDropReviewImage\(pick\.image\);/.test(html));
 check('closing the review, imported or not, deletes every image still held',
   /linkCaptureClose\(\); \} catch \{\}\s*for \(const f of Array\.from\(_sfReviewImages\)\) _sfDropReviewImage\(f\);/.test(html));
 check("the picture replaces the font's own, keeping its own name, then the temp folder goes",
@@ -83,7 +83,7 @@ const stripPre = fs.readFileSync(path.join(ROOT, 'linkPicksPreload.js'), 'utf8')
 check('each row has an Undo button, JMT blue, on the right, with what it puts back as its hover',
   /grid-template-columns: max-content minmax\(0, 1fr\) max-content;/.test(strip)
   && /\.undo \{ background: var\(--jmt-blue\);/.test(strip)
-  && /b\.textContent = 'Undo';\s*b\.title = undo;\s*b\.addEventListener\('click', \(\) => window\.linkPicks\.undo\(key\)\);/.test(strip)
+  && /b\.textContent = undoText \|\| 'Undo';[^\n]*\s*b\.title = undo;\s*b\.addEventListener\('click', \(\) => window\.linkPicks\.undo\(key\)\);/.test(strip)
   && /undo: \(key\) => ipcRenderer\.send\('linkpicks:undo', \{ key \}\)/.test(stripPre));
 check('main removes the row and hands the undo to whoever opened the browser',
   /strip\.webContents\.ipc\.on\('linkpicks:undo'/.test(main)

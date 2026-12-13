@@ -130,7 +130,7 @@ check('a usable core alongside an old one still counts',
 
 // ── retry guard, including abort ───────────────────────────────────────────
 // Mirrors the condition in compile(). The abort term matters: a build the user
-// cancelled must never be silently re-run, however its output happens to read.
+// canceled must never be silently re-run, however its output happens to read.
 function shouldRetry(result, aborted) {
   return !result.ok && !aborted && _looksLikeUnusableCore(result);
 }

@@ -1,10 +1,10 @@
 // The JMT plugin's version identity [B-668].
 //
-//   1. "-jmt" survives normalising, in every spelling, and never collapses to the stock version.
+//   1. "-jmt" survives normalizing, in every spelling, and never collapses to the stock version.
 //      The defect guarded: normalizeVersion parsing each part with parseInt, so "4.6.0-jmt" became "4.6.0",
 //      and a JMT cancel would have deleted the stock tree.
 //   2. Ordering: 4.6.0 < 4.6.0-jmt < 4.7.0, so "newer available" still means a real release.
-//   3. A JMT tree is recognised from its platform.txt stamp, while its directory keeps
+//   3. A JMT tree is recognized from its platform.txt stamp, while its directory keeps
 //      arduino-cli's own name ("4.6"), and the stock tree beside it still reads as stock.
 //   4. The reset's tool sweep keeps a JMT tree's compiler (the index only lists the stock version's).
 'use strict';
@@ -21,7 +21,7 @@ function check(label, actual, expected) {
   if (!ok) failures++;
 }
 
-console.log('1. the mark survives normalising');
+console.log('1. the mark survives normalizing');
 for (const s of ['4.6-jmt', '4.6.0-jmt', '4.6.0-jmt.1', '4.6.0 JMT', '4.6-JMT', ' 4.6.0-jmt ']) {
   check(`"${s}" -> 4.6.0-jmt`, cv.normalizeVersion(s), '4.6.0-jmt');
 }

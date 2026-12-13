@@ -65,7 +65,7 @@ console.log('— REGRESSION: names that legitimately CONTAIN a board token —')
 // "contains both builds", not "converted into". proffie is the right answer.
 eq('juansith', 'JUANSITH´S SATELE PROFFIE AND XENOPIXEL V3', 'proffie');
 eq('juansith', 'JUANSITH´S HE-MAN 83 PROFFIE AND XENOPIXEL V3', 'proffie');
-// The conventional labelled-sibling shape every other vendor ships.
+// The conventional labeled-sibling shape every other vendor ships.
 eq('plain board folder', 'proffie', 'proffie');
 eq('plain board folder', 'Proffie', 'proffie');
 eq('plain board folder', 'cfx', 'cfx');

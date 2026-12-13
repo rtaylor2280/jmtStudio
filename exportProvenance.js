@@ -235,7 +235,7 @@ const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { retu
 function writeProvenance({
   destDir, configSource = '', configContent = null, usedFonts = [],
   stylesName = '', stylesContent = null, stylesUsed = 0,
-  fontCount = 0, commonFolders = [], appVersion = '', dateStr = null,
+  fontCount = 0, commonFolders = [], appVersion = '', dateStr = null, keepRecord = true,
 } = {}) {
   const wrote = [], failed = [];
   if (!destDir) return { ok: false, error: 'Missing destDir', wrote, failed };
@@ -291,7 +291,8 @@ function writeProvenance({
   });
   writeOne(destDir, README_NAME, readme, wrote, failed);
 
-  try {
+  // [B-673] Not removable: the card's record is not written here.
+  if (keepRecord) try {
     const record = [
       ...wrote.filter((n) => n !== README_NAME)
         .map((n) => ({ name: n, hash: hashOf(fs.readFileSync(path.join(destDir, n))) })),

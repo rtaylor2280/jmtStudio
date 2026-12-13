@@ -49,7 +49,7 @@ const ok = (name, cond, why) => {
 // What the renderer is allowed to rely on from each export result. Adding a field here is the
 // deliberate act; reading one that is not here is the defect this file exists for.
 //
-// `ok`, `error` and `canceled` are on every result by construction (the cancel-normalising
+// `ok`, `error` and `canceled` are on every result by construction (the cancel-normalizing
 // rule), so they are implicit rather than repeated per entry.
 const UNIVERSAL = ['ok', 'error', 'canceled'];
 // WRITTEN FROM MEMORY THE FIRST TIME AND WRONG IN THREE PLACES - `kept`, `observed` and

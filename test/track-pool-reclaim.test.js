@@ -3,7 +3,7 @@
  *
  * THE MODEL, 2026-09-17, and it turned out to be the ORIGINAL design: "I just assumed that
  * tracks was its own pool because it's the only dynamic source. so when I add a track, that is
- * its home." [B-315] and [B-316] both say the content pool was MODELLED on sharedTracksHash —
+ * its home." [B-315] and [B-316] both say the content pool was MODELED on sharedTracksHash —
  * "exactly like sharedTracks, which is already this pattern and proves it works." Tracks was
  * always a pool. The first cut of [B-406] routed tracks through storeInPool and so layered a
  * second pool on top of the first, giving every novel track a redundant name.

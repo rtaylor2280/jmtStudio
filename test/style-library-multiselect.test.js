@@ -128,13 +128,13 @@ check('Esc clears and Delete deletes, not while typing or in a window', /if \(e\
   && /if \(document\.querySelector\('\.modal-overlay\.active'\)\) return;/.test(fn('_stylesBulkDelete') + html));
 // 2026-11-04: Studio's own tags can't be typed, and look different on a card, in the window and in bulk.
 check('every tag Add sets is a reserved one', ['Built into another layer', 'More than one', 'Different position', 'Different version'].every(t => new RegExp(`_STYLE_APP_TAGS = new Set\\(\\[[^\\]]*'${t.toLowerCase()}'`).test(html) && html.includes(`tag: '${t}'`)));
-check('they show in the colour on all three surfaces', /style-tag\$\{active\}\$\{_isStyleAppTag\(t\) \? ' app' : ''\}/.test(html) && /_isStyleAppTag\(tag\) \? 'detail-tag-chip app'/.test(html) && /sf-tag-chip\$\{_isStyleAppTag\(t\) \? ' computed' : ''\}/.test(html));
+check('they show in the color on all three surfaces', /style-tag\$\{active\}\$\{_isStyleAppTag\(t\) \? ' app' : ''\}/.test(html) && /_isStyleAppTag\(tag\) \? 'detail-tag-chip app'/.test(html) && /sf-tag-chip\$\{_isStyleAppTag\(t\) \? ' computed' : ''\}/.test(html));
 check('typing one is refused in both boxes', (html.match(/if \(_isStyleAppTag\((?:t|val)\)\) showToast/g) || []).length === 2);
 // 2026-11-04: the filter reads the card's chips, so a card keeps every effect and draws only those filtered by.
 check('a card keeps every effect for the filter', /const effectsHtml = effects\.map\(e => \{/.test(html) && !/effects\.slice\(0, 10\)/.test(html));
 check('only the ones filtered by are drawn', /\.style-effect-chip:not\(\.active\) \{ display: none; \}/.test(html) && /\.style-card-effects:not\(:has\(\.style-effect-chip\.active\)\) \{ display: none; \}/.test(html));
 check('the bar hides in Code view', /const visual = _stylesViewMode === 'visual';/.test(html) && /_syncStylesBulkBar\(\);   \/\/ the selection's buttons are Visual's/.test(html));
-check('Test and Link on the card', /class="sf-card-link style-card-test"/.test(html) && /class="sf-card-link style-card-url"/.test(html) && /_testStyleInEditor\(name\);/.test(html));
+check('Test and Link on the card', /class="sf-card-link style-card-test"/.test(html) && /class="sf-card-link style-card-url"/.test(html) && /_testStyle\(name\);/.test(html));
 
 {
   const site = new Function('window', `${fn('_creatorWebsite')}\nreturn _creatorWebsite;`)({ _sfGetKnownVendors: () => [{ name: 'JayDalorian', website: 'https://jaydalorian.com/' }] });

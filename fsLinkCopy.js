@@ -46,7 +46,7 @@ async function copyTreePreservingLinks(srcRoot, destRoot, { onProgress, shouldSt
     const entries = await fs.promises.readdir(srcDir, { withFileTypes: true });
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const e of entries) {
-      if (shouldStop && shouldStop()) { const err = new Error('Copy stopped'); err.cancelled = true; throw err; }
+      if (shouldStop && shouldStop()) { const err = new Error('Copy stopped'); err.canceled = true; throw err; }
       const s = path.join(srcDir, e.name);
       const d = path.join(destDir, e.name);
       if (e.isDirectory()) { await walk(s, d); continue; }
@@ -78,7 +78,7 @@ async function copyTreePreservingLinks(srcRoot, destRoot, { onProgress, shouldSt
 
   try { await walk(src, dest); }
   catch (err) {
-    if (err && err.cancelled) return { ...out, ok: false, cancelled: true, error: 'Copy stopped' };
+    if (err && err.canceled) return { ...out, ok: false, canceled: true, error: 'Copy stopped' };
     return { ...out, ok: false, error: String(err && err.message || err) };
   }
   return out;

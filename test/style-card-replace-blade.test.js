@@ -5,7 +5,7 @@
 // row replaces that blade directly. The replace writes the picked blade, as copy-to writes it.
 //
 // _presetBladeNames runs over configs parsed by the real preset parser with the real
-// _computeAbbreviations. _replaceBladeWithStyle runs with its colour and propagation helpers
+// _computeAbbreviations. _replaceBladeWithStyle runs with its color and propagation helpers
 // stubbed, to show which slot it writes and which blade it tells them about.
 'use strict';
 
@@ -113,7 +113,7 @@ let e = vm.runInContext('edits', sandbox);
 check('B2 picked: one edit, on the B2 slot, the B2 line', ok === true && e.length === 1
   && sandbox.editor.getModel().getValueInRange(e[0].range) === 'StylePtr<Green>()' && e[0].text === 'StylePtr<Purple>()',
   JSON.stringify(e));
-check('the colour and wrapper helpers are told it is blade 2', JSON.stringify(vm.runInContext('told', sandbox)) === '[2]');
+check('the color and wrapper helpers are told it is blade 2', JSON.stringify(vm.runInContext('told', sandbox)) === '[2]');
 vm.runInContext('edits = []; told = [];', sandbox);
 vm.runInContext("_replaceBladeWithStyle(0, 0, 3, 'Purple')", sandbox);
 e = vm.runInContext('edits', sandbox);

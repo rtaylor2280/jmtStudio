@@ -61,7 +61,7 @@ function ok(name, cond, extra) {
   ok('main exposes the volume lookup',
      /ipcMain\.handle\('sdcard:volumeInfo'/.test(mainJs));
   ok('preload bridges it',
-     /volumeInfo: \(p\) => ipcRenderer\.invoke\('sdcard:volumeInfo', p\)/.test(preload));
+     /volumeInfo: \(p\) => invoke\('sdcard:volumeInfo', p\)/.test(preload));
   // RE-ANCHORED 2026-09-21 [B-420]. Still the same rule - go through the SD module, never
   // spawn a second PowerShell of our own - but the call is now `volumeForLetter`, which asks
   // about ONE drive instead of enumerating every volume on the system. That mattered: the

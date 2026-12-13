@@ -31,8 +31,10 @@ const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const els = { modal: { classList: classList('viewer') }, name: {}, size: {}, body, actions: { style: {} }, openExt: { style: {} }, remove: {} };
   const document = { getElementById: (id) => (id === 'modal-sf-entry-detail' ? { classList: classList('font') } : null) };
   const run = new Function('_sfDocViewerEls', 'document', '_jmtFitViewerImage', 'URL',
-    `let _sfDocViewerBlobUrl = null, _sfDocViewerPop = null, _sfDocViewerRemove = null, _sfDocViewerStashedModalIds = [];
+    `const SIZE = { K: 1024, M: 1024 * 1024, G: 1024 * 1024 * 1024 };   // [B-706] the page's size units
+     let _sfDocViewerBlobUrl = null, _sfDocViewerPop = null, _sfDocViewerRemove = null, _sfDocViewerStashedModalIds = [];
      let _sfDocViewerOrigin = null; const _sfRenderDocStyleActions = () => {};   // [B-569] style file actions
+     let _sfDocViewerRenaming = false; const _sfDocViewerShowRenameControls = () => {};   // [B-730] rename in place
      ${src}
      return { show: _sfShowDocViewer, hide: () => { _sfDocViewerShowToken++; } };`)(
     els, document, (m, i) => log.push(i ? 'fit' : 'fit-none'), { revokeObjectURL() {} });

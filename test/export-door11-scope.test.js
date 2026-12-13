@@ -110,7 +110,7 @@ ok(`every name the callbacks use is declared in the door (${CLOSED_OVER.length} 
 // It becomes live the moment the door captures the result instead of returning it - `const r =
 // await _sfRunExport({...})` with anything after it - which is a plausible next edit, since the
 // return value is currently discarded by the caller. Kept rather than deleted for that reason,
-// and labelled rather than left to look like it is doing work.
+// and labeled rather than left to look like it is doing work.
 ok('and every one is declared BEFORE the handoff (forward guard - see note)', late.length === 0,
    'a declaration below the call site is in its temporal dead zone when the callback runs: '
    + late.join(', '));
@@ -119,7 +119,7 @@ ok('and every one is declared BEFORE the handoff (forward guard - see note)', la
 //
 // THE SPECIFIC REGRESSION THIS BLOCKS. `produce` writes these three and `onCompleted` reads
 // them. They are separate closures, so a `let` moved inside either one silently stops the other
-// from seeing it - and the symptom is not a crash but a WRONG SUMMARY: a cancelled export
+// from seeing it - and the symptom is not a crash but a WRONG SUMMARY: a canceled export
 // reported as finished, or an elapsed time of about 56 years. The second of those was a real bug
 // in this migration, caught by reading rather than by anything that runs.
 {

@@ -28,7 +28,7 @@ async function _otherCards() {
     const vols = await require('./sdCardDetect').enumerateRemovableVolumes();
     // Same rule as scan(): an empty reader slot is not a card.
     return (vols || []).filter(v => v && v.hasMedia !== false && v.mountPath)
-      .map(v => ({ mountPath: v.mountPath, label: v.label || '' }));
+      .map(v => ({ mountPath: v.mountPath, label: v.label || '', fileSystem: v.fileSystem || null, sizeBytes: v.sizeBytes || null }));
   } catch { return null; }
 }
 
@@ -43,13 +43,32 @@ async function _boardConnected() {
   } catch { return null; }
 }
 
-// { cards: [{mountPath, label}] | null, boardConnected: bool | null }
+// { cards: [{mountPath, label, fileSystem, sizeBytes}] | null, boardConnected: bool | null }
+// THE BOARD READS FAT ONLY. Its card code (dosfs_core.c, cores 3.6 and 4.6) accepts a first partition
+// of type FAT12, FAT16 or FAT32 and nothing else, so exFAT, NTFS, APFS, HFS+ and ext4 cards show the
+// saber nothing. A file system Studio could not read is not judged. [B-762]
+function unreadableByBoard(fileSystem) {
+  const fsName = String(fileSystem || '').trim();
+  return !!fsName && !/^FAT(12|16|32)?$/i.test(fsName);
+}
+// One sentence per fact, each only where it applies.
+function formatAdvice(fileSystem, platform, sizeBytes) {
+  const parts = [`The board can't read an ${String(fileSystem).trim()} card. Reformat it as FAT32 first.`];
+  if (platform === 'win32' && sizeBytes > 32 * 1024 ** 3) {
+    parts.push("Windows' own format offers FAT32 only up to 32 GB, so this card needs a FAT32 formatting tool.");
+  }
+  if (platform === 'darwin') parts.push("Disk Utility's MS-DOS (FAT) formats it as FAT32.");
+  return parts.join(' ');
+}
 async function check() {
   const [cards, boardConnected] = await Promise.all([
     os.platform() === 'win32' ? _windowsCards() : _otherCards(),
     _boardConnected(),
   ]);
+  for (const c of cards || []) {
+    if (unreadableByBoard(c.fileSystem)) c.formatAdvice = formatAdvice(c.fileSystem, os.platform(), c.sizeBytes);
+  }
   return { cards, boardConnected };
 }
 
-module.exports = { check };
+module.exports = { check, unreadableByBoard, formatAdvice };

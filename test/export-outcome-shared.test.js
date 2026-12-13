@@ -1,6 +1,6 @@
 // Every export door must report its ending through one function.  [B-005 item 4]
 //
-// THE DEFECT CLASS THIS EXISTS TO KILL. On 2026-09-20 three doors reported a cancelled
+// THE DEFECT CLASS THIS EXISTS TO KILL. On 2026-09-20 three doors reported a canceled
 // export as a success, and not one of them had a bug in its checks - the fit refusal and the
 // slow-write warning already shared their dialogs, so those had been getting consistent by
 // construction. Reporting the OUTCOME was hand-rolled per door, and that is where all three
@@ -143,13 +143,13 @@ ok('the font-card quick export reaches the shared ending through the runner',
 // calls `_sfExportOutcome` itself; the runner does, behind the contract guard.
 //
 // BUT THE RULE UNDERNEATH IS THE IMPORTANT ONE AND IT IS SHARPER HERE THAN ELSEWHERE.
-// This door committed a sync manifest for a cancelled export: a record of files that were never
+// This door committed a sync manifest for a canceled export: a record of files that were never
 // written, which the NEXT export then trusted and used to SKIP them. So what must be asserted is
 // not that it reaches the shared ending, but that the manifest commit sits where a cancel cannot
 // reach it - inside `onCompleted`, which `_sfExportOutcome` returns before on a cancel.
 ok('the tracks door reaches the shared ending through the runner',
    /title: 'Exporting tracks'[\s\S]{0,400}?await _sfRunExport|await _sfRunExport\(\{[\s\S]{0,400}?title: 'Exporting tracks'/.test(H),
-   'this door reported a cancelled export as a success');
+   'this door reported a canceled export as a success');
 ok('and its manifest commit is inside onCompleted, where a cancel cannot reach it',
    (() => {
      const i = H.indexOf("title: 'Exporting tracks'");
@@ -167,11 +167,11 @@ ok('and its manifest commit is inside onCompleted, where a cancel cannot reach i
      const commit = body.indexOf('syncManifestCommit');
      return oc > 0 && commit > oc;
    })(),
-   'a cancelled export that commits a manifest tells the NEXT export those files are already '
+   'a canceled export that commits a manifest tells the NEXT export those files are already '
    + 'there, and it skips them');
 // The cancel still has to report how many files LANDED, not "nothing was copied" over a
 // folder that now holds real ones.
-ok('a cancelled tracks export still reports what landed',
+ok('a canceled tracks export still reports what landed',
    /wroteCount/.test(H),
    'the shared notice would otherwise say nothing was copied');
 

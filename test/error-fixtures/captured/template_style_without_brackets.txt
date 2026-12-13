@@ -1,0 +1,16 @@
+FAILED
+<OS>\config\my_config.h:21:26: error: no matching function for call to 'StylePtr<template<int W> using TestStripes = Stripes<W, 100, Rgb<255, 0, 0>, Rgb<0, 0, 255> > >()'
+   21 |     StylePtr<TestStripes>(),
+      |     ~~~~~~~~~~~~~~~~~~~~~^~
+<OS>\styles\style_ptr.h:135:16: note: candidate: 'template<class STYLE> StyleFactory* StylePtr()'
+  135 | StyleAllocator StylePtr() {
+      |                ^~~~~~~~
+<OS>\styles\style_ptr.h:135:16: note:   template argument deduction/substitution failed:
+<OS>\config\my_config.h:21:26: error: type/value mismatch at argument 1 in template parameter list for 'template<class STYLE> StyleFactory* StylePtr()'
+   21 |     StylePtr<TestStripes>(),
+      |     ~~~~~~~~~~~~~~~~~~~~~^~
+<OS>\config\my_config.h:21:26: note:   expected a type, got 'TestStripes'
+<OS>\styles\style_ptr.h:159:16: note: candidate: 'template<class STYLE> StyleFactory* StylePtr(const char*)'
+  159 | StyleAllocator StylePtr(const char* default_arguments) {
+      |                ^~~~~~~~
+<OS>\styles\style_ptr.h:159:16: note:   candidate expects 1 argument, 0 provided

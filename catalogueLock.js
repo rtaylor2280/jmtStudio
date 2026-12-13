@@ -1,4 +1,4 @@
-// The font catalogue in a form that only opens for someone holding the fonts.
+// The font catalog in a form that only opens for someone holding the fonts.
 //
 // Each distinct sound is a box, found by one fingerprint of that sound and opened by another. A box
 // holds, for every font that has the sound, which font it is, how many sounds the font has, and one
@@ -80,7 +80,7 @@ function open(key, sealed) {
   } catch { return null; }
 }
 
-// The fewest sounds that reach a share, counted the way the catalogue counts them.
+// The fewest sounds that reach a share, counted the way the catalog counts them.
 function needed(total, share, floor) {
   let m = 1;
   while (m < total && m / total < share) m++;
