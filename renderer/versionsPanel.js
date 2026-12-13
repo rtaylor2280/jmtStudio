@@ -234,16 +234,19 @@ function _vpRenderDetail(v) {
     // used to carry "No versions installed." is hidden — so the route to a
     // version has to be named here or the pane dead-ends.
     pane.innerHTML = _vpVersions.length === 0
-      ? `<div class="vp-empty-detail">
-           <div class="vp-empty-detail-title">No ProffieOS versions installed</div>
-           <div class="vp-empty-detail-body">
-             JMT Studio builds your config against a copy of the ProffieOS source on this
-             computer. Use <strong>Download Version</strong> above to fetch an official
-             release, or <strong>Import Version</strong> if you already have a ProffieOS
-             folder on disk.
-           </div>
-         </div>`
+      // Same card as the empty Sound Fonts and Style Library tabs. [B-804]
+      ? `<div class="sf-empty-wrap" style="min-height:calc(100vh - 220px)"><div class="sf-empty-card">
+           <svg class="sf-empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+           <h2 class="sf-empty-title">Download your first ProffieOS version</h2>
+           <p class="sf-empty-desc">JMT Studio builds your config against a copy of the ProffieOS source on this computer. Download an official release to get started.</p>
+           <button class="sf-empty-action" data-vp-empty-go="btn-vp-download">Download Version</button>
+           <div class="sf-import-alt-links"><p>Already have a ProffieOS folder? <a href="#" data-vp-empty-go="btn-vp-import">Import it</a></p></div>
+         </div></div>`
       : '<div class="vp-no-selection">Select a version to view details.</div>';
+    pane.querySelectorAll('[data-vp-empty-go]').forEach(el => el.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById(el.dataset.vpEmptyGo)?.click();
+    }));
     return;
   }
 
