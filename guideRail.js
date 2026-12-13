@@ -15,7 +15,7 @@ const ACTIONS = new Set(['tab', 'highlight', 'link', 'settings']);
 const MARKS = ['none', 'ring', 'pulse', 'zoom', 'highlight', 'underline'];
 // One mark name, or a list of them.
 const markOk = m => (Array.isArray(m) ? m.length > 0 && m.length <= 5 && m.every(x => MARKS.includes(x)) : MARKS.includes(m));
-const MAX_TEXT = 600;
+const MAX_TEXT = 2000;   // a step's or tip's words; well past anything a card should hold
 
 const sha256 = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 const isText = (s, max = MAX_TEXT) => typeof s === 'string' && s.length > 0 && s.length <= max;
@@ -38,7 +38,7 @@ function guideProblem(g) {
     if (!isText(p.id, 40) || !isText(p.label) || !tours[p.id]) return `path ${p && p.id}`;
   }
   for (const [id, tour] of Object.entries(tours)) {
-    if (!Array.isArray(tour.steps) || !tour.steps.length || tour.steps.length > 12) return `tour ${id}`;
+    if (!Array.isArray(tour.steps) || !tour.steps.length || tour.steps.length > 100) return `tour ${id}`;
     for (const s of tour.steps) {
       if (!isText(s.title, 120) || !isText(s.text)) return `step in ${id}`;
       if (s.tab != null && !isText(s.tab, 20)) return `step tab in ${id}`;
