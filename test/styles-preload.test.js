@@ -14,7 +14,7 @@ const run = (opts = {}) => {
   const tab = opts.noTab ? null : { style: { display: opts.tabDisplay || '' } };
   const win = { monaco: opts.noMonaco ? undefined : {}, initStylesPanel: () => { log.inits++; } };
   const idle = [];
-  const f = new Function('window', 'document', 'requestIdleCallback', 'setTimeout', `let _stylesPreloadScheduled = false;\n${fn('_scheduleStylesPreload')}\nreturn _scheduleStylesPreload;`)(
+  const f = new Function('window', 'document', 'requestIdleCallback', 'setTimeout', `let _stylesPreloadScheduled = false;\nlet _stylesFileImported = ${opts.noLibrary ? 'false' : 'true'};\n${fn('_scheduleStylesPreload')}\nreturn _scheduleStylesPreload;`)(
     win, { getElementById: () => view, querySelector: () => tab }, (cb) => idle.push(cb), () => { log.timers++; });
   f(); f();
   idle.forEach(cb => cb());
@@ -26,6 +26,7 @@ check('built once, at idle, however many times it is asked', r.inits === 1 && r.
 check('marked so the first visit rebuilds the cards', r.view.dataset.loaded === '1' && r.view.dataset.preloaded === '1');
 check('already visited: left alone', run({ dataset: { loaded: '1' } }).inits === 0);
 check('no library, tab hidden: not built', run({ tabDisplay: 'none' }).inits === 0);
+check('no library, tab showing its start card: not built', run({ noLibrary: true }).inits === 0);   // [B-804]
 r = run({ noMonaco: true });
 check('editor not loaded yet: waits for it', r.inits === 0 && r.timers === 1, JSON.stringify(r));
 check('runs when the splash ends, and on the safety timeout', /onSplashDismissed\?\.\(\(\) => \{ hide\(\); _scheduleStylesPreload\(\); \}\);/.test(html)
