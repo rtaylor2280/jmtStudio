@@ -34,9 +34,12 @@ const rStart = H.indexOf('const _sfRunExport = async (door = {}) => {');
 const runner = rStart > 0 ? H.slice(rStart, H.indexOf('out.decisions = decisions;', rStart)) : '';
 ok('the runner was located', runner.length > 0);
 ok('the plan gets the reporter', /await door\.plan\(_check\)/.test(runner));
-ok('and a canceled plan stops the export', /if \(_check\.canceled\) return _stoppedInCheck\(\);/.test(runner));
+ok('and a canceled plan stops the export', /if \(_check\.canceled \|\| _preCanceled\) return _stoppedInCheck\(\);/.test(runner));
+// [BUG-012] A Cancel during the free-space check or the compare stops it too.
+ok('and so does a Cancel during the free-space check or the compare',
+  (runner.match(/if \(_preCanceled\) return _stoppedInCheck\(\);/g) || []).length >= 2);
 ok('with the stopped notice, after the progress window is down',
-  /_stoppedInCheck = async \(\) => \{\s*await _dropRaised\(\);\s*await promptConfirm\(\{ title: 'Export stopped', message: 'Nothing was copied\.'/.test(runner));
+  /_stoppedInCheck = async \(\) => \{\s*try \{ await _sfDeleteProgress\.hide\(\); \} catch \{\}\s*await promptConfirm\(\{ title: 'Export stopped', message: 'Nothing was copied\.'/.test(runner));
 ok('the compare gets it too', /await door\.compare\(plan, destDir, _check\)/.test(runner));
 ok('and a canceled compare goes down the cancel path', /if \(_check\.canceled\) decisions = null;/.test(runner));
 

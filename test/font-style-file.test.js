@@ -26,7 +26,7 @@ const fn = (name) => {
   }
   return '';
 };
-const names = ['_isFettVersionTag', '_parseClipboardStyle', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
+const names = ['_isFettVersionTag', '_parseClipboardStyle', '_templateHeadBefore', '_styleCodeStart', '_findUsingExprEnd', '_lineCommentsToBlock', '_extractStylePtrInner',
   '_styleNameFromDisplay', '_findFileStyles', '_fileCopyrightLines', '_fontStyleForm', '_styleCodeKey', '_libraryStyleWithCode',
   '_parseStyleEntries', '_templateParamsBefore', '_wrapperInnerIndex', '_parseStyleMeta', '_styleTemplateLine', '_styleLeadStart',
   '_styleCodeKeyNoSegments', '_styleExprHead', '_splitArgsRaw', '_segmentRank'];
@@ -156,9 +156,11 @@ check('the form is filled with the creator', /document\.getElementById\('add-sty
 
 console.log('5. the question after Add');
 (async () => {
-  const at = html.indexOf('const _sfOfferPairFonts = async (fontNames, styleName) => {');
-  const end = html.indexOf('\n      };', at);
-  const src = at > -1 && end > at ? html.slice(at, end + 9) : '';
+  // [B-795] The question lives in _sfOfferPairs (one or many font/style pairs); _sfOfferPairFonts hands it one style.
+  const at = html.indexOf('const _sfOfferPairs = async (pairs) => {');
+  const tail = 'const _sfOfferPairFonts = (fontNames, styleName) => _sfOfferPairs(fontNames.map(font => ({ font, style: styleName })));';
+  const end = html.indexOf(tail, at);
+  const src = at > -1 && end > at ? html.slice(at, end + tail.length) + "\nconst _sfJoinAnd = (items) => items.join(', ');" : '';
   check('located', src.length > 500);
   const run = async (remembered, answer, linked = {}) => {
     const out = { asked: null, set: [], paired: null };

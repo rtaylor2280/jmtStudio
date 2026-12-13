@@ -45,6 +45,7 @@ Preset presets[] = {
 BladeConfig blades[] = { { 0, WS281XBladePtr<144, bladePin, Color8::GRB, PowerPINS<bladePowerPin2, bladePowerPin3> >(), CONFIGARRAY(presets) } };
 `;
 
+// The question has two buttons, so it answers true (Replace) or false (Keep the current style). [BUG-007]
 const run = async ({ ctx, answer, linked = true, lib = ['NewStyle', 'OldStyle'] }) => {
   let text = CONFIG;
   const asked = [];
@@ -76,7 +77,7 @@ const slot = (text, name) => {
 (async () => {
   const one = { fonts: ['EXE'], knownFont: true };
 
-  let r = await run({ ctx: one, answer: 'confirm' });
+  let r = await run({ ctx: one, answer: true });
   check('placeholder blade 1 is filled', slot(r.text, 'EXE') === 'NewStyle', slot(r.text, 'EXE'));
   check('another style is asked about once', r.asked.length === 1 && /EXE Two/.test(r.asked[0].messageHtml), JSON.stringify(r.asked.map(x => x.messageHtml)));
   check('the question does not list the placeholder or the same style', r.asked[0] && !/EXE Three|>EXE</.test(r.asked[0].messageHtml));
@@ -84,17 +85,17 @@ const slot = (text, name) => {
   check('the same style is left as it is', slot(r.text, 'EXE Three') === 'NewStyle');
   check('a preset on another font is left alone', slot(r.text, 'Other') === 'Black');
 
-  r = await run({ ctx: one, answer: 'cancel' });
+  r = await run({ ctx: one, answer: false });
   check('Keep the current style keeps it', slot(r.text, 'EXE Two') === 'OldStyle', slot(r.text, 'EXE Two'));
   check('the placeholder is filled even so', slot(r.text, 'EXE') === 'NewStyle');
 
-  r = await run({ ctx: { fonts: ['EXE', 'Other'], knownFont: false }, answer: 'confirm' });
+  r = await run({ ctx: { fonts: ['EXE', 'Other'], knownFont: false }, answer: true });
   check('a source holding several fonts changes nothing', r.text === CONFIG && !r.asked.length);
 
-  r = await run({ ctx: one, answer: 'confirm', linked: false });
+  r = await run({ ctx: one, answer: true, linked: false });
   check('Style Library not linked: nothing changes', r.text === CONFIG && !r.asked.length);
 
-  r = await run({ ctx: one, answer: 'confirm', lib: ['OldStyle'] });
+  r = await run({ ctx: one, answer: true, lib: ['OldStyle'] });
   check('a style not in the library: nothing changes', r.text === CONFIG && !r.asked.length);
 
   check('wired after the Last used style question',
