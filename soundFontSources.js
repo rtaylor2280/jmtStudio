@@ -41,7 +41,8 @@ function ensureSourcesRoot(userData) {
   return root;
 }
 
-async function hashZipFile(filePath, onProgress) {
+// Reads the whole zip, so it checks `shouldStop` on every chunk: a multi-GB zip takes minutes.
+async function hashZipFile(filePath, onProgress, shouldStop = null) {
   const totalBytes = fs.statSync(filePath).size;
   const hash = crypto.createHash('sha256');
   let bytesHashed = 0;
@@ -49,6 +50,7 @@ async function hashZipFile(filePath, onProgress) {
   await new Promise((resolve, reject) => {
     const stream = fs.createReadStream(filePath);
     stream.on('data', chunk => {
+      if (shouldStop && shouldStop()) { stream.destroy(); reject(_cancelErr()); return; }
       hash.update(chunk);
       bytesHashed += chunk.length;
       const now = Date.now();
@@ -1450,11 +1452,12 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
           bytes: bytesHashed,
           totalBytes: tb,
         });
-      });
+      }, shouldStop);
       fileSize = stat.size;
       totalBytes = stat.size;
       fileCount = 1;
     } catch (err) {
+      if (err && err.canceled === true) { _dropCurationTmp(); throw err; }
       return { ok: false, error: `Hash failed: ${err.message}` };
     }
     }

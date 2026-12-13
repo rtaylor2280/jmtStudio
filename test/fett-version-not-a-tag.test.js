@@ -59,7 +59,7 @@ console.log('4. the doors');
 check('the details view seeds no version tag', /_detailTags = meta\.userTags !== null \? \[\.\.\.meta\.userTags\] : \[\];/.test(html));
 check('Add Style keeps the version out of the Tags field and stores it with the style',
   /_addStyleOsVersion = parsed\.osVersion \|\| '';/.test(html)
-  && /_buildStyleBlock\(name, expr, source, tags, url, notes, creator, _addStyleOsVersion\)/.test(html)
+  && /_buildStyleBlock\(name, expr, source, tags, url, notes, creator, _addStyleOsVersion(, template)?\)/.test(html)
   && !/tags\.push\(parsed\.osVersion\)/.test(html));
 check('bulk add stores the version, not as a tag',
   /p\.notes \|\| '', '', p\.osVersion \|\| ''\);/.test(html) && !/p\.osVersion \|\| ''\]\.map/.test(html));

@@ -8539,6 +8539,12 @@ ipcMain.handle('forensics:dfuSerials', async () => {
   try { return await boardForensics.dfuSerials(); } catch { return []; }
 });
 
+// [BUG-017] Sends a board left in bootloader mode by a forensics copy back to its firmware.
+ipcMain.handle('forensics:leaveBootloader', async (_, { serial } = {}) => {
+  try { return await boardForensics.leaveBootloader(String(serial || '').toUpperCase()); }
+  catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
 ipcMain.handle('forensics:records', (_, { serial } = {}) => {
   if (!toolchain.isBoardSerial(String(serial || ''))) return null;
   return boardForensics.boardRecords(app.getPath('userData'), serial);

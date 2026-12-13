@@ -65,7 +65,7 @@ let _extractStylePtrInner, _parseClipboardStyle, _findBracketError, _buildStyleB
     _styleCodeStart;
 {
   const src = ['_lineCommentsToBlock', '_styleCodeStart', '_extractStylePtrInner',
-               '_findUsingExprEnd', '_parseClipboardStyle', '_splitTemplatePrefix',
+               '_findUsingExprEnd', '_parseClipboardStyle', '_templateHeadBefore', '_splitTemplatePrefix',
                '_findBracketError', '_buildStyleBlock']
     .map(lift).join('\n') + '\n' + liftConst('_flattenExpr') + '\n' +
     '\nreturn { _extractStylePtrInner, _parseClipboardStyle, _findBracketError,'

@@ -77,7 +77,7 @@ check('Creator suggestions share the Sound Fonts list: known vendors, every font
   /window\._sfGetKnownVendors\?\.\(\) \|\| \[\]\)\.forEach\(v => add\(v\.name\)\)/.test(html)
   && /\(window\._sfEntriesCache \|\| \[\]\)\.forEach\(e => add\(e\?\.meta\?\.author\)\)/.test(html)
   && /fullStyles\.forEach\(e => add\(e\?\.meta\?\.userCreator\)\)/.test(html));
-check('Add Style passes the creator to the writer', /_buildStyleBlock\(name, expr, source, tags, url, notes, creator, _addStyleOsVersion\)/.test(html));
+check('Add Style passes the creator to the writer', /_buildStyleBlock\(name, expr, source, tags, url, notes, creator, _addStyleOsVersion(, template)?\)/.test(html));
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 process.exit(failures ? 1 : 0);
