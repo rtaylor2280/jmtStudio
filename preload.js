@@ -363,6 +363,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   ensureSourceManifest:  (params)     => invoke('sources:ensureManifest', params),
   bulkImportPickRoot:    ()           => invoke('bulkImport:pickRoot'),
   getGuide:              ()           => invoke('guide:get'),
+  checkGuideNow:         ()           => invoke('guide:checkNow'),
   onGuideUpdated:        (cb)         => { const h = (_e, d) => cb(d); ipcRenderer.on('guide:updated', h); return () => ipcRenderer.removeListener('guide:updated', h); },
   bulkImportScan:        (params)     => invoke('bulkImport:scan', params),
   bulkImportRun:         (params)     => invoke('bulkImport:run', params),

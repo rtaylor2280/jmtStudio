@@ -40,6 +40,8 @@ const saveBtn = { disabled: false };
 const ctx = {
   editor: { getValue: () => text, getModel: () => ({ getValue: () => text, getValueLength: () => text.length }) },
   currentFilePath: 'C:/x/config.h',
+  fileIsOpen: true,
+  window: { jmtGuide: { event() {} } },
   document: { getElementById: (id) => (id === 'btn-save' ? saveBtn : { classList: { toggle() {} } }) },
   updateWindowTitle() {},
 };
