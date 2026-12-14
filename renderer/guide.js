@@ -10,6 +10,8 @@
   let running = null;          // { steps, i } while a tour is on screen
   let layer = null;            // the tour's elements
   let hintEl = null;
+  const hintQueue = [];
+  let hintShown = null;
   let stepTimer = null;        // a step that moves on by itself (its `seconds`)
 
   const loadState = () => {
@@ -32,7 +34,7 @@
       .guide-tab-ring { position: fixed; z-index: 9001; pointer-events: none; border-radius: 6px;
         box-shadow: 0 0 0 2px var(--jmt-blue, #2a6edb), 0 0 14px 2px rgba(42,110,219,0.55); }
       .guide-card { position: fixed; z-index: 9002; width: 380px; max-width: calc(100vw - 32px);
-        background: var(--c-bg-panel, #1e1e1e); color: var(--c-text, #ddd); border: 1px solid var(--c-border, #333);
+        background: var(--c-bg-card, #1e1e1e); color: var(--c-text, #ddd); border: 1px solid var(--c-border, #333);
         border-radius: 8px; padding: 16px 18px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); font-size: 0.82rem; line-height: 1.5; }
       .guide-card.guide-welcome { border-color: var(--jmt-blue, #2a6edb);
         box-shadow: 0 0 0 1px var(--jmt-blue, #2a6edb), 0 0 18px 3px rgba(42,110,219,0.5), 0 8px 28px rgba(0,0,0,0.5); }
@@ -47,7 +49,7 @@
         background: var(--c-bg, #161616); color: var(--c-text, #ddd); cursor: pointer; font-size: 0.85rem; font-weight: 600; }
       .guide-choice button:hover { border-color: var(--jmt-blue, #2a6edb); }
       .guide-choice button span { display: block; font-weight: 400; font-size: 0.76rem; color: var(--c-text-muted, #aaa); margin-top: 2px; }
-      .guide-hint { position: fixed; z-index: 8990; max-width: 320px; background: var(--c-bg-panel, #1e1e1e);
+      .guide-hint { position: fixed; z-index: 8990; max-width: 320px; background: var(--c-bg-card, #1e1e1e);
         color: var(--c-text, #ddd); border: 1px solid var(--jmt-blue, #2a6edb); border-radius: 8px; padding: 12px 14px;
         box-shadow: 0 6px 22px rgba(0,0,0,0.45); font-size: 0.8rem; line-height: 1.45; }
       .guide-hint .guide-row { margin-top: 10px; }
@@ -60,6 +62,15 @@
       .guide-underline { position: fixed; z-index: 9003; pointer-events: none; border-radius: 999px; overflow: hidden; display: block; }
       .guide-pulse.washed { background: radial-gradient(ellipse at center, rgba(42,110,219,0.26) 0%, rgba(42,110,219,0.16) 55%, rgba(42,110,219,0.04) 100%); }
       .guide-pulse.steady { animation: none; box-shadow: 0 0 0 2px var(--jmt-blue, #2a6edb), 0 0 12px 2px rgba(42,110,219,0.45); }
+      .guide-spotlight { position: fixed; inset: 0; z-index: 8985; pointer-events: none; transition: opacity 0.2s; }
+      .guide-help-mark { position: fixed; z-index: 8980; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--jmt-blue, #2a6edb);
+        background: var(--c-bg-card, #1e1e1e); color: var(--jmt-blue, #2a6edb); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; cursor: pointer; opacity: 0.85; }
+      .guide-help-mark:hover { opacity: 1; background: var(--jmt-blue, #2a6edb); color: #fff; }
+      .guide-keep { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--c-text-muted, #aaa); cursor: pointer; margin-top: 10px; }
+      .guide-row .guide-keep { margin-top: 0; }
+      .guide-more { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+      .guide-more-head { width: 100%; font-size: 0.72rem; color: var(--c-text-dim, #888); text-transform: uppercase; letter-spacing: 0.04em; }
+      .guide-more .guide-link { margin-top: 0; background: none; border: 0; padding: 0; font: inherit; font-size: 0.8rem; }
     `;
     document.head.appendChild(st);
   }
@@ -92,7 +103,7 @@
   }
 
   // ── The choice of path ──
-  function showChooser() {
+  function showChooser(again) {
     if (!guide) return;
     injectStyle();
     clearLayer();
@@ -102,6 +113,7 @@
     shade.className = 'guide-shade';
     const c = card(`<h3>${esc(ch.title)}</h3>${ch.text ? `<p>${esc(ch.text)}</p>` : ''}
       <div class="guide-choice">${ch.paths.map(p => `<button data-path="${esc(p.id)}">${esc(p.label)}${p.note ? `<span>${esc(p.note)}</span>` : ''}</button>`).join('')}</div>
+      ${again ? moreTours(ch) : ''}
       <div class="guide-row"><span class="guide-count"></span><button class="guide-skip" data-skip${ch.skipHint ? ` title="${esc(ch.skipHint)}"` : ''}>${esc(ch.skip || 'Skip for now')}</button></div>`);
     c.classList.add('guide-welcome');
     // `columns` lays the choices in a grid; `width` sets the card's width (unset: sized to the columns).
@@ -117,6 +129,7 @@
       saveState({ seen: true, path: b.dataset.path, level: (chosen && chosen.level) || 'intermediate', hintsOff: false });
       startTour(b.dataset.path);
     }));
+    c.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', () => { saveState({ seen: true }); startTour(b.dataset.more); }));
     c.querySelector('[data-skip]').addEventListener('click', () => { saveState({ seen: true, level: ch.skipLevel || 'intermediate', hintsOff: false }); clearLayer(); });
     // `skipMark`: while the pointer is on Skip, light and mark where the tour can be found again.
     const sm = ch.skipMark;
@@ -134,18 +147,87 @@
     document.addEventListener('keydown', onKey, true);
   }
 
+  // Opened again from the gear: the mini tours (a tour with a `title` that is not a welcome path) too.
+  // The engine's own words. `labels` in the guide overrides any of them; these are the defaults.
+  const LABELS = { keepTour: 'Keep showing this tour', keepTip: 'Keep showing this tip', moreTours: 'More tours',
+    skipTour: 'Skip tour', back: 'Back', next: 'Next', done: 'Done', gotIt: 'Got it', dontShowTips: "Don't show tips" };
+  const L = (k) => (guide && guide.labels && typeof guide.labels[k] === 'string' && guide.labels[k]) || LABELS[k];
+
+  function moreTours(ch) {
+    const inPaths = new Set(ch.paths.map(p => p.id));
+    const more = Object.entries(guide.tours || {}).filter(([id, t]) => !inPaths.has(id) && t.title);
+    if (!more.length) return '';
+    return `<div class="guide-more"><div class="guide-more-head">${esc(L('moreTours'))}</div>${more.map(([id, t]) => `<button class="guide-link" data-more="${esc(id)}">${esc(t.title)}</button>`).join('')}</div>`;
+  }
+
   // ── The tour ──
-  function startTour(id) {
+  function startTour(id, fromMark) {
     const tour = guide && guide.tours[id];
     if (!tour) { clearLayer(); return; }
-    running = { steps: tour.steps, i: 0 };
+    const steps = tour.steps.filter(whenHolds);
+    if (!steps.length) { clearLayer(); return; }
+    running = { steps, i: 0, mark: fromMark || null };
+    clearMarks();
     showStep();
   }
 
   function endTour() {
+    // A tour opened from a ? whose Keep showing box was cleared: that ? is hidden.
+    if (running && running.mark && running.keep === false) hideMark(running.mark.id);
     running = null;
     clearLayer();
+    placeMarks();
   }
+
+  // ── Help marks ──
+  // `helpMarks` in the guide puts a small ? beside a target. It opens a mini tour (`tour`) or a tip
+  // (`text`). Marks follow the tip level (a mark's `level` works as a tip's does) and hide when tips are
+  // Off or a tour is running. A mark is dismissible unless `dismissible` is false: what it opens shows
+  // a Keep showing box, checked, on every step; clearing it hides that ?. Show tips again in Settings
+  // brings hidden marks back.
+  const markEls = new Map();
+  function clearMarks() { for (const el of markEls.values()) el.remove(); markEls.clear(); }
+  function marksDue() {
+    const st = loadState();
+    const lv = levelOf(st);
+    if (!guide || running || !st.seen || lv === 'off' || !Array.isArray(guide.helpMarks)) return [];
+    const hidden = new Set(st.hiddenMarks || []);
+    return guide.helpMarks.filter(m => !hidden.has(m.id) && (RANK[m.level || 'beginner'] ?? 0) >= RANK[lv]);
+  }
+  function placeMarks() {
+    const due = marksDue();
+    const keep = new Set();
+    for (const m of due) {
+      const r = visibleTarget(m.target);
+      if (!r) continue;
+      keep.add(m.id);
+      let el = markEls.get(m.id);
+      if (!el) {
+        injectStyle();
+        el = document.createElement('button');
+        el.className = 'guide-help-mark';
+        el.textContent = '?';
+        el.title = m.label || 'Show me how this works';
+        el.addEventListener('click', (e) => { e.stopPropagation(); openMark(m); });
+        document.body.appendChild(el);
+        markEls.set(m.id, el);
+      }
+      el.style.left = `${Math.round(r.right - 9)}px`;
+      el.style.top = `${Math.round(r.top - 9)}px`;
+    }
+    for (const [id, el] of markEls) if (!keep.has(id)) { el.remove(); markEls.delete(id); }
+  }
+  function openMark(m) {
+    if (m.tour && guide.tours && guide.tours[m.tour]) { hideHint(); startTour(m.tour, m); return; }
+    if (m.text) { hideHint(); showHint({ id: `mark:${m.id}`, text: m.text, target: m.target, place: m.place, mark: m.mark || 'ring', spotlightDim: m.spotlightDim, _mark: m }); }
+  }
+  function hideMark(id) {
+    const st = loadState();
+    saveState({ hiddenMarks: [...new Set([...(st.hiddenMarks || []), id])] });
+    placeMarks();
+  }
+  setInterval(placeMarks, 1000);
+  window.addEventListener('resize', placeMarks);
 
   async function showStep() {
     if (!running) return;
@@ -162,9 +244,10 @@
     const last = running.i === running.steps.length - 1;
     const c = card(`<h3>${esc(step.title)}</h3><p>${esc(step.text)}</p>
       ${step.link ? `<a class="guide-link" data-link>${esc(step.link.label)}</a>` : ''}
+      ${running.mark && running.mark.dismissible !== false ? `<label class="guide-keep"><input type="checkbox" data-keep${running.keep !== false ? ' checked' : ''}> ${esc(running.mark.keepLabel || L('keepTour'))}</label>` : ''}
       <div class="guide-row"><span class="guide-count">${running.i + 1} of ${running.steps.length}</span>
-        ${running.i > 0 ? '<button class="modal-btn-cancel" data-back>Back</button>' : '<button class="guide-skip" data-end>Skip tour</button>'}
-        <button class="modal-btn-primary" data-next>${last ? 'Done' : 'Next'}</button></div>`);
+        ${running.i > 0 ? `<button class="modal-btn-cancel" data-back>${esc(L('back'))}</button>` : `<button class="guide-skip" data-end>${esc(L('skipTour'))}</button>`}
+        <button class="modal-btn-primary" data-next>${esc(last ? L('done') : L('next'))}</button></div>`);
     document.body.append(spot, ring, c);
     layer = [spot, c, ring];
     c.querySelector('[data-next]').addEventListener('click', () => {
@@ -172,6 +255,7 @@
     });
     c.querySelector('[data-back]')?.addEventListener('click', () => { running.i--; showStep(); });
     c.querySelector('[data-end]')?.addEventListener('click', endTour);
+    c.querySelector('[data-keep]')?.addEventListener('change', (e) => { running.keep = e.target.checked; });
     c.querySelector('[data-link]')?.addEventListener('click', () => window.electronAPI?.openExternal?.(step.link.url));
     window.addEventListener('resize', place);
     document.addEventListener('keydown', onKey, true);
@@ -185,14 +269,28 @@
     }
   }
 
-  function visibleTarget(sel) {
-    if (!sel) return null;
+  // `target` can be one selector or a list: the first one on screen is used (a fallback chain).
+  function rectOf(sel) {
     let el = null;
     try { el = document.querySelector(sel); } catch { return null; }
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 ? r : null;
   }
+  function resolveSel(sel) {
+    if (!sel) return null;
+    const list = Array.isArray(sel) ? sel : [sel];
+    for (const x of list) if (typeof x === 'string' && rectOf(x)) return x;
+    return null;
+  }
+  function visibleTarget(sel) { const x = resolveSel(sel); return x ? rectOf(x) : null; }
+  // `when`: 'config-open' or 'no-config'. A step or tip with a when that does not hold is left out.
+  function whenHolds(o) {
+    if (!o || !o.when) return true;
+    const none = document.body.classList.contains('no-config');
+    return o.when === 'no-config' ? none : !none;
+  }
+
 
   // The dim covers everything but two holes: the tab the step is about, ringed so it reads as where
   // you are, and the thing the step points at.
@@ -211,7 +309,7 @@
       ring.style.width = `${tabRect.width + pad * 2}px`; ring.style.height = `${tabRect.height + pad * 2}px`;
     } else ring.style.display = 'none';
     const anchor = r || tabRect;
-    if (running.marked !== running.i) { running.marked = running.i; pulseAt(r || tabRect, markOf(step), r ? step.target : (step.tab ? `.tab[data-tab="${step.tab}"]` : null), step); }
+    if (running.marked !== running.i) { running.marked = running.i; pulseAt(r || tabRect, markOf(step), r ? resolveSel(step.target) : (step.tab ? `.tab[data-tab="${step.tab}"]` : null), step); }
     else if (!markOf(step).includes('zoom')) pulseAt(r || tabRect, markOf(step));
     if (!anchor || step.place === 'center') { centerCard(c); return; }
     // Where the card sits: the step's `place`, or below the target (above when there is no room).
@@ -272,7 +370,18 @@
         document.body.appendChild(underlineEl);
         drawScanner(underlineEl, opts);
       }
-      const kinds = marks.filter(m => m !== 'zoom' && m !== 'underline');
+      // spotlight: everything darkens except the target (`spotlightDim`, 10 to 90 %, 60 if unset). A tour
+      // dims around its target already, so a step does not add a second one.
+      if (rect && marks.includes('spotlight') && !running) {
+        const pad = 6, W = window.innerWidth, H = window.innerHeight;
+        const dim = Math.min(90, Math.max(10, opts.spotlightDim == null ? 60 : opts.spotlightDim)) / 100;
+        spotlightEl = document.createElement('div');
+        spotlightEl.className = 'guide-spotlight';
+        spotlightEl.style.background = `rgba(0,0,0,${dim})`;
+        spotlightEl.style.clipPath = `path(evenodd, 'M0 0 H${W} V${H} H0 Z M${rect.left - pad} ${rect.top - pad} h${rect.width + pad * 2} v${rect.height + pad * 2} h${-(rect.width + pad * 2)} Z')`;
+        document.body.appendChild(spotlightEl);
+      }
+      const kinds = marks.filter(m => m !== 'zoom' && m !== 'underline' && m !== 'spotlight');
       if (!rect || !kinds.length) return;
       pulseEl = document.createElement('div');
       // ring, pulse and highlight on one overlay: a wash, an outline, and the outline's beat.
@@ -291,7 +400,8 @@
     } else draw();
   }
   let underlineEl = null;
-  function clearPulse() { if (pulseEl) { pulseEl.remove(); pulseEl = null; } if (underlineEl) { underlineEl.remove(); underlineEl = null; } }
+  let spotlightEl = null;
+  function clearPulse() { if (pulseEl) { pulseEl.remove(); pulseEl = null; } if (underlineEl) { underlineEl.remove(); underlineEl = null; } if (spotlightEl) { spotlightEl.remove(); spotlightEl = null; } }
 
   // The underline: a KITT scanner in JMT Blue, drawn on a canvas. Always lit at the base glow, a
   // diffused band sweeping on an eased curve with a fading trail. speed 0: a still, evenly lit line.
@@ -338,7 +448,16 @@
 
   // ── Hints ──
   let hintTimer = null;
-  function hideHint() { clearTimeout(hintTimer); hintTimer = null; if (hintEl) { hintEl.remove(); hintEl = null; } if (!running) clearPulse(); }
+  function hideHint() { clearTimeout(hintTimer); hintTimer = null; if (hintEl) { hintEl.remove(); hintEl = null; } hintShown = null; if (!running) clearPulse(); }
+
+  // A tip that comes due while another is open waits its turn. When a tip is dismissed (Got it, or it
+  // closes by itself), `dismissed:<id>` fires, so the guide can chain tips; then the next waiting one shows.
+  function finishHint() {
+    const id = hintShown && hintShown.id;
+    hideHint();
+    if (id) event(`dismissed:${id}`);
+    setTimeout(() => { if (!hintEl && hintQueue.length) showHint(hintQueue.shift()); }, 50);
+  }
 
   // A hint's `event` is one of:
   //   a named app event      config-opened, config-saved, compile-done, compile-failed, flash-done,
@@ -350,6 +469,11 @@
   //   change:<selector>      one changes (a dropdown, a field, a checkbox)
   //   hover:<selector>       the pointer rests on one without clicking (`dwell` seconds, 1.5 if unset)
   //   config:<pattern>       the open config's text matches (checked when a config opens or saves)
+  //   dismissed:<hint id>    that tip was dismissed, or closed by itself
+  //   chose:<hint id>:<choice id>  one of that tip's choices was picked
+  //   source-opened          a source's detail opens (Sound Fonts); font-opened: a font's detail opens
+  //   board-connected        a Proffieboard shows up on a port
+  //   config-changed         the open config gets its first unsaved change
   // Each hint shows once. `count` waits for the Nth time, `after` for another hint to have shown,
   // `delay` for that many seconds, and `paths` limits it to the tour paths named.
   // Tip levels. The user's level comes from the welcome (each path's `level`; Skip gives skipLevel)
@@ -361,7 +485,7 @@
     const lv = levelOf(st);
     if (!guide || running || !st.seen || lv === 'off') return [];
     const seen = new Set(st.hintsSeen || []);
-    return guide.hints.filter(h => !seen.has(h.id) && (!h.paths || h.paths.includes(st.path)) && (!h.after || seen.has(h.after))
+    return guide.hints.filter(h => !seen.has(h.id) && whenHolds(h) && afterOk(h, st) && (!h.paths || h.paths.includes(st.path)) && (!h.after || seen.has(h.after))
       && (RANK[h.level || 'beginner'] ?? 0) >= RANK[lv]);
   }
 
@@ -374,10 +498,27 @@
     setTimeout(() => showHint(hint), (hint.delay || 0) * 1000);
   }
 
+  // Which events have happened, for `afterEvents`: kept on this computer by name only (ever), and in
+  // memory for this run of Studio (session).
+  const sessionEvents = new Set();
+  function record(name) {
+    sessionEvents.add(name);
+    const st = loadState();
+    const seen = st.events || {};
+    if (!seen[name]) saveState({ events: { ...seen, [name]: 1 } });
+  }
+  function afterOk(h, st) {
+    const list = Array.isArray(h.afterEvents) ? h.afterEvents : (h.afterEvents ? [h.afterEvents] : []);
+    if (!list.length) return true;
+    const ever = st.events || {};
+    return list.every(n => (h.afterScope === 'session' ? sessionEvents.has(n) : !!ever[n] || sessionEvents.has(n)));
+  }
+
   function event(name) {
     const st = loadState();
     const hint = eligible(st).find(h => h.event === name);
     if (hint) fire(hint);
+    record(name);
     if (name === 'config-opened' || name === 'config-saved') checkConfig();
   }
 
@@ -394,6 +535,13 @@
 
   function domEvent(kind, target) {
     if (!(target instanceof Element)) return;
+    // A click, focus, change or hover named in some tip's afterEvents is recorded when it happens.
+    if (guide && Array.isArray(guide.hints)) {
+      for (const h of guide.hints) for (const n of (Array.isArray(h.afterEvents) ? h.afterEvents : h.afterEvents ? [h.afterEvents] : [])) {
+        if (typeof n !== 'string' || !n.startsWith(`${kind}:`)) continue;
+        try { if (target.closest(n.slice(kind.length + 1))) record(n); } catch {}
+      }
+    }
     for (const h of eligible(loadState())) {
       if (!h.event.startsWith(`${kind}:`)) continue;
       let hit = null;
@@ -405,6 +553,7 @@
   function prefixed(prefix, value) {
     const h = eligible(loadState()).find(x => x.event === `${prefix}:${value}`);
     if (h) fire(h);
+    record(`${prefix}:${value}`);
   }
 
   // Tabs and dialogs are watched through their classes, so every one is covered without a hook.
@@ -439,7 +588,12 @@
         if (!(el instanceof Element) || !el.classList.contains('active')) continue;
         if (r.oldValue && /\bactive\b/.test(r.oldValue)) continue;
         if (el.classList.contains('tab') && el.dataset.tab) prefixed('tab', el.dataset.tab);
-        else if (el.classList.contains('modal-overlay') && el.id) prefixed('dialog', el.id);
+        else if (el.classList.contains('modal-overlay') && el.id) {
+          prefixed('dialog', el.id);
+          // Friendly names for dialogs a guide is likely to want. [B-805]
+          const named = { 'modal-sf-source-detail': 'source-opened', 'modal-sf-entry-detail': 'font-opened' }[el.id];
+          if (named) event(named);
+        }
       }
     });
     mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
@@ -462,10 +616,10 @@
     const r = visibleTarget(hint.target);
     if (!r) return;
     endMark();
-    pulseAt(r, markOf(hint), hint.target, hint);
+    pulseAt(r, markOf(hint), resolveSel(hint.target), hint);
     if (hint.markSeconds) markTimer = setTimeout(endMark, hint.markSeconds * 1000);
     if (hint.untilClick) {
-      markClick = (e) => { try { if (e.target instanceof Element && e.target.closest(hint.target)) endMark(); } catch {} };
+      markClick = (e) => { try { if (e.target instanceof Element && e.target.closest(resolveSel(hint.target) || '#__none')) endMark(); } catch {} };
       document.addEventListener('click', markClick, true);
     }
   }
@@ -473,16 +627,24 @@
   function showHint(hint) {
     if (running) return;
     if (hint.markOnly) { showMarkOnly(hint); return; }
+    if (hintEl) { hintQueue.push(hint); return; }
     injectStyle();
     hideHint();
     const el = document.createElement('div');
     el.className = 'guide-hint';
-    el.innerHTML = `<div>${esc(hint.text)}</div><div class="guide-row"><button class="guide-skip" data-off>Don't show tips</button>
-      <span style="margin-left:auto"></span><button class="modal-btn-primary" data-ok>Got it</button></div>`;
+    // `button`: the Got it button's words, or false for no button; only a timed tip can have none.
+    const choices = Array.isArray(hint.choices) && hint.choices.length ? hint.choices : null;
+    const buttons = choices
+      ? choices.map((c, i) => `<button class="${i === 0 ? 'modal-btn-primary' : 'modal-btn-cancel'}" data-choice="${i}">${esc(c.label)}</button>`).join('')
+      : hint.button === false && hint.seconds ? '' : `<button class="modal-btn-primary" data-ok>${esc(hint.button || L('gotIt'))}</button>`;
+    const fromMark = hint._mark && hint._mark.dismissible !== false;
+    el.innerHTML = `<div>${esc(hint.text)}</div><div class="guide-row">${fromMark ? `<label class="guide-keep"><input type="checkbox" data-keep checked> ${esc(hint._mark.keepLabel || L('keepTip'))}</label>` : `<button class="guide-skip" data-off>${esc(L('dontShowTips'))}</button>`}
+      <span style="margin-left:auto"></span>${buttons}</div>`;
     document.body.appendChild(el);
     hintEl = el;
+    hintShown = hint;
     const r = visibleTarget(hint.target);
-    pulseAt(r, markOf(hint), hint.target, hint);
+    pulseAt(r, markOf(hint), resolveSel(hint.target), hint);
     const W = window.innerWidth, H = window.innerHeight, w = el.offsetWidth, h = el.offsetHeight;
     const cx = x => Math.min(Math.max(16, x), W - w - 16), cy = y => Math.min(Math.max(16, y), H - h - 16);
     if (r && hint.place !== 'center') {
@@ -496,12 +658,22 @@
     } else {
       el.style.right = '20px'; el.style.bottom = '60px';
     }
-    el.querySelector('[data-ok]').addEventListener('click', hideHint);
-    el.querySelector('[data-off]').addEventListener('click', () => { saveState({ hintsOff: true }); hideHint(); });
+    el.querySelector('[data-ok]')?.addEventListener('click', finishHint);
+    const keepBox = el.querySelector('[data-keep]');
+    if (keepBox) el.querySelectorAll('[data-ok], [data-choice]').forEach(b => b.addEventListener('click', () => { if (!keepBox.checked) hideMark(hint._mark.id); }, true));
+    el.querySelectorAll('[data-choice]').forEach(b => b.addEventListener('click', () => {
+      const c = choices[Number(b.dataset.choice)];
+      hideHint();
+      event(`chose:${hint.id}:${c.id}`);
+      if (c.link) window.electronAPI?.openExternal?.(c.link);
+      if (c.tour && guide && guide.tours && guide.tours[c.tour]) { hintQueue.length = 0; startTour(c.tour); return; }
+      setTimeout(() => { if (!hintEl && hintQueue.length) showHint(hintQueue.shift()); }, 50);
+    }));
+    el.querySelector('[data-off]').addEventListener('click', () => { saveState({ hintsOff: true }); hintQueue.length = 0; hideHint(); });
     // `seconds`: the tip closes by itself, as a toast does; the pointer over it holds it open.
     if (hint.seconds) {
       let left = hint.seconds * 1000, started = Date.now();
-      const run = () => { started = Date.now(); hintTimer = setTimeout(() => { if (hintEl === el) hideHint(); }, left); };
+      const run = () => { started = Date.now(); hintTimer = setTimeout(() => { if (hintEl === el) { if (keepBox && !keepBox.checked) hideMark(hint._mark.id); finishHint(); } }, left); };
       el.addEventListener('mouseenter', () => { clearTimeout(hintTimer); left -= Date.now() - started; });
       el.addEventListener('mouseleave', () => { if (hintEl === el) run(); });
       run();
@@ -515,10 +687,19 @@
 
   // First run only: the choice of path, once the app has settled.
   let startTries = 0;
-  function maybeStart() {
+  let freshChecked = false;
+  async function maybeStart() {
     if (!guide) { if (startTries++ < 10) setTimeout(maybeStart, 1000); return; }
     if (loadState().seen) return;
     if (document.querySelector('.modal-overlay.active')) { setTimeout(maybeStart, 3000); return; }
+    // The welcome waits for the data rail's guide check, so a guide published after this build is the
+    // one it opens on. [B-805]
+    if (!freshChecked) {
+      freshChecked = true;
+      try { const g = await window.electronAPI?.checkGuideNow?.(); if (g) guide = g; } catch {}
+      if (loadState().seen) return;
+      if (document.querySelector('.modal-overlay.active')) { setTimeout(maybeStart, 3000); return; }
+    }
     showChooser();
   }
 
@@ -540,7 +721,9 @@
     init, maybeStart, event, watchLibrary, watchStyles,
     setLevel: (lv) => { saveState({ level: lv === 'off' ? loadState().level : lv, hintsOff: lv === 'off' }); if (lv === 'off') { hideHint(); endMark(); } },
     level: () => levelOf(loadState()),
-    replay: () => showChooser(),
+    replay: () => showChooser(true),
+    // Settings: every tip shows again the next time it comes due, and hidden ? marks come back.
+    resetTips: () => { saveState({ hintsSeen: [], hintCounts: {}, hiddenMarks: [] }); placeMarks(); },
     _state: loadState,
   };
   init();

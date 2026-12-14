@@ -131,6 +131,14 @@ class DataRail {
     } catch { return 'failed'; }
   }
 
+  // The guide alone, for a first run: the welcome waits on this so it opens on the newest guide.
+  async checkGuide() {
+    try {
+      const index = JSON.parse(await this.opts.get(`${BASE_URL}index.json`));
+      return await this._checkGuide(index.datasets.guide);
+    } catch { return 'failed'; }
+  }
+
   _tooNew(entry) {
     return entry.minAppVersion && !this.opts.isAtLeast(this.opts.appVersion, entry.minAppVersion);
   }

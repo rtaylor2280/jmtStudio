@@ -757,17 +757,40 @@ Every ticked case passed on 1.8.1.
 
 *B-742*
 
-- [x] TC-5466: On a fresh profile, the welcome opens once the app has settled: Welcome to JMT Studio with three choices (I'm new to Proffie sabers, I know Proffie, show me JMT Studio, Just the basics), Skip for now, and a blue glow; it does not open again on later launches.
+- [x] TC-5466: On a fresh profile, the welcome opens once the app has settled: Welcome to JMT Studio with three choices (I'm new to Proffie; I'm comfortable with Proffie, but new to JMT Studio; I know Proffie. What can this app do?), each on one line with its note, Skip for now, and a blue glow; it does not open again on later launches.
 - [x] TC-5467: Hovering Skip for now shows "You can take the tour any time from Settings, the gear at the top right." and marks the gear; moving off clears it.
-- [x] TC-5468: I'm new to Proffie sabers runs 6 steps: each switches to its tab, lights and rings that tab and lights its target, shows N of 6 with Back and Next; the last links Customizing Your Proffie and ends with Done.
-- [x] TC-5469: I know Proffie, show me JMT Studio runs 4 steps (one per tab) and Just the basics runs 2; Skip tour and Escape end a tour.
+- [x] TC-5468: I'm new to Proffie runs 10 steps in tab order (Config Manager, Style Library, Sound Fonts, OS Versions) and reads true with no config open: each switches to its tab, rings that tab and lights its target, shows N of 10 with Back and Next; the last links Customizing Your Proffie and ends with Done.
+- [x] TC-5469: I'm comfortable with Proffie, but new to JMT Studio runs 8 steps and I know Proffie. What can this app do? runs 9, both in tab order; Skip tour and Escape end a tour.
 - [x] TC-5470: Settings > Show the tour again closes Settings and opens the welcome again, and turns tips back on.
-- [x] TC-5471: After the welcome, opening a config shows the tip "Click a preset to change its font and styles." beside the presets panel once, with Got it and Don't show tips.
-- [x] TC-5472: Don't show tips stops every tip; Settings > Show tips shows the same state and turning it on brings tips back.
+- [x] TC-5471: After the welcome at the Beginner level, opening a config shows the code tip ("This is your config's code..."), which closes by itself after 8 s, then the presets tip beside the preset list; clicking a preset shows the preset detail tip; the first Save shows the Port and Compile tip.
+- [x] TC-5472: Don't show tips stops every tip; Settings > Tips shows Off, and choosing a level brings tips back.
 - [x] TC-5473: Settings fits without scrolling: Settings on the left, About on the right, the copyright line with View Terms and License, which shows the terms and the license and hides them again.
 - [x] TC-5474: A newer guide published to the data repo is used after the next check, and one that fails the check (a bad checksum, a tour past 100 steps, an unknown mark) is ignored and the last good guide stays.
 - [x] TC-5475: Guide data options work as written in local/guide-authoring.md: step place, seconds and mark (ring, pulse, zoom with hold, anchor and size, highlight, underline with speed, base, width, trail and thickness, and combinations); tip events (tab, dialog, click, hover, focus, change, config pattern, compile, flash, font, style and version events) with delay, count, after, dwell, place, mark, seconds (the pointer holds it open) and markOnly with markSeconds and untilClick; welcome columns, width, align and skipMark.
-- [x] TC-5476: Tips have a level: the welcome's choice sets it (New to Proffie Beginner, Know Proffie Intermediate, Just the basics Expert, Skip Intermediate), Settings > Tips shows it as Beginner, Intermediate, Expert or Off and changes it; Expert does not see a Beginner tip, and after switching to Beginner the tip shows.
+- [x] TC-5476: Tips have a level: the welcome's choice sets it (New to Proffie Beginner, comfortable with Proffie Intermediate, What can this app do Expert, Skip Expert), Settings > Tips shows it as Beginner, Intermediate, Expert or Off and changes it; Expert does not see a Beginner tip, and after switching to Beginner the tip shows.
+
+## 579. Getting-started guide, second pass: light mode, first-run wait, chains, branches, ? marks and new triggers [B-805]
+
+*B-805*
+
+- [x] TC-5477: In light mode (and System on a light system) the welcome, tour cards and tips are white with dark text and the blue glow; in dark mode they are dark with light text.
+- [x] TC-5478: First run with the network unreachable: the welcome opens within about 5 s with the guide the app shipped with. With Settings > Studio Data auto update off, it opens with no wait.
+- [x] TC-5479: A tip that comes due while another is open waits and shows after that one is dismissed, instead of replacing it.
+- [x] TC-5480: A tip whose event is dismissed:<tip id> shows right after that tip is dismissed with Got it or closes by itself (a chain).
+- [x] TC-5481: A tip with choices shows them in place of Got it; picking one shows the tip for chose:<tip>:<choice>, and a choice with a tour starts that tour (a branch).
+- [x] TC-5482: A tip's button text comes from button; button false removes it only on a timed tip; a tip with no timer always has a button.
+- [x] TC-5483: A ? help mark sits at the corner of its target, follows the tip level, hides when tips are Off or a tour runs, and opens its mini tour or tip.
+- [x] TC-5484: What a ? opens shows Keep showing this tour/tip, checked, on every step; clearing it and finishing, skipping or pressing Escape hides that ?. A mark with dismissible false shows no box.
+- [x] TC-5485: Settings > Seen tips > Show tips again shows every tip again the next time it comes due and brings hidden ? marks back; the tip level stays.
+- [x] TC-5486: Settings > Show the tour again opens the welcome with More tours listing the titled mini tours; one starts that tour.
+- [x] TC-5487: A step { include: <tour> } plays that tour's steps in place, so two tours play as one with one step count; an include of a missing tour or of itself is refused by the check.
+- [x] TC-5488: The spotlight mark darkens everything but the target (spotlightDim 10 to 90, 60 if unset); not drawn during a tour.
+- [x] TC-5489: labels in the guide change the engine's words (Keep showing, More tours, Skip tour, Back, Next, Done, Got it, Don't show tips); unset keys keep the defaults.
+- [x] TC-5490: board-connected fires when one Proffieboard (Proffieboard on COMn) or several (N Proffieboards, select port) show up; config-changed on the first unsaved change.
+- [x] TC-5491: Opening a config also fires config-from-template, -blank, -card, -file or -restored by how it was opened; opening a source or a font's detail fires source-opened or font-opened.
+- [x] TC-5492: A step or tip with when config-open or no-config shows only then (a skipped step leaves the step count); a target list uses the first target on screen.
+- [x] TC-5493: A tip with afterEvents shows on its own event only after those events have happened (afterScope session: since Studio opened; ever: any time on this computer).
+- [x] TC-5494: maxAppVersion leaves an item out of apps newer than that version; minAppVersion out of older ones.
 
 ## Bug Log
 
@@ -800,6 +823,6 @@ Every ticked case passed on 1.8.1.
 - [x] Tested on Windows
 - [ ] Tested on macOS
 - [ ] Tested on Linux
-- [ ] **Windows code signing applied**
+- [x] **Windows code signing applied**
 - [ ] **Linux `.deb` metadata complete**
 - [ ] Ready to ship
