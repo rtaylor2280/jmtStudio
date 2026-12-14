@@ -1630,10 +1630,10 @@
      the dark theme. Transparent square with subtle border, JMT-blue
      fill + checkmark when on. accent-color alone isn't enough on
      Chromium — the browser still paints a white inner square. */
-  .sf-libpick-row input[type="checkbox"], .to-library-row input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; margin: 0; padding: 0; border: 1px solid var(--c-border-strong); border-radius: 2px; background: transparent; cursor: pointer; flex-shrink: 0; display: inline-grid; place-content: center; transition: background 0.1s, border-color 0.1s; }
-  .sf-libpick-row input[type="checkbox"]:hover, .to-library-row input[type="checkbox"]:hover { border-color: var(--jmt-blue); }
-  .sf-libpick-row input[type="checkbox"]:checked, .to-library-row input[type="checkbox"]:checked { background: var(--jmt-blue); border-color: var(--jmt-blue); }
-  .sf-libpick-row input[type="checkbox"]:checked::before, .to-library-row input[type="checkbox"]:checked::before { content: ''; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+  .sf-libpick-row input[type="checkbox"], .to-library-row input[type="checkbox"], .guide-keep input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; margin: 0; padding: 0; border: 1px solid var(--c-border-strong); border-radius: 2px; background: transparent; cursor: pointer; flex-shrink: 0; display: inline-grid; place-content: center; transition: background 0.1s, border-color 0.1s; }
+  .sf-libpick-row input[type="checkbox"]:hover, .to-library-row input[type="checkbox"]:hover, .guide-keep input[type="checkbox"]:hover { border-color: var(--jmt-blue); }
+  .sf-libpick-row input[type="checkbox"]:checked, .to-library-row input[type="checkbox"]:checked, .guide-keep input[type="checkbox"]:checked { background: var(--jmt-blue); border-color: var(--jmt-blue); }
+  .sf-libpick-row input[type="checkbox"]:checked::before, .to-library-row input[type="checkbox"]:checked::before, .guide-keep input[type="checkbox"]:checked::before { content: ''; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
   .sf-libpick-row input[type="checkbox"]:disabled, .to-library-row input[type="checkbox"]:disabled { cursor: default; opacity: 0.5; }
   .sf-libpick-row-icon { font-size: 0.85rem; color: var(--c-text-dim); flex-shrink: 0; line-height: 1; }
   .sf-libpick-row.is-dir .sf-libpick-row-icon { color: #d9c468; }
@@ -8371,7 +8371,7 @@
     </div>
     </div>
 
-    <div class="settings-item" title="Choose a path again: new to Proffie, new to JMT Studio, or just the basics. Tips turn back on too.">
+    <div class="settings-item" title="Choose a path again, or one of the shorter tours. Tips turn back on too.">
       <span class="settings-item-label">Getting started tour</span>
       <button class="settings-item-btn enabled" id="btn-guide-replay">Show the tour again</button>
     </div>
@@ -8380,6 +8380,10 @@
       <div class="theme-selector" id="setting-guide-tips">
         <button class="choice-btn" data-choice="beginner">Beginner</button><button class="choice-btn" data-choice="intermediate">Intermediate</button><button class="choice-btn" data-choice="expert">Expert</button><button class="choice-btn" data-choice="off">Off</button>
       </div>
+    </div>
+    <div class="settings-item" title="Every tip shows again the next time you come across it, and any ? marks you hid come back. Your tip level stays the same.">
+      <span class="settings-item-label">Seen tips</span>
+      <button class="settings-item-btn enabled" id="btn-guide-reset-tips">Show tips again</button>
     </div>
 
     </div>
@@ -10419,6 +10423,7 @@ function setDirty(v, fromText = false) {
     _dirtyOutsideText = false;
     try { _cleanText = (typeof editor !== 'undefined' && editor) ? editor.getValue() : null; } catch { _cleanText = null; }
   }
+  if (v && !isDirty && fileIsOpen) window.jmtGuide?.event('config-changed');   // [B-805] the first unsaved change
   isDirty = v;
   document.getElementById('stat-dirty').classList.toggle('visible', v);
   // Save button enable: dirty → yes; clean WITH a path → no (nothing to save);
@@ -13277,7 +13282,9 @@ function extractMetadata(content) {
 // ── Load content ───────────────────────────────────────
 // opts.holdFormerNames: the caller shows its own dialog first and runs the former-names review after it. [B-767]
 function loadContent(rawContent, filePath, opts = {}) {
-  setTimeout(() => window.jmtGuide?.event('config-opened'), 1500);   // [B-742]
+  // [B-742] config-opened for every open; [B-805] plus config-from-<source>: template, blank, card, file, or
+  // restored (the last config, reopened at startup).
+  setTimeout(() => { window.jmtGuide?.event('config-opened'); if (opts.source) window.jmtGuide?.event(`config-from-${opts.source}`); }, 1500);
   const { desc, board, version, created, updated, compiled, compileDuration, core, compiledOs, compiledBoard, compiledUsb, compiledAddons, flashed, boardSn, usb, port, configId, common, slotPacks, clean } = extractMetadata(rawContent);
   // Slot assignments live in window state during the session (file-state is
   // generated at save time via injectMetadata). Seeded from the loaded file's
@@ -14235,7 +14242,7 @@ async function doNew() {
     }
   }
 
-  loadContent(content, null);
+  loadContent(content, null, { source: choice === 'template' ? 'template' : 'blank' });
   // Don't mark dirty — the user just loaded a template, they haven't edited anything.
   // The Save button stays enabled via the no-path branch in setDirty so they can save
   // the loaded content as a new file without first having to make a token edit.
@@ -14269,7 +14276,7 @@ async function doOpen() {
     const res = await window.electronAPI.openFile();
     if (!res) return;                       // picker canceled - nothing has changed
     if (!await guardUnsaved('Save current file before opening another?')) return;
-    loadContent(res.content, res.filePath);
+    loadContent(res.content, res.filePath, { source: 'file' });
   } else {
     // Browser build: the <input type=file> change handler is what actually switches,
     // so the same reordering belongs THERE rather than here. Left alone deliberately
@@ -15471,7 +15478,7 @@ async function _sdOpenConfigCopy(name, filePath) {
 
   // With a styles summary to show, the former-names review waits for its Done: one dialog at a time. [B-767]
   const _summarize = _stylesMergeChangedSomething(_stylesMerge);
-  loadContent(_configText, null, { holdFormerNames: _summarize });
+  loadContent(_configText, null, { holdFormerNames: _summarize, source: 'card' });
   // Suggest the card's config name for the eventual Save As.
   const base = String(name || 'config').replace(/\.[^.]+$/, '').trim();
   if (base) { const fn = document.getElementById('input-filename'); if (fn) fn.value = base; }
@@ -16196,7 +16203,7 @@ document.getElementById('file-input').addEventListener('change', function () {
   if (!file) return;
   this.value = '';
   const reader = new FileReader();
-  reader.onload = e => loadContent(e.target.result, file.name);
+  reader.onload = e => loadContent(e.target.result, file.name, { source: 'file' });
   reader.readAsText(file);
 });
 
@@ -16320,7 +16327,7 @@ window.getMetaConfigId = () => metaConfigId;
 async function openRecent(filePath) {
   if (!await guardUnsaved('Save current file before opening another?')) return;
   const res = await window.electronAPI.readFile(filePath);
-  if (res) loadContent(res.content, res.filePath);
+  if (res) loadContent(res.content, res.filePath, { source: 'file' });
 }
 
 async function buildRecentList() {
@@ -17444,6 +17451,13 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
 document.getElementById('btn-guide-replay')?.addEventListener('click', () => {
   document.getElementById('modal-about').classList.remove('active');
   window.jmtGuide?.replay();
+});
+// [B-805] Show tips again: seen tips and hidden ? marks are cleared; the level stays.
+document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) => {
+  window.jmtGuide?.resetTips();
+  const b = e.currentTarget;
+  b.textContent = 'Tips will show again';
+  setTimeout(() => { b.textContent = 'Show tips again'; }, 2500);
 });
 // [B-742] Tips: Beginner, Intermediate, Expert or Off. The welcome's choice sets it; a tip's own
 // Don't show tips sets Off.
@@ -31390,7 +31404,7 @@ async function buildFavDropdown() {
 async function openFavorite(filePath) {
   if (!await guardUnsaved('Save current file before opening another?')) return;
   const res = await window.electronAPI.readFile(filePath);
-  if (res) loadContent(res.content, res.filePath);
+  if (res) loadContent(res.content, res.filePath, { source: 'file' });
   else await refreshEmptyStateFavs();
 }
 
@@ -63554,7 +63568,7 @@ require(['vs/editor/editor.main'], function () {
       const lastPath = await window.electronAPI.getLastFile();
       if (lastPath) {
         const res = await window.electronAPI.readFile(lastPath);
-        if (res) { loadContent(res.content, res.filePath); }
+        if (res) { loadContent(res.content, res.filePath, { source: 'restored' }); }
         else     { setFileOpen(false); }
       } else { setFileOpen(false); }
     } else { setFileOpen(false); }

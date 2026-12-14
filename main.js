@@ -1095,6 +1095,13 @@ ipcMain.handle('styles:replace', async () => {
 const _dataRailFallback = () => ({ version: compileErrorData.version, updated: compileErrorData.updated });
 let guideRail = null;
 ipcMain.handle('guide:get', () => (guideRail ? guideRail.data : null));
+// First run: check the data rail for a newer guide before the welcome shows, for at most 5 s. [B-805]
+ipcMain.handle('guide:checkNow', async () => {
+  if (dataRail && Store.get('settings.dataUpdatesEnabled') !== false) {
+    await Promise.race([dataRail.checkGuide(), new Promise(r => setTimeout(r, 5000))]).catch(() => {});
+  }
+  return guideRail ? guideRail.data : null;
+});
 ipcMain.handle('dataRail:status', () => (dataRail ? dataRail.status() : _dataRailFallback()));
 ipcMain.handle('dataRail:check', async () => ({
   result: dataRail ? await dataRail.check() : 'failed',

@@ -4698,10 +4698,18 @@ function _attachPortTip(textEl) {
   textEl.addEventListener('mouseleave', _hidePortTip);
 }
 
+let _guideBoardShown = false;
 function setStatus(type, state, message) {
   const dot  = el(`bp-status-${type}-dot`);
   const text = el(`bp-status-${type}-text`);
   if (!dot || !text) return;
+  // [B-805] A Proffieboard showing up on a port (one, or several to pick from) is the guide's
+  // board-connected event, once per arrival.
+  if (type === 'port') {
+    const board = (state === 'ok' && /^Proffieboard on /.test(message || '')) || /^\d+ Proffieboards, select port$/.test(message || '');
+    if (board && !_guideBoardShown) window.jmtGuide?.event('board-connected');
+    _guideBoardShown = board;
+  }
 
   dot.className = `bp-status-dot bp-status-${state}`;
   text.textContent = message;
