@@ -485,6 +485,8 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
   if (!plan || !Array.isArray(plan.sources)) return { ok: false, error: 'Invalid plan' };
   const total = plan.sources.length;
   const learned = _learnedVendors(userData);
+  const runNames = new Map();   // names given in this run, so a clash across sources renames both [B-823]
+  runNames.split = new Set();   // names this run has already split by source, lowercased [B-823]
   for (let i = 0; i < total; i++) {
     if (shouldCancel()) { summary.canceled = true; break; }
     const src = plan.sources[i];
@@ -518,12 +520,16 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
         continue;
       }
       const result = await importPlannedSource({
-        userData, src, fromSdCard: !!plan.fromSdCard, learned,
+        userData, src, fromSdCard: !!plan.fromSdCard, learned, runNames,
         // [B-462] So the cancel lands inside the copy, not only at the next source boundary.
         shouldStop: shouldCancel,
       }, (subProgress) => {
         onProgress({ stage: 'source-progress', sourceIdx: i, total, label: src.cleanedName || src.rawName, sub: subProgress });
       });
+      // An earlier font of this run renamed to tell it apart from one in this source. [B-823]
+      for (const r of (result.renamedEarlier || [])) {
+        for (const done of summary.imported) for (const e of (done.entries || [])) if (e.name === r.from) e.name = r.to;
+      }
       if (result.dedup) {
         summary.skipped.push({ src: src.relPath || src.absPath, reason: 'already-in-library', existingUuid: result.existingUuid });
       } else if (result.ok) {
@@ -1371,7 +1377,17 @@ function _learnedVendors(userData) {
   } catch { return []; }
 }
 
-async function importPlannedSource({ userData, src, fromSdCard, shouldStop = null, learned = [] }, onSubProgress) {
+// The name a planned source goes by, for telling apart fonts from different sources: the zip or
+// folder name without .zip ("Cyan" for Cyan.zip). [B-823]
+function _sourceStem(src) {
+  const base = path.basename(String((src && src.absPath) || '')).replace(/\.zip$/i, '');
+  return base || (src && (src.cleanedName || src.rawName)) || '';
+}
+
+// runNames: names this run has given so far, lowercased -> { created, path, leading }, so a name
+// clash across two sources of one run can rename both. Null outside a run. [B-823]
+async function importPlannedSource({ userData, src, fromSdCard, shouldStop = null, learned = [], runNames = null }, onSubProgress) {
+  const renamedEarlier = [];
   const sourcePath = src.absPath;
   const originalName = path.basename(sourcePath);
   // importSource handles dedup-by-hash automatically. We don't pre-fill
@@ -1754,6 +1770,42 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     // The user can still rename to something better via the entry
     // detail; we just don't force a review flag for the auto _N.
     let finalName = proposedName;
+    // Two fonts of THIS import with one name take the folders that tell them apart: a pack split
+    // over several zips reads Blue_Crossguard, Cyan_Crossguard, and the font that took the name
+    // first is renamed too. A name taken by a font already in the library still gets _2. [B-823]
+    // Keyed by the name a font was going to have, so the rule still holds when that name was
+    // already taken in the library and the first font of the pack got _2.
+    const _baseKey = proposedName.toLowerCase();
+    const _splitHere = !!(runNames && runNames.split && runNames.split.has(_baseKey));
+    const earlier = runNames && runNames.get(_baseKey);
+    if (existingEntryNames.has(finalName) || _splitHere || earlier) {
+      const leading = _sourceStem(src);
+      let mine = null;
+      if (earlier && !_splitHere) {
+        const both = soundFontCandidates.namesThatDiffer([
+          { path: earlier.path, leading: earlier.leading }, { path: cand.path, leading },
+        ]);
+        if (both[0] && both[1] && !existingEntryNames.has(both[0]) && !existingEntryNames.has(both[1])) {
+          const r = soundFontEntries.renameEntries(userData, [{ from: earlier.created, to: both[0] }], { recordFormer: false });
+          if (r && r.ok) {
+            existingEntryNames.delete(earlier.created);
+            existingEntryNames.add(both[0]);
+            renamedEarlier.push({ from: earlier.created, to: both[0] });
+            runNames.delete(_baseKey);
+            if (runNames.split) runNames.split.add(_baseKey);
+            mine = both[1];
+          }
+        }
+      }
+      if (!mine && (_splitHere || earlier)) {
+        const segs = soundFontCandidates.nameSegments(cand.path, leading);
+        if (segs.length >= 2) {
+          const joined = cleanSuggestedName(segs.join('_')) || segs.join('_');
+          if (!existingEntryNames.has(joined)) mine = joined;
+        }
+      }
+      if (mine) finalName = mine;
+    }
     if (existingEntryNames.has(finalName)) {
       let n = 2;
       while (existingEntryNames.has(`${proposedName}_${n}`)) n++;
@@ -1879,6 +1931,9 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
       } catch {}
     }
     entries.push({ name: finalName, ok: true, candidatePath: cand.path, reviewReasons: reviewReasons.slice(), versionInfo });
+    if (runNames && !runNames.has(proposedName.toLowerCase()) && !(runNames.split && runNames.split.has(proposedName.toLowerCase()))) {
+      runNames.set(proposedName.toLowerCase(), { created: finalName, path: cand.path, leading: _sourceStem(src) });
+    }
   }
   // (The optimize/dedup pass used to run HERE, after the entries - moved above
   // the entry loop by [B-334] so entries link to canonical names.)
@@ -1951,6 +2006,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     ok: true,
     sourceUuid,
     entries,
+    renamedEarlier,
     bundleName,
     sourceBytes,
     madeBytes,
