@@ -35,8 +35,8 @@ const MAX_SEALED = 20000;
 
 const fontFile = f => ({ id: f.id, sounds: f.sounds });
 const creatorFile = c => ({ id: c.id, name: c.name, website: c.website,
-  fonts: c.fonts.map(({ id, name, demo, store, tags, free, sha256: sum }) => ({
-    id, name, demo, store, ...(tags && tags.length ? { tags } : {}), ...(free ? { free: true } : {}), sha256: sum,
+  fonts: c.fonts.map(({ id, name, demo, store, tags, free, bundle, sha256: sum }) => ({
+    id, name, demo, store, ...(tags && tags.length ? { tags } : {}), ...(free ? { free: true } : {}), ...(bundle ? { bundle } : {}), sha256: sum,
   })) });
 
 // The catalog split into its published files, with each checksum written onto what it describes.
@@ -67,6 +67,8 @@ function fontProblem(f) {
   if (!isLink(f.demo) || !isLink(f.store) || !SHA.test(f.sha256)) return `${f.id}: details`;
   if (f.tags !== undefined && (!Array.isArray(f.tags) || f.tags.length > MAX_TAGS || !f.tags.every(t => t && isText(t)))) return `${f.id}: tags`;
   if (f.free !== undefined && typeof f.free !== 'boolean') return `${f.id}: free`;
+  // The bundle a font is sold in, by name; fonts with the same bundle name from one maker are one bundle.
+  if (f.bundle !== undefined && !(f.bundle && isText(f.bundle))) return `${f.id}: bundle`;
   if (!Array.isArray(f.sounds) || !f.sounds.length || f.sounds.length > MAX_SOUNDS) return `${f.id}: sounds`;
   for (const s of f.sounds) {
     if (!Array.isArray(s) || !isText(s[0]) || !HASH.test(s[1])) return `${f.id}: sound`;

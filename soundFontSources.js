@@ -187,7 +187,23 @@ async function copyFileStreamed(srcPath, destPath, onProgress) {
 // THE TRANSPORT IS WHY IT IS MINUTES AND NOT MILLISECONDS. Per-file open is the expensive
 // operation across a board's USB mass storage, and this reads the head of EVERY file before a
 // byte is copied, so a several-hundred-wav bundle is several hundred of them.
-async function _selectFolderFiles(srcDir, shouldStop = null) {
+// The files of a source made from several pieces (a bundle bought or saved in parts): each piece, a
+// folder or a file, sits under its own name, as if they had all been in one folder together, and goes
+// through the same screen as any folder.
+async function _selectMemberFiles(members, shouldStop = null) {
+  const list = [];
+  for (const m of members) {
+    const top = path.basename(m);
+    if (fs.statSync(m).isDirectory()) {
+      for (const f of await walkFolderSortedAsync(m)) list.push({ ...f, relPath: `${top}/${f.relPath}` });
+    } else {
+      list.push({ absPath: m, relPath: top, size: fs.statSync(m).size });
+    }
+  }
+  return _selectFolderFiles(null, shouldStop, list);
+}
+
+async function _selectFolderFiles(srcDir, shouldStop = null, list = null) {
   const strippedFiles = [];   // damaged wavs, removed
   const blockedFiles = [];    // programs, removed ([B-214])
   const notedFiles = [];      // macro documents and un-inspectable archives, KEPT
@@ -196,7 +212,7 @@ async function _selectFolderFiles(srcDir, shouldStop = null) {
   const files = [];
   // The walk itself is asynchronous too: a bundle of thousands of files walked with statSync held
   // the main process before the first file was looked at. [B-737]
-  for (const f of await walkFolderSortedAsync(srcDir)) {
+  for (const f of list || await walkFolderSortedAsync(srcDir)) {
     if (_isNoisePath(f.relPath)) continue;
     await breathe();
     // Between files, beside the yield. Nothing has been written at this point on either caller's
@@ -1271,7 +1287,7 @@ function _dropFormerNames(node) {
   for (const v of Object.values(node)) _dropFormerNames(v);
 }
 
-async function importSource({ userData, sourcePath, originalName, metadata, onProgress, forceNewSource, prepareOnly, knownHash, deferCustomized, shouldStop = null }) {
+async function importSource({ userData, sourcePath, originalName, metadata, onProgress, forceNewSource, prepareOnly, knownHash, deferCustomized, shouldStop = null, members = null }) {
   if (!userData) return { ok: false, error: 'Missing userData' };
   if (!sourcePath) return { ok: false, error: 'Missing sourcePath' };
   // Sweep corrupt source dirs (meta without archive, archive without
@@ -1281,14 +1297,18 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
   // which is the exact stuck-state the user hit. Cleaning first
   // guarantees the dedup answer is honest.
   try { cleanupOrphanSources(userData); } catch {}
-  if (!fs.existsSync(sourcePath)) return { ok: false, error: `Source not found: ${sourcePath}` };
+  // A source made of pieces: sourcePath names it, and the pieces are read as one folder.
+  if (members) {
+    if (!Array.isArray(members) || !members.length) return { ok: false, error: 'No pieces to import' };
+    for (const m of members) if (!fs.existsSync(m)) return { ok: false, error: `Source not found: ${m}` };
+  } else if (!fs.existsSync(sourcePath)) return { ok: false, error: `Source not found: ${sourcePath}` };
 
   let stat;
-  try { stat = fs.statSync(sourcePath); }
+  try { stat = fs.statSync(members ? members[0] : sourcePath); }
   catch (err) { return { ok: false, error: `Cannot stat source: ${err.message}` }; }
 
-  const isFolder = stat.isDirectory();
-  const isZip = stat.isFile() && /\.zip$/i.test(sourcePath);
+  const isFolder = !!members || stat.isDirectory();
+  const isZip = !members && stat.isFile() && /\.zip$/i.test(sourcePath);
   if (!isFolder && !isZip) {
     return { ok: false, error: 'Source must be a folder or a .zip file' };
   }
@@ -1328,7 +1348,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
   // savings sentence opens with ("Your download started at ..."). Folders have
   // no container; the close-out uses contentBytes as the anchor there.
   // Kept on the return value only, riding beside contentBytes. ([B-317])
-  const inputArchiveBytes = stat && stat.isFile() ? stat.size : 0;
+  const inputArchiveBytes = !members && stat && stat.isFile() ? stat.size : 0;
 
   // ── Curation sidecar ([B-283]) ──
   // A zip we exported can carry the hand-authored curation that a delete would
@@ -1368,7 +1388,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
   {
     try {
       const cur = require('./soundFontCuration');
-      curation = isZip ? await cur.peekZip(sourcePath) : cur.peekDir(sourcePath);
+      curation = members ? null : isZip ? await cur.peekZip(sourcePath) : cur.peekDir(sourcePath);
       // Imported again as a new copy of a font already owned, it is its own thing: it keeps the
       // export's tags and notes, but not the former names that belong to the one already here. [B-561]
       if (curation && forceNewSource) _dropFormerNames(curation);
@@ -1561,7 +1581,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // `shouldStop` here as well as in the copy loop below. [B-462] This is the pass that reads
       // the card; the loop below is the one that writes our disk, and a cancel arrives during the
       // first far more often than the second.
-      const sel = await _selectFolderFiles(sourcePath, shouldStop);
+      const sel = members ? await _selectMemberFiles(members, shouldStop) : await _selectFolderFiles(sourcePath, shouldStop);
       strippedFiles = sel.strippedFiles;
       blockedFiles = sel.blockedFiles;
       notedFiles = sel.notedFiles;

@@ -17964,6 +17964,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         for (const s of currentPlan.sources) {
           if (s._prepared && s._prepared.uuid) uuids.push(s._prepared.uuid);
           if (s._staged) uuids.push(s._staged);
+          if (s._bundle && s._bundle.pieceUuids) uuids.push(...s._bundle.pieceUuids);
         }
         if (uuids.length) window.electronAPI.bulkImportDiscardPrepared?.({ uuids });
       }
@@ -18227,7 +18228,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     }
     // Wav count in the meta column (same info the single-source rows show).
     const wc = row.el.querySelector('.g-wavcount');
-    if (wc) wc.textContent = (e && e.wavCount) ? `${e.wavCount} .wav` : '';
+    if (wc) wc.textContent = [(e && e.fontCount > 1) ? `${e.fontCount} fonts` : '', (e && e.wavCount) ? `${e.wavCount} .wav` : ''].filter(Boolean).join(' · ');
     // Preview chips: one per effect we actually found, in the library-card
     // chip language. No chip when the effect is absent.
     const prev = row.el.querySelector('.g-preview');
@@ -18382,7 +18383,9 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       +     `<input type="text" class="g-name" maxlength="80" value="${srcName}">`
       +     `<button type="button" class="sf-url-input-clear g-name-clear" title="Clear name" tabindex="-1">&#10005;</button>`
       +   `</div>`
-      +   `<div class="g-path" title="${escapeHtml(src.relPath || src.absPath || '')}">${escapeHtml(src.relPath || src.rawName || '')}</div>`
+      +   (src._bundle
+            ? `<div class="g-path" title="${escapeHtml(src._bundle.pieces.join(', '))}">${escapeHtml(`Put back together from ${src._bundle.pieces.length} pieces: ${src._bundle.pieces.join(', ')}`)}</div>`
+            : `<div class="g-path" title="${escapeHtml(src.relPath || src.absPath || '')}">${escapeHtml(src.relPath || src.rawName || '')}</div>`)
       + `</div>`
       // Right-aligned meta column (mirrors the single-source row): the font/hum
       // play chips sit where the "Proffie variant" badge is on that row (top),
@@ -18496,8 +18499,34 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       const nw = row.querySelector('.g-name-wrap');
       if (nw) nw.appendChild(hint);
     }
+    // A bundle put back together lists its fonts under it, each with its own name, and the same
+    // prefix choice a single bundle import gives: the bundle's name, unticked. [B-824]
+    let bundleUi = null;
+    const _bf = src._bundle && src._enrich && Array.isArray(src._enrich.bundleFonts) ? src._enrich.bundleFonts : null;
+    if (_bf && _bf.length) {
+      const box = document.createElement('div');
+      box.className = 'g-bundle-fonts';
+      box.style.cssText = 'margin:8px 0 8px 28px;padding-left:12px;border-left:2px solid var(--jmt-blue, #025192);display:flex;flex-direction:column;gap:6px;font-size:13px';
+      const pre = String(src._bundle.name || '').trim().replace(/\s+/g, '_');
+      box.innerHTML = `<div class="sf-import-checkbox-row" style="margin:0;flex-wrap:wrap;row-gap:6px">`
+        + `<input type="checkbox" class="g-bundle-prefix-cb">`
+        + `<label style="margin:0;cursor:pointer;font-size:13px">Prefix font names with:</label>`
+        + `<input type="text" class="sf-edit-input g-bundle-prefix" maxlength="80" style="flex:1;min-width:140px;max-width:280px" value="${escapeHtml(pre)}">`
+        + `</div>`
+        + _bf.map((f, j) => `<div class="g-bundle-font" style="display:flex;align-items:center;gap:8px">`
+          + `<input type="checkbox" class="g-bundle-font-cb" data-j="${j}" checked>`
+          + `<input type="text" class="sf-edit-input g-bundle-font-name" data-j="${j}" maxlength="80" style="flex:1;max-width:340px" value="${escapeHtml(f.name)}">`
+          + `<span class="g-path" style="margin:0">${escapeHtml(f.path)}</span></div>`).join('');
+      const cb = box.querySelector('.g-bundle-prefix-cb');
+      box.querySelector('label').addEventListener('click', () => { cb.checked = !cb.checked; });
+      row.querySelector('.g-main').after(box);
+      bundleUi = {
+        prefixCb: cb, prefixInput: box.querySelector('.g-bundle-prefix'),
+        items: _bf.map((f, j) => ({ path: f.path, cb: box.querySelector(`.g-bundle-font-cb[data-j="${j}"]`), input: box.querySelector(`.g-bundle-font-name[data-j="${j}"]`) })),
+      };
+    }
     const rowObj = {
-      src, idx, enriched: null, el: row, checkbox, nameInput, group: null,
+      src, idx, enriched: null, el: row, checkbox, nameInput, group: null, bundleUi,
       demoInput: row.querySelector('.cand-demo-input'),
       linkInput: row.querySelector('.cand-link-input'),
       dateInput,
@@ -18550,10 +18579,12 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     for (const g of _guidedGroups) { if (g.el) g.el.classList.toggle('collapsed', !!_guidedPrevCollapse.get(g)); }
     _guidedPrevCollapse = null;
   };
+  // A row is one source; a bundle or a zip of several fonts counts as all of them. [B-824]
+  const _guidedRowFonts = (e) => Math.max(1, (e && e.fontCount) || 1);
   const _guidedUpdateGroupCount = (g) => {
     if (!g || !g.el) return;
     const c = g.el.querySelector('.g-group-count');
-    if (c) { const n = g.rows.length; c.textContent = `${n} font${n === 1 ? '' : 's'}`; }
+    if (c) { const n = g.rows.reduce((a, r) => a + _guidedRowFonts(r.enriched), 0); c.textContent = `${n} font${n === 1 ? '' : 's'}`; }
     g.el.style.display = g.rows.length === 0 ? 'none' : ''; // hide a group emptied by moves
   };
   // Assigned by the render pass; lets the Change-creator popover build a new
@@ -18691,7 +18722,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     // SAME code as a rendered one rather than a parallel copy that drifts.
     _guidedBuildGroupSection = (g) => {
       const isNone = g.key === '__none__';
-      const count = g.rows.length;
+      const count = g.rows.reduce((a, r) => a + _guidedRowFonts(r.enriched), 0);
       // A creator whose every font is skipped starts COLLAPSED. Nothing in it is
       // going to be imported, so it costs a screen of rows to say so; on a card
       // that is mostly already owned, the handful of fonts the user actually has
@@ -19162,7 +19193,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     // `_enrich`, with the underscore. The summary screen's copy of this read `s.enrich`
     // for three days and silently matched nothing.
     const _gNoFont = _guidedSources.filter(_srcHasNoFont).length;
-    const _gFonts  = Math.max(0, _gTotal - _gNoFont);
+    const _gFonts  = _guidedSources.filter(x => !_srcHasNoFont(x)).reduce((a, x) => a + _guidedRowFonts(x._enrich), 0);
     guidedRows = _guidedSources.map((src, idx) => _buildGuidedRow(src, idx));
     // Duplicate recognition for the guided rows (async): edited/partial copies
     // dodge the whole-source dedup but their CONTENT still matches — label
@@ -19220,10 +19251,8 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         if (_noFont) {
           const _wc = src._enrich && src._enrich.wavCount;
           note.textContent = _wc
-            ? `${_wc} .wav file${_wc === 1 ? '' : 's'}, but no sound font. Nothing here to import.`
-            : 'No sound font in this archive. Nothing here to import.';
-          note.classList.add('have-it');
-          note.classList.remove('variant');
+            ? `${_wc} .wav file${_wc === 1 ? '' : 's'}, but no sound font.`
+            : 'No sound font in this archive.';
           if (row.checkbox) {
             // Disabled, not merely unchecked — the same reasoning as the exact-archive
             // duplicate below. There is nothing to import, so a box that can be ticked
@@ -19232,6 +19261,24 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
             row.checkbox.disabled = true;
             row.checkbox.title = 'There is no sound font inside this archive.';
           }
+          // Extras: sounds that belong with a font or bundle. Picked here, they go inside that
+          // source; analyze picks the bundle they sat beside. [B-824]
+          if (!row.attachSel) {
+            const sel = document.createElement('select');
+            sel.className = 'g-attach';
+            const opts = [`<option value="">Leave it out</option>`];
+            _guidedSources.forEach((o, j) => {
+              if (o === src || _srcHasNoFont(o)) return;
+              opts.push(`<option value="${j}">Add it to ${escapeHtml(o.cleanedName || o.rawName || '')}</option>`);
+            });
+            sel.innerHTML = opts.join('');
+            const def = src._extrasTo ? _guidedSources.indexOf(src._extrasTo) : -1;
+            sel.value = def >= 0 ? String(def) : '';
+            row.attachSel = sel;
+            note.after(sel);
+          }
+          note.classList.add('have-it');
+          note.classList.remove('variant');
           row.el.classList.add('excluded');
           return;
         }
@@ -19619,9 +19666,11 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     if (!res || !res.ok) { promptError('Analyze failed', (res && res.error) || 'unknown error'); closeModal(); return false; }
     // Canceled here too when Cancel was pressed, whatever the analysis reported.
     if (res.canceled || bulkCanceling) { closeModal(); return false; }
+    const _byIdx = plan.sources.slice();
     for (const r of (res.results || [])) {
       const s = plan.sources[r.idx];
       if (!s) continue;
+      if (r.extrasFor != null) s._extrasTo = _byIdx[r.extrasFor];   // where an extras pack goes by default [B-824]
       // A duplicate has no _prepared (it is not going to be committed), but the
       // analyze pass still WROTE a zip for it before it could know that. Keep
       // that uuid on _staged so closeModal can discard it; without it the zip
@@ -19647,7 +19696,12 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       if (r.owned) s._owned = true;
       if (r.match) s._match = r.match;
       if (r.enrich) s._enrich = r.enrich;
+      // Pieces of one bundle, put back together as one source: the first piece's row carries the
+      // bundle, the others go. [B-824]
+      if (r.bundle) { s._bundle = r.bundle; s.rawName = r.bundle.name; s.cleanedName = r.bundle.name; }
+      if (r.mergedInto != null) s._mergedInto = r.mergedInto;
     }
+    plan.sources = plan.sources.filter(s => s._mergedInto == null);
     plan._analyzeStats = res.stats || null;
     plan._analyzed = true;
     // The pass finished: its work is banked on the plan, so closing from the
@@ -20433,6 +20487,11 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
                       || ((runPlan.commonFolders || []).length > 0);
       // [B-641] Marked so closeModal records the card's name only on fonts that were NOT imported.
       for (const s of fresh) s._willImport = true;
+      // An extras pack goes with the source analyze matched it to. [B-824]
+      for (const s of fresh) delete s._attach;
+      for (const s of runPlan.sources) {
+        if (_srcHasNoFont(s) && s._extrasTo && fresh.includes(s._extrasTo)) (s._extrasTo._attach = s._extrasTo._attach || []).push(s.absPath);
+      }
       if (!fresh.length && !_otherWork) { closeModal(); return; }
       runPlan = { ...runPlan, sources: fresh };
     }
@@ -21086,8 +21145,19 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     // Only the checked candidates import. Each carries the user's edits from
     // the row + the (collapsed) Details panel; the backend applies them to the
     // source/entry meta, falling back to auto-detect for anything left blank.
+    // Extras packs the review attached to a font or bundle travel inside that source. [B-824]
+    const _attachFor = new Map();
+    for (const r of guidedRows) {
+      if (!r.attachSel || r.attachSel.value === '') continue;
+      const target = guidedRows[Number(r.attachSel.value)] && guidedRows[Number(r.attachSel.value)].src;
+      if (target) _attachFor.set(target, [...(_attachFor.get(target) || []), r.src.absPath]);
+    }
     const sources = chosen.map(r => ({
       ...r.src,
+      _attach: _attachFor.get(r.src) || undefined,
+      guidedCandNames: r.bundleUi ? Object.fromEntries(r.bundleUi.items.map(x => [x.path, x.input.value.trim()])) : undefined,
+      guidedCandSkip: r.bundleUi ? r.bundleUi.items.filter(x => !x.cb.checked).map(x => x.path) : undefined,
+      guidedPrefix: (r.bundleUi && r.bundleUi.prefixCb.checked && r.bundleUi.prefixInput.value.trim()) || undefined,
       guidedSharedTags: _sharedTags.length ? _sharedTags : undefined,
       guidedName: (r.nameInput.value || '').trim() || undefined,
       // Vendor / website / free come from the row's VENDOR GROUP (shared).

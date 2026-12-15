@@ -98,7 +98,7 @@ class FontCatalogue {
     return {
       tier,
       creator: { name: best.creator.name, website: best.creator.website },
-      font: tier === 'creator' ? null : { name: best.font.name, demo: best.font.demo, store: best.font.store, tags: best.font.tags || [], free: !!best.font.free },
+      font: tier === 'creator' ? null : { name: best.font.name, demo: best.font.demo, store: best.font.store, tags: best.font.tags || [], free: !!best.font.free, bundle: best.font.bundle || '' },
       matched: best.matched,
       total: best.total,
       percent: Math.round(best.share * 100),

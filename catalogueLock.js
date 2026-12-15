@@ -102,7 +102,7 @@ function lock(data, thresholds, random = crypto.randomBytes) {
       const fontShares = split(fontSecret, needed(total, thresholds.font, thresholds.floor), total, random);
       fonts.push({
         m: seal(keyOf(makerSecret), { name: creator.name, website: creator.website || '' }, random),
-        f: seal(keyOf(fontSecret), { name: font.name, demo: font.demo || '', store: font.store || '', tags: font.tags || [], free: !!font.free }, random),
+        f: seal(keyOf(fontSecret), { name: font.name, demo: font.demo || '', store: font.store || '', tags: font.tags || [], free: !!font.free, ...(font.bundle ? { bundle: font.bundle } : {}) }, random),
       });
       font.sounds.forEach(([, hash], i) => {
         const h = String(hash).toLowerCase();

@@ -511,7 +511,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
           madeOwnBytes = _m.unshared;
         } catch {}
         summary.imported.push({
-          src: src.relPath || src.absPath, sourceUuid: beside.sourceUuid,
+          src: _srcLabel(src), sourceUuid: beside.sourceUuid,
           entries: [{ name: beside.name, ok: true }],
           bundleName: null, multiCandidate: false, versionsSkipped: 0, variantsEmitted: 0,
           strippedFiles: [], besideOf: beside.replaced ? undefined : beside.besideOf, replaced: beside.replaced,
@@ -531,10 +531,10 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
         for (const done of summary.imported) for (const e of (done.entries || [])) if (e.name === r.from) e.name = r.to;
       }
       if (result.dedup) {
-        summary.skipped.push({ src: src.relPath || src.absPath, reason: 'already-in-library', existingUuid: result.existingUuid });
+        summary.skipped.push({ src: _srcLabel(src), reason: 'already-in-library', existingUuid: result.existingUuid });
       } else if (result.ok) {
         summary.imported.push({
-          src: src.relPath || src.absPath,
+          src: _srcLabel(src),
           sourceUuid: result.sourceUuid,
           entries: result.entries,
           bundleName: result.bundleName,
@@ -554,7 +554,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
           madeOwnBytes: result.madeOwnBytes || 0,
         });
       } else {
-        summary.failed.push({ src: src.relPath || src.absPath, reason: result.error });
+        summary.failed.push({ src: _srcLabel(src), reason: result.error });
       }
     } catch (err) {
       // A CANCEL IS NOT A FAILED FONT. [B-462, 2026-10-05] Now that the cancel reaches inside
@@ -562,7 +562,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
       // stopped would be reported as damaged in the summary, and the loop would carry on through
       // the rest of them. Duck-typed on `.canceled`, the convention `sfExportCopy` documents.
       if (err && err.canceled === true) { summary.canceled = true; break; }
-      summary.failed.push({ src: src.relPath || src.absPath, reason: String(err && err.message || err) });
+      summary.failed.push({ src: _srcLabel(src), reason: String(err && err.message || err) });
     }
   }
   // Common folders: now imported as part of bulk (previously cataloged
@@ -1029,7 +1029,12 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         const r = results.find(x => x && x.idx === i);
         if (r) {
           r.enrich = e;
-          try { fontCatalogue.applyToEnrichment(e, await _identifyByCatalogue(userData, r, e.candidatePaths)); } catch {}
+          try {
+            const best = await _identifyByCatalogue(userData, r, e.candidatePaths);
+            fontCatalogue.applyToEnrichment(e, best);
+            // A piece the catalog places in a bundle, for putting the bundle back together below. [B-824]
+            if (best && best.tier === 'fill' && best.font && best.font.bundle) r.catalogBundle = { name: best.font.bundle, maker: best.creator.name, website: best.creator.website || null };
+          } catch {}
           if (r.isDuplicate && !e.vendor) {
             try {
               if (!_libSources) _libSources = new Map(soundFontSources.listSources(userData).map(x => [x.uuid, x.meta || x]));
@@ -1041,6 +1046,12 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
       }
     }
   } catch {}
+
+  // ── PIECES OF ONE BUNDLE BECOME ONE SOURCE ─────────────────────────────────
+  // Pieces the catalog places in the same bundle, from the same maker, are staged again together as
+  // one source named for the bundle, each piece under its own name, the way a folder of them imports.
+  // A piece with no font beside them in the same folder (an extras pack) goes in with them. [B-824]
+  try { newCount -= await _groupBundles({ userData, sources, results, onProgress, shouldCancel, learned }); } catch {}
 
   // ── SHARED TRACKS, COUNTED THE SAME WAY ───────────────────────────────────
   // The summary used to say "Shared tracks folder (will be imported): 1", which
@@ -1379,7 +1390,13 @@ function _learnedVendors(userData) {
 
 // The name a planned source goes by, for telling apart fonts from different sources: the zip or
 // folder name without .zip ("Cyan" for Cyan.zip). [B-823]
+// How a planned source is named in the run summary.
+function _srcLabel(src) {
+  return (src && src._bundle && src._bundle.name) || (src && (src.relPath || src.absPath)) || '';
+}
+
 function _sourceStem(src) {
+  if (src && src._bundle && src._bundle.name) return src._bundle.name;   // a bundle put back together [B-824]
   const base = path.basename(String((src && src.absPath) || '')).replace(/\.zip$/i, '');
   return base || (src && (src.cleanedName || src.rawName)) || '';
 }
@@ -1388,8 +1405,17 @@ function _sourceStem(src) {
 // clash across two sources of one run can rename both. Null outside a run. [B-823]
 async function importPlannedSource({ userData, src, fromSdCard, shouldStop = null, learned = [], runNames = null }, onSubProgress) {
   const renamedEarlier = [];
+  // A bundle put back together, or a source with extras attached in the review, is staged once more
+  // as one source from all its pieces; what analyze staged for the pieces is dropped. [B-824]
+  const _attach = Array.isArray(src._attach) ? src._attach : [];
+  const members = (src._bundle || _attach.length) ? [...(src._bundle ? src._bundle.members : [src.absPath]), ..._attach] : null;
+  if (members) {
+    discardPreparedSources(userData, [...((src._bundle && src._bundle.pieceUuids) || []), ...(src._prepared ? [src._prepared.uuid] : [])]);
+    src = { ...src };
+    delete src._prepared;
+  }
   const sourcePath = src.absPath;
-  const originalName = path.basename(sourcePath);
+  const originalName = src._bundle ? src._bundle.name : path.basename(sourcePath);
   // importSource handles dedup-by-hash automatically. We don't pre-fill
   // metadata.vendor — vendor detection runs AFTER the source is on disk
   // because the existing detector wants a Source object with listAll.
@@ -1435,6 +1461,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
       sourcePath,
       originalName,
       metadata: {},
+      members,
       // The user checked a row we had already marked as owned, so they mean it.
       // Without this, importSource would spot the identical hash and skip — which
       // would make the review screen the one place in the app that refuses to take
@@ -1699,9 +1726,16 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   try {
     for (const e of soundFontEntries.listEntries(userData)) existingEntryNames.add(e.name);
   } catch {}
+  // Names, skips and a prefix the review set for the fonts of a bundle. [B-824]
+  const _candNames = (src.guidedCandNames && typeof src.guidedCandNames === 'object') ? src.guidedCandNames : null;
+  const _candSkip = new Set(Array.isArray(src.guidedCandSkip) ? src.guidedCandSkip : []);
+  const _prefix = String(src.guidedPrefix || '').trim();
   for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
     const cand = candidates[cIdx];
+    if (_candSkip.has(cand.path || '')) continue;
     let proposedName = cand.name || `font_${cIdx + 1}`;
+    const _reviewed = _candNames && String(_candNames[cand.path || ''] || '').trim();
+    if (_reviewed) proposedName = _reviewed;
     // Guided-import name override applies only to single-candidate sources
     // (the folder-solo case the guided view is built around); a bundle that
     // yields several fonts keeps its per-candidate auto names since one
@@ -1754,7 +1788,8 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     //      like JURASSIC / ULTRON / STARGATE (Mountain Sabers Free
     //      Pack). Length <= 4 catches the acronyms (longest Star
     //      Wars film code is ROTJ at 4) without over-firing.
-    if (bundleName && candidates.length >= 2 && !_useCarriedName) {
+    if (_prefix && !proposedName.toLowerCase().startsWith(`${_prefix.toLowerCase()}_`)) proposedName = `${_prefix}_${proposedName}`;
+    if (bundleName && candidates.length >= 2 && !_useCarriedName && !_reviewed && !_prefix) {
       const isVariant = !!cand.isVariant;
       const isShortAcronym = proposedName.length <= 4
         || /^[vV]?\d+(\.\d+)*$/.test(proposedName);
@@ -2088,6 +2123,70 @@ async function _stagedSoundRecords(dir, prefix = '') {
   return records;
 }
 
+// A font's own name from its path: the last folder, or the one above it when that is a board folder.
+function _baseFontName(p) {
+  const segs = String(p).split('/');
+  let n = segs.pop();
+  while (segs.length && soundFontCandidates.identifyBoard(n)) n = segs.pop();
+  return cleanSuggestedName(n) || n;
+}
+
+async function _groupBundles({ userData, sources, results, onProgress, shouldCancel, learned }) {
+  let merged = 0;
+  const groups = new Map();
+  for (const r of results) {
+    if (!r || !r.prepared || r.isDuplicate || r.owned || !r.catalogBundle || (r.sameInBatch && !r.sameInBatch.keeps)) continue;
+    const key = `${r.catalogBundle.maker}\u0000${r.catalogBundle.name}`;
+    if (!groups.has(key)) groups.set(key, { bundle: r.catalogBundle, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  for (const g of groups.values()) {
+    if (g.rows.length < 2 || shouldCancel()) continue;
+    const rows = g.rows.sort((a, b) => a.idx - b.idx);
+    const first = rows[0];
+    // The pieces stay staged as they are; the import stages them once more as one source, with
+    // whatever extras the review attaches. The first piece's row stands for the bundle.
+    first.bundle = { name: g.bundle.name, maker: g.bundle.maker,
+      members: rows.map(r => sources[r.idx].absPath),
+      pieces: rows.map(r => path.basename(sources[r.idx].absPath)),
+      pieceUuids: rows.map(r => r.prepared.uuid) };
+    const es = rows.map(r => r.enrich).filter(Boolean);
+    const e = { ...(first.enrich || {}) };
+    e.fontCount = es.reduce((a, x) => a + (x.fontCount || 0), 0);
+    e.wavCount = es.reduce((a, x) => a + (x.wavCount || 0), 0);
+    // One of each document name: a pack repeats the same config files once per font.
+    { const seen = new Set(); e.textFiles = es.flatMap(x => x.textFiles || []).filter(t => { const k = String((t && (t.name || t.relPath || t.path)) || t).split('/').pop().toLowerCase(); return seen.has(k) ? false : (seen.add(k), true); }); }
+    // Each font as it will sit in the bundle: the piece's folder, then the font's path inside it.
+    // Each font as it will sit in the bundle: under the piece's folder (a zip whose own top folder
+    // is that name is not doubled), named the way the bundle's import will name it.
+    const _fonts = rows.flatMap(r => {
+      const x = r.enrich || {};
+      const stem = path.basename(sources[r.idx].absPath).replace(/\.zip$/i, '');
+      return (x.candidatePaths || []).map(p => {
+        const inner = String(p || '').replace(/\.zip!/gi, '/').replace(/\/+$/, '');
+        const full = !inner ? stem : inner.toLowerCase().startsWith(`${stem.toLowerCase()}/`) ? inner : `${stem}/${inner}`;
+        return { path: full, name: _baseFontName(full) };
+      });
+    });
+    try { soundFontCandidates.nameClashingCandidates(_fonts, g.bundle.name); } catch {}
+    e.bundleFonts = _fonts.map(f => ({ path: f.path, name: f.name }));
+    // The catalog named every piece, so its maker stands over a name found in the files.
+    e.vendor = g.bundle.maker; e.vendorWebsite = g.bundle.website || e.vendorWebsite || null; e.vendorConfidence = 'content';
+    delete e.catalogueName;
+    first.enrich = e;
+    first.label = g.bundle.name;
+    for (const r of rows.slice(1)) { r.mergedInto = first.idx; delete r.enrich; delete r.match; merged++; }
+    // Extras: a piece with no font beside the bundle's pieces is offered to it. The review asks;
+    // a quick import takes this default.
+    const dirs = new Set(rows.map(r => path.dirname(sources[r.idx].absPath)));
+    for (const r of results) {
+      if (r && r.prepared && !r.isDuplicate && r.enrich && r.enrich.fontCount === 0 && r.extrasFor == null
+        && dirs.has(path.dirname(sources[r.idx].absPath))) r.extrasFor = first.idx;
+    }
+  }
+  return merged;
+}
+
 // Looked up by the folders the fonts were found in, so a font wrapped in a folder of its own is found.
 async function _identifyByCatalogue(userData, r, candidatePaths) {
   if (!r.prepared) return null;
@@ -2147,6 +2246,7 @@ async function enrichSourceForGuided(src, learned = []) {
       // source holding only an older V1 would read as importable and then refuse.
       out.fontCount = all.filter(c => !c.alternateVersion).length;
       out.candidatePaths = all.filter(c => !c.alternateVersion).map(c => c.path || '');
+      out.candidateNames = all.filter(c => !c.alternateVersion).map(c => c.name || '');
     } catch { out.fontCount = null; }
     const entries = await source.listAll();
     const isFolder = source.format === 'folder';

@@ -173,7 +173,7 @@ function ok(name, cond, extra) {
      /\.wav file\$\{_wc === 1 \? '' : 's'\}, but no sound font/.test(html),
      'his second ask on the entry, and what makes the message fair to the file');
   ok('and it still reads when the wav count is unknown',
-     /: 'No sound font in this archive\. Nothing here to import\.'/.test(html),
+     /: 'No sound font in this archive\.'/.test(html),
      'a nested zip we could not walk must not print "undefined .wav"');
 }
 
@@ -181,7 +181,7 @@ function ok(name, cond, extra) {
 {
   ok('fonts and no-font archives are counted separately',
      /const _gNoFont = _guidedSources\.filter\(_srcHasNoFont\)\.length;/.test(html)
-     && /const _gFonts  = Math\.max\(0, _gTotal - _gNoFont\);/.test(html));
+     && /const _gFonts  = _guidedSources\.filter\(x => !_srcHasNoFont\(x\)\)\.reduce\(/.test(html));
   ok('"Reviewing N fonts" counts FONTS',
      /Reviewing <strong>\$\{_gFonts\}<\/strong> font/.test(html),
      '_gTotal counts sources, and an empty archive is not one of the fonts being reviewed');
