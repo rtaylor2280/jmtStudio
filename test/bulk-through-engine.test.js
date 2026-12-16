@@ -117,7 +117,7 @@ async function scenario(build) {
   console.log('the review');
   {
     const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
-    check('the review sentence says what happens to a font you have', html.includes('New fonts become sources of their own; a font you already have comes in beside it.') && !html.includes('Each becomes its own source.'));
+    check('the review sentence says what happens to a font you have, only when the run holds one', html.includes('New fonts become sources of their own; a font you already have comes in beside it.') && html.includes('_guidedSources.some(x => x._match || x._duplicate || x._owned || x._joinSource'));
     check('a row that replaces a source carries it to the run and says so',
       html.includes("if (r.replaces) { s._replaces = r.replaces.map(x => x.uuid); s._replacesNames = r.replaces.map(x => x.name); }")
       && /Merges with your source \$\{[\s\S]{0,120}your fonts carry over unchanged\./.test(html));

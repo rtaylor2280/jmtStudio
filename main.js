@@ -3360,13 +3360,19 @@ ipcMain.handle('common:nameInUse', (_, { name, excludeUuid } = {}) => {
 // since [B-462] and nobody connected one. Non-exclusive gate, like the export and link ones.
 const _commonImportGate = require('./bulkImportGate').createGate({ exclusive: false });
 ipcMain.handle('common:importCancel', () => ({ ok: true, canceled: _commonImportGate.cancelAll() }));
+// A source the already-held check stored, when the person stops at the name. [B-824]
+ipcMain.handle('common:discardChecked', (_, { uuid } = {}) => {
+  try { return soundFontCommon.discardCheckedSource(app.getPath('userData'), uuid); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 
-ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf } = {}) => {
+ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf, checkOnly, checkedUuid } = {}) => {
   const token = _commonImportGate.begin();
   try {
     return await soundFontCommon.importCommonFromFolder(
       app.getPath('userData'), folderPath, name, undefined, () => token.canceled,
-      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
+      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null,
+        checkOnly: !!checkOnly, checkedUuid: checkedUuid || null });
   }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   finally { _commonImportGate.end(token); }
@@ -3394,17 +3400,18 @@ ipcMain.handle('common:inspectIncomingFolder', (_, { folderPath } = {}) => {
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
-ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource, askOnDuplicate, downloadUrl, bundle, besideOf } = {}) => {
+ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource, askOnDuplicate, downloadUrl, bundle, besideOf, checkOnly, checkedUuid } = {}) => {
   const token = _commonImportGate.begin();
   try {
     const ud = app.getPath('userData');
     const r = await soundFontCommon.importCommonFromZip(
       ud, zipPath, name, undefined, () => token.canceled,
-      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
+      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null,
+        checkOnly: !!checkOnly, checkedUuid: checkedUuid || null });
     // The page the in-app browser downloaded from becomes the source's Download, when it has none.
     // [B-487] It was the Link until 2026-10-21; Link is the public "learn more or get it" field the
     // user fills, Download is where this copy is downloaded again.
-    if (downloadUrl && r && r.ok && !r.isDuplicate && r.sourceUuid) {
+    if (downloadUrl && r && r.ok && !r.isDuplicate && !r.checked && r.sourceUuid) {
       try {
         const sm = soundFontSources.readSourceMeta(path.join(soundFontSources.sourcesRoot(ud), r.sourceUuid));
         if (!(sm && sm.downloadUrl)) soundFontSources.updateSourceMeta(ud, r.sourceUuid, { downloadUrl });

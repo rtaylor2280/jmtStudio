@@ -187,6 +187,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   cancelLinkImport:    ()                                        => invoke('linkImport:cancel'),
   // [B-424] Stops a common-folder import mid-copy. The partial is discarded.
   cancelCommonImport:  ()                                        => invoke('common:importCancel'),
+  discardCheckedCommon: (params)                                  => invoke('common:discardChecked', params),
   // [B-475] Attaching a receipt is streamed now, so it can report bytes and be
   // stopped per chunk. A cancel throws the staged bytes away.
   cancelAttachmentAdd: ()                                        => invoke('attachments:addCancel'),

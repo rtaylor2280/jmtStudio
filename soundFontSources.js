@@ -3841,7 +3841,8 @@ function _replace({ userData, uuid, targets, candidatePaths, write }) {
   const E = require('./soundFontEntries');
   const C = require('./soundFontCommon');
   const moved = { fonts: [], commons: [], unplaced: [] };
-  const KEEP = ['vendor', 'vendorWebsite', 'linkUrl', 'downloadUrl', 'purchaseDate', 'acquisitionDate', 'purchased', 'userNotes', 'bundleName', 'picture'];
+  // The name is not kept: the source is named for the download that replaces it, as a fresh import would be.
+  const KEEP = ['vendor', 'vendorWebsite', 'linkUrl', 'downloadUrl', 'purchaseDate', 'acquisitionDate', 'purchased', 'userNotes', 'picture'];
   const fill = {};
   const attachments = new Set(Array.isArray(newMeta.attachments) ? newMeta.attachments : []);
   for (const t of targets || []) {

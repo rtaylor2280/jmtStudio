@@ -554,6 +554,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
           sourceBytes: result.sourceBytes || 0,
           madeBytes: result.madeBytes || 0,
           madeOwnBytes: result.madeOwnBytes || 0,
+          ...(typeof result.footprint === 'number' ? { footprint: result.footprint } : {}),
         });
       } else {
         summary.failed.push({ src: _srcLabel(src), reason: result.error });
@@ -1015,26 +1016,29 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   // The same decision a single import makes, asked of each matched item: one that holds every file of
   // a source of yours, and more, becomes that source at Import. A tie between sources, or anything
   // else, leaves the row as it was: at worst a source of its own. [B-824, rules 8 and 10]
+  // `catalog`: null asks the fonts alone; undefined lets the catalog name the source too.
+  const _checkReplace = async (r, catalog) => {
+    if (!r || r.replaces || r.isDuplicate || !r.prepared || !r.prepared.uuid || sources[r.idx]._joinSource) return;
+    let cands = [];
+    try {
+      const tree = path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source');
+      cands = ((await soundFontCandidates.detectCandidates(soundFontSources.openSourceAtPath(tree))) || {}).candidates || [];
+    } catch {}
+    if (!cands.length) return;
+    let d = null;
+    try { d = await require('./importPlan').decideImport({ userData, uuid: r.prepared.uuid, candidates: cands, catalog }); } catch {}
+    if (d && d.action === 'replace' && Array.isArray(d.targets) && d.targets.length) {
+      r.replaces = d.targets.map(u => ({ uuid: u, name: soundFontSources.sourceDisplayName(userData, u) }));
+      if (r.owned) {
+        r.owned = false;
+        if (r.ownedCounted) { r.ownedCounted = false; ownedCount--; if (r.corrupt) corruptCount++; else { newCount++; r.inNew = true; } }
+      }
+    }
+  };
   try {
-    const IP = require('./importPlan');
     for (const r of results) {
       if (shouldCancel()) break;
-      if (!r || !r.match || r.isDuplicate || !r.prepared || !r.prepared.uuid || sources[r.idx]._joinSource) continue;
-      let cands = [];
-      try {
-        const tree = path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source');
-        cands = ((await soundFontCandidates.detectCandidates(soundFontSources.openSourceAtPath(tree))) || {}).candidates || [];
-      } catch {}
-      if (!cands.length) continue;
-      let d = null;
-      try { d = await IP.decideImport({ userData, uuid: r.prepared.uuid, candidates: cands, catalog: null }); } catch {}
-      if (d && d.action === 'replace' && Array.isArray(d.targets) && d.targets.length) {
-        r.replaces = d.targets.map(u => ({ uuid: u, name: soundFontSources.sourceDisplayName(userData, u) }));
-        if (r.owned) {
-          r.owned = false;
-          if (r.ownedCounted) { r.ownedCounted = false; ownedCount--; if (r.corrupt) corruptCount++; else { newCount++; r.inNew = true; } }
-        }
-      }
+      if (r && r.match) await _checkReplace(r, null);
     }
   } catch {}
 
@@ -1097,6 +1101,14 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
   // Pieces the catalog places in the same bundle, from the same maker, are staged again together as
   // one source named for the bundle, each piece under its own name, the way a folder of them imports.
   // A piece with no font beside them in the same folder (an extras pack) goes in with them. [B-824]
+  // A bundle has no single font to match, so the catalog's placement asks the same question: one holding all
+  // of a source of yours, and more, replaces it rather than joining it.
+  try {
+    for (const r of results) {
+      if (shouldCancel()) break;
+      if (r && r.catalogBundle && !r.match && !r.owned) await _checkReplace(r, undefined);
+    }
+  } catch {}
   try { await _markJoins({ userData, sources, results }); } catch {}
   try { newCount -= await _groupBundles({ userData, sources, results, onProgress, shouldCancel, learned }); } catch {}
 
@@ -1485,9 +1497,12 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // metadata.vendor — vendor detection runs AFTER the source is on disk
   // because the existing detector wants a Source object with listAll.
   let importRes;
+  // A join adds to a source already on disk: what it brought is the source's growth, measured before and after.
+  let _joinBefore = null;
   if (_join) {
     // A piece of a bundle the library already holds goes into that bundle's source. [B-824]
     discardPreparedSources(userData, src._prepared ? [src._prepared.uuid] : []);
+    try { const _sz = require('./soundFontLibrarySize'); _joinBefore = await _sz.measurePaths(_sz.sourcePaths(userData, _join.uuid).source); } catch {}
     try {
       importRes = await soundFontSources.addToSource({ userData, uuid: _join.uuid, members: [src.absPath, ..._attach],
         onProgress: (p) => onSubProgress && onSubProgress({ phase: 'import', ...p }), shouldStop });
@@ -2126,15 +2141,27 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   let sourceBytes = 0, madeBytes = 0, madeOwnBytes = 0;
   try {
     const _size = require('./soundFontLibrarySize');
-    const _p = _size.sourcePaths(userData, sourceUuid);
+    // A join counts only the fonts it made; the source's other fonts were already in the library.
+    const _p = _size.sourcePaths(userData, sourceUuid, _joinBefore ? (entries || []).filter(e => e && e.ok !== false).map(e => e.name) : null);
     sourceBytes = await _size.apparentBytes(_p.source);
     const _m = await _size.measurePaths(_p.made);
     madeBytes = _m.apparent;
     madeOwnBytes = _m.unshared + await _size.apparentBytes(_p.records);
   } catch {}
+  // A join: the files it added, and the bytes of them nothing else in the library already held.
+  let footprint;
+  if (_joinBefore) {
+    try {
+      const _size = require('./soundFontLibrarySize');
+      const _after = await _size.measurePaths(_size.sourcePaths(userData, sourceUuid).source);
+      sourceBytes = Math.max(0, _after.apparent - _joinBefore.apparent);
+      footprint = Math.max(0, _after.unshared - _joinBefore.unshared);
+    } catch {}
+  }
   return {
     ok: true,
     sourceUuid,
+    footprint,
     entries,
     renamedEarlier,
     replaced: _replacedHere ? { fonts: _replacedHere.moved.fonts.map(f => f.name), commons: _replacedHere.moved.commons.map(c => c.name), removed: _replacedHere.removed || [] } : undefined,

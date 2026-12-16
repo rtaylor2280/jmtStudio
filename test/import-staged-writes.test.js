@@ -1,8 +1,8 @@
 // Nothing changes in the library until the review is confirmed. [B-824, rule 6 of the import design]
 //
-// Two writes used to land before the review: a piece of a bundle the library holds was added into that
-// bundle's source, and an export's customized common folders came back on arrival. A cancel then left
-// the library changed. Now a join is planned (the review shows it) and applied at Add to Library, and a
+// Two writes this guards: a piece of a bundle the library holds going into that bundle's source, and an
+// export's customized common folders coming back on arrival. Each must wait for the review, or a cancel
+// leaves the library changed. A join is planned (the review shows it) and applied at Add to Library, and a
 // customized common folder is a row like a customized font.
 //
 // Real importSource / addToSource / commitStagedJoin over real files; the renderer half by its wiring.

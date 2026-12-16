@@ -90,7 +90,7 @@ const VOICE = Array.from({ length: 20 }, (_, i) => `v${i}`);
   }
   const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
-  check('both import doors pass besideOf', (main.match(/besideOf: besideOf \|\| null \}\);/g) || []).length === 2);
+  check('both import doors pass besideOf', (main.match(/besideOf: besideOf \|\| null,\s*checkOnly: !!checkOnly, checkedUuid: checkedUuid \|\| null \}\);/g) || []).length === 2);
   check('the dialog: kept = alias, import anyway = beside one matched common',
     /const onCancel = \(\) => \{ cleanup\(\); _recordAlias\(\); resolve\(\); \};/.test(html)
     && /const onAdd = async \(\) => \{ cleanup\(\); await _sfImportCommon\(mode, false, _again, linkUrl, _one\.uuid, false, presetName\); resolve\(\); \};/.test(html));
