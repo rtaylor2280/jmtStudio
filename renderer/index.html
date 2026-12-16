@@ -38514,7 +38514,7 @@ require(['vs/editor/editor.main'], function () {
           row.dataset.demourl = trimmed;
           const tb = row.querySelector('.cand-link-toggle');
           if (tb) {
-            const other = opts.hasOther && opts.hasOther();
+            const other = (opts.hasOther && opts.hasOther()) || !!(tagsInput && tagsInput.value.trim());
             tb.title = (trimmed || other) ? (opts.setTitle || 'Demo link set, toggle to show/hide') : (opts.addTitle || 'Add demo link');
             tb.classList.toggle('has-url', !!(trimmed || other));
           }
@@ -38524,9 +38524,14 @@ require(['vs/editor/editor.main'], function () {
         const demoRow = row.querySelector('.cand-demo-row');
         const demoInput = row.querySelector('.cand-demo-input');
         const demoClear = row.querySelector('.cand-demo-clear');
+        // The single review's Tags line opens and closes with the Demo line.
+        const tagsRow = row.querySelector('.cand-tags-row');
+        const tagsInput = row.querySelector('.cand-tags-input');
+        if (tagsInput) tagsInput.addEventListener('input', () => _sync(row.dataset.demourl || ''));
         toggleBtn?.addEventListener('click', async () => {
           if (!demoRow || !demoInput) return;
           const opening = demoRow.style.display === 'none';
+          if (tagsRow) tagsRow.style.display = opening ? '' : 'none';
           if (opening) {
             const existing = row.dataset.demourl || '';
             demoInput.value = existing;
@@ -38553,7 +38558,7 @@ require(['vs/editor/editor.main'], function () {
         demoInput?.addEventListener('change', () => { _sync(demoInput.value); });
         demoInput?.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') { e.preventDefault(); _sync(demoInput.value); demoInput.blur(); }
-          else if (e.key === 'Escape') { e.preventDefault(); demoInput.value = row.dataset.demourl || ''; demoRow.style.display = 'none'; }
+          else if (e.key === 'Escape') { e.preventDefault(); demoInput.value = row.dataset.demourl || ''; demoRow.style.display = 'none'; if (tagsRow) tagsRow.style.display = 'none'; }
         });
         demoClear?.addEventListener('click', () => { demoInput.value = ''; _sync(''); demoInput.focus(); });
       }
@@ -40709,6 +40714,7 @@ require(['vs/editor/editor.main'], function () {
             const a = document.createElement('a');
             a.href = '#';
             a.textContent = 'Watch how to build them';
+            a.className = 'sf-vendor-suggest-apply';
             a.style.marginLeft = '6px';
             a.addEventListener('click', (e) => { e.preventDefault(); window.electronAPI.openExternal(_nmUrl); });
             _dupHintEl.appendChild(a);
@@ -41203,6 +41209,13 @@ require(['vs/editor/editor.main'], function () {
                   <input type="url" class="cand-demo-input" placeholder="Link to a demo of this font" data-cand-demo-input="${i}">
                   <button class="cand-demo-clear" title="Clear demo link" data-cand-demo-clear="${i}">&#10005;</button>
                 </div>
+                <div class="cand-demo-row cand-tags-row" style="display:none">
+                  <span class="cand-demo-label">Tags</span>
+                  <input type="text" class="cand-demo-input cand-tags-input" maxlength="300" placeholder="Separated by commas" autocomplete="off" value="${_sfEscape(((((_sfImport?.vendor?.catalogue?.byPath || {})[c.path || ''] || {}).font || {}).tags || [])
+                    .filter((t) => !(cands.length > 1 && String(t).toLowerCase() === String(_sfImportEls.bundleNameInput?.value || '').trim().toLowerCase()))
+                    .join(', '))}">
+                  <span class="cand-demo-clear" style="visibility:hidden" aria-hidden="true">&#10005;</span>
+                </div>
               </div>`;
             }).join('') + _custRowsHtml + _packRowsHtml + _versionRowsHtml;
           }
@@ -41288,6 +41301,8 @@ require(['vs/editor/editor.main'], function () {
               const dRow = row.querySelector('.cand-demo-row');
               const dInput = row.querySelector('.cand-demo-input');
               if (dRow && dInput) { dInput.value = catDemo; dRow.style.display = ''; }
+              const tRow = row.querySelector('.cand-tags-row');
+              if (tRow) tRow.style.display = '';
             }
             if (catStore && _sfImportEls.link && !_sfImportEls.link.value) _sfImportEls.link.value = catStore;
             e.currentTarget.parentElement.remove();
@@ -41298,10 +41313,14 @@ require(['vs/editor/editor.main'], function () {
           // invisible - which is the same "no way to tell it worked" the
           // pre-fill exists to end. Open it only when there is something in it.
           const _preDemo = row.dataset.demourl || '';
-          if (_preDemo) {
+          const _preTags = (row.querySelector('.cand-tags-input')?.value || '').trim();
+          if (_preDemo || _preTags) {
             const dRow = row.querySelector('.cand-demo-row');
             const dInput = row.querySelector('.cand-demo-input');
             if (dRow && dInput) { dInput.value = _preDemo; dRow.style.display = ''; }
+            const tRow = row.querySelector('.cand-tags-row');
+            if (tRow) tRow.style.display = '';
+            row.querySelector('.cand-link-toggle')?.classList.add('has-url');
           }
           const validate = () => _sfRevalidateCandidates();
           const isCustRow = row.dataset.kind === 'customized';
@@ -41572,11 +41591,13 @@ require(['vs/editor/editor.main'], function () {
             const liveInput = row.querySelector('.cand-demo-input');
             demoUrl = (liveInput?.value || '').trim();
           }
+          const _tagsIn = row.querySelector('.cand-tags-input');
           picks.push({
             candidate: _sfImport.candidates[idx],
             name: _sfSanitizeName(nameEl?.value || ''),
             demoUrl,
             image: row.dataset.image || '',
+            ...(_tagsIn ? { tags: _tagsIn.value.split(',').map((t) => t.trim()).filter(Boolean) } : {}),
           });
         }
         // [B-824] ON A NEW DOWNLOAD, a font you own ticked here is a copy from the source you hold, and a close
@@ -41967,7 +41988,8 @@ require(['vs/editor/editor.main'], function () {
               purchased,
               acquisitionDate: purchaseDate,
               description: _curPick.description || '',
-              tags: [...tags, ...((((_sfImport?.vendor?.catalogue?.byPath || {})[pick.candidate?.path || ''] || {}).font || {}).tags || []).filter(t => !tags.includes(t))],
+              tags: [...tags, ...((Array.isArray(pick.tags) ? pick.tags : ((((_sfImport?.vendor?.catalogue?.byPath || {})[pick.candidate?.path || ''] || {}).font || {}).tags || []))
+                .filter((t) => !tags.some((x) => String(x).toLowerCase() === String(t).toLowerCase())))],
               demoUrl: pick.demoUrl || '',
             };
           const res = await window.electronAPI.createEntry({
