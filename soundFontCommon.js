@@ -416,14 +416,29 @@ function _descriptionFromReadme(filesDir) {
 // close-out sentence needs (archiveBytes / contentBytes / crossLinked).
 // `bundle`: the caller found several packs before importing, so `name` names the SOURCE (each
 // common folder is named from its pack) and is not checked against common folder names.
+// A source the already-held check stored, kept for the import that follows the name: uuid -> its
+// importSource result. [B-824]
+const _checkedSources = new Map();
+// A checked source the person did not go on with: it goes, unless it was one already held.
+function discardCheckedSource(userData, uuid) {
+  const imp = _checkedSources.get(uuid);
+  if (!imp) return { ok: true, discarded: false };
+  _checkedSources.delete(uuid);
+  if (!imp.isDuplicate) { try { require('./soundFontSources').deleteSource(userData, uuid); } catch {} }
+  return { ok: true, discarded: true };
+}
+
+// `checkOnly`: run the already-held check before a name is asked. It stores the source and answers with the
+// already-held result, or { checked: true, checkedUuid } for the import that follows (passed back as
+// `checkedUuid`, so nothing is read twice). [B-824]
 async function _importCommonAsSource(userData, sourcePath, name, onProgress, shouldStop,
-                                     { forceNewSource = false, askOnDuplicate = false, bundle = false, besideOf = null } = {}) {
+                                     { forceNewSource = false, askOnDuplicate = false, bundle = false, besideOf = null, checkOnly = false, checkedUuid = null } = {}) {
   if (!sourcePath || !fs.existsSync(sourcePath)) {
     return { ok: false, error: 'Source not found' };
   }
-  const cleanName = String(name || '').trim();
+  const cleanName = String(name || '').trim() || (checkOnly ? path.basename(sourcePath).replace(/\.zip$/i, '') : '');
   if (!cleanName) return { ok: false, error: 'Name is required' };
-  if (!bundle && nameInUse(userData, cleanName)) {
+  if (!checkOnly && !bundle && nameInUse(userData, cleanName)) {
     return { ok: false, error: `A common folder named "${cleanName}" already exists` };
   }
   const S = require('./soundFontSources');
@@ -435,7 +450,9 @@ async function _importCommonAsSource(userData, sourcePath, name, onProgress, sho
   // Folders door had no way out of a long copy. [B-424] Not a limitation, an
   // omission. A stop surfaces as a thrown ExportCanceled; the partial is
   // discarded, because a canceled import keeps nothing.
-  const imp = await S.importSource({
+  let imp = checkedUuid ? _checkedSources.get(checkedUuid) : null;
+  if (imp) _checkedSources.delete(checkedUuid);
+  else imp = await S.importSource({
     userData, sourcePath, originalName: path.basename(sourcePath), metadata: {},
     onProgress: typeof onProgress === 'function' ? onProgress : undefined,
     shouldStop: typeof shouldStop === 'function' ? shouldStop : null,
@@ -459,6 +476,15 @@ async function _importCommonAsSource(userData, sourcePath, name, onProgress, sho
   // duplicate, before the curation payload is ever read. Re-importing as a NEW source is what
   // restores it, which is why that answer has to be offered rather than assumed.
   if (imp.isDuplicate && askOnDuplicate && !forceNewSource) {
+    // [B-824] An export of a source already held: the customized copies it carried that the library did
+    // not have came back onto that source on the way in. Those are what this import added.
+    const _rc = imp.customizedRestored || null;
+    const restored = ((_rc && _rc.commons) || []).map((c) => ({ uuid: c.uuid, name: c.name }));
+    const restoredNames = (_rc && Array.isArray(_rc.names)) ? _rc.names : [];
+    if (restoredNames.length) {
+      return { ok: true, restoredExport: true, sourceUuid: imp.uuid, uuid: restored[0] ? restored[0].uuid : null,
+        name: restoredNames[0], commons: restored, restoredNames };
+    }
     let existingCommons = [];
     try {
       existingCommons = listCommons(userData)
@@ -466,6 +492,22 @@ async function _importCommonAsSource(userData, sourcePath, name, onProgress, sho
         .map((c) => ({ uuid: c.uuid, name: c.meta.name || c.uuid }));
     } catch {}
     return { ok: true, isDuplicate: true, sourceUuid: imp.uuid, existingCommons, incomingName: cleanName };   // name: the alias [B-643]
+  }
+  if (checkOnly) {
+    // The same pack by content, as below; otherwise this source waits for the name.
+    if (askOnDuplicate && !forceNewSource && !besideOf) {
+      const _root = path.join(sourcesRoot_(userData), imp.uuid, 'source');
+      const _ps = _findCommonSubfolders(_root).filter((d) => _hasAnyWav(d));
+      const _dir = _ps.length === 1 ? _ps[0] : (_ps.length ? null : (_findCommonSubfolder(_root) || _root));
+      const _same = _dir ? samePackCommon(userData, _dir) : null;
+      if (_same) {
+        if (!imp.isDuplicate) { try { S.deleteSource(userData, imp.uuid); } catch {} }
+        return { ok: true, isDuplicate: true, sameContent: true, sourceUuid: _same.sourceUuid || null,
+          existingCommons: [{ uuid: _same.uuid, name: _same.name }], incomingName: cleanName };
+      }
+    }
+    _checkedSources.set(imp.uuid, imp);
+    return { ok: true, checked: true, checkedUuid: imp.uuid };
   }
   const sourceUuid = imp.uuid;
   // A duplicate archive is not an error here: the same zip may already be in
@@ -2713,7 +2755,53 @@ function getCommonContentHash(userData, uuid) {
 
 // [B-398] Measurement only: markAsync/mark return the ORIGINAL function when the probe is off.
 const _sp = require('./stallProbe');
+// The common folders inside a stored source, for the import review: one row each, by the folder that holds
+// them (<Pack>/common). A pack already built from this source, or one you have by its sounds, is marked so the
+// row shows it as yours. Reads only. [B-824, rule 1: what a file is decides its row, never the door]
+function commonPacksInSource(userData, sourceUuid) {
+  const treeRoot = path.join(sourcesRoot_(userData), sourceUuid, 'source');
+  if (!fs.existsSync(treeRoot)) return [];
+  const built = listCommons(userData).filter((c) => c && c.meta && c.meta.sourceUuid === sourceUuid);
+  return _findCommonSubfolders(treeRoot).filter((d) => _hasAnyWav(d)).map((dir) => {
+    const subPath = path.relative(treeRoot, dir).replace(/\\/g, '/');
+    const parent = path.basename(path.dirname(dir));
+    const name = (parent && parent !== path.basename(treeRoot)) ? parent : (_markerNameIn(dir) || 'common');
+    const here = built.find((c) => String(c.meta.sourceSubPath || '') === subPath);
+    let owned = here ? { uuid: here.uuid, name: here.meta.name } : null;
+    if (!owned) { try { owned = samePackCommon(userData, dir); } catch { owned = null; } }
+    return { subPath, name, owned: owned ? { uuid: owned.uuid, name: owned.name } : null };
+  });
+}
+
+// A common folder built from a subtree of a stored source, at Add to Library: the same extract the common
+// folder import runs (linked, nothing written twice), under the name given (_2 when it is taken). [B-824]
+async function buildCommonFromSource(userData, { sourceUuid, subPath, name, importedFrom }) {
+  const S = require('./soundFontSources');
+  const srcObj = S.openSource(userData, sourceUuid);
+  if (!srcObj) return { ok: false, error: 'Stored source could not be opened' };
+  ensureCommonRoot(userData);
+  const finalName = nextNumberedName(userData, String(name || 'common').trim() || 'common');
+  const uuid = crypto.randomUUID();
+  const uuidDir = path.join(commonRoot(userData), uuid);
+  const filesDir = path.join(uuidDir, 'files');
+  try {
+    fs.mkdirSync(filesDir, { recursive: true });
+    await srcObj.extractTo(subPath || '', filesDir, null, { link: true });
+    const meta = { schemaVersion: 1, uuid, name: finalName, createdAt: new Date().toISOString(),
+      importedFrom: importedFrom || '', sourceUuid, sourceSubPath: subPath || '' };
+    try { const d = _descriptionFromReadme(filesDir); if (d) meta.description = d; } catch {}
+    fs.writeFileSync(path.join(uuidDir, 'meta.json'), JSON.stringify(meta, null, 2));
+    try { recomputeCommonContentHash(userData, uuid); } catch {}
+    return { ok: true, uuid, name: finalName };
+  } catch (err) {
+    _cleanupPartial(uuidDir);
+    return { ok: false, error: String(err && err.message || err) };
+  }
+}
+
 module.exports = {
+  commonPacksInSource,
+  buildCommonFromSource,
   addCommonAlias,
   forgetCommonAlias,
   samePackCommon,
@@ -2725,6 +2813,7 @@ module.exports = {
   nextNumberedName,
   importCommonFromFolder,
   importCommonFromZip,
+  discardCheckedSource,
   classifyIncomingCommon,
   scanIncomingCommon,
   inspectIncomingCommonZip,

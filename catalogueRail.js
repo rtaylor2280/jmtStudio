@@ -21,6 +21,8 @@ const MAX_SOUNDS = 5000;
 const MAX_TAGS = 50;
 const MAX_TEXT = 300;
 const MAX_URL = 500;
+const MAX_PACKAGES = 2000;
+const MAX_PACKAGE_FILES = 20000;
 
 const sha256 = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 const toText = obj => `${JSON.stringify(obj)}\n`;
@@ -35,9 +37,11 @@ const MAX_SEALED = 20000;
 
 const fontFile = f => ({ id: f.id, sounds: f.sounds });
 const creatorFile = c => ({ id: c.id, name: c.name, website: c.website,
-  fonts: c.fonts.map(({ id, name, demo, store, tags, free, sha256: sum }) => ({
-    id, name, demo, store, ...(tags && tags.length ? { tags } : {}), ...(free ? { free: true } : {}), sha256: sum,
-  })) });
+  fonts: c.fonts.map(({ id, name, demo, store, tags, free, bundle, sha256: sum }) => ({
+    id, name, demo, store, ...(tags && tags.length ? { tags } : {}), ...(free ? { free: true } : {}), ...(bundle ? { bundle } : {}), sha256: sum,
+  })),
+  // The downloads its fonts ship in, each with the files beyond their sounds. [B-824]
+  ...(c.packages && c.packages.length ? { packages: c.packages } : {}) });
 
 // The catalog split into its published files, with each checksum written onto what it describes.
 function catalogueFiles(data) {
@@ -67,9 +71,25 @@ function fontProblem(f) {
   if (!isLink(f.demo) || !isLink(f.store) || !SHA.test(f.sha256)) return `${f.id}: details`;
   if (f.tags !== undefined && (!Array.isArray(f.tags) || f.tags.length > MAX_TAGS || !f.tags.every(t => t && isText(t)))) return `${f.id}: tags`;
   if (f.free !== undefined && typeof f.free !== 'boolean') return `${f.id}: free`;
+  // The bundle a font is sold in, by name; fonts with the same bundle name from one maker are one bundle.
+  if (f.bundle !== undefined && !(f.bundle && isText(f.bundle))) return `${f.id}: bundle`;
   if (!Array.isArray(f.sounds) || !f.sounds.length || f.sounds.length > MAX_SOUNDS) return `${f.id}: sounds`;
   for (const s of f.sounds) {
     if (!Array.isArray(s) || !isText(s[0]) || !HASH.test(s[1])) return `${f.id}: sound`;
+  }
+  return null;
+}
+
+// A creator's packages: each a recorded download, naming fonts of this creator, with its files by path and hash.
+function packagesProblem(c) {
+  if (c.packages === undefined) return null;
+  if (!Array.isArray(c.packages) || c.packages.length > MAX_PACKAGES) return `${c.id}: packages`;
+  const own = new Set(c.fonts.map(f => f.id));
+  for (const p of c.packages) {
+    if (!p || !ID.test(p.id) || !p.name || !isText(p.name) || !isText(p.recorded, 20)) return `${c.id}: package`;
+    if (!Array.isArray(p.fonts) || !p.fonts.every(id => own.has(id))) return `${p.id}: package fonts`;
+    if (!Array.isArray(p.files) || p.files.length > MAX_PACKAGE_FILES) return `${p.id}: package files`;
+    for (const f of p.files) if (!Array.isArray(f) || !isText(f[0], 1000) || !HASH.test(f[1])) return `${p.id}: package file`;
   }
   return null;
 }
@@ -89,6 +109,8 @@ function catalogueProblem(data) {
       if (ids.has(f.id)) return `${f.id}: twice`;
       ids.add(f.id);
     }
+    const pp = packagesProblem(c);
+    if (pp) return pp;
   }
   return null;
 }
@@ -108,6 +130,16 @@ function lockedProblem(data) {
   for (const k of keys) {
     const v = data.boxes[k];
     if (!BOX.test(k) || typeof v !== 'string' || v.length > MAX_SEALED || !SEALED.test(v)) return 'box';
+  }
+  // Package boxes, when there are any: the same shape as the sound boxes. [B-824]
+  if (data.packages !== undefined) {
+    if (!data.packages || typeof data.packages !== 'object' || Array.isArray(data.packages)) return 'packages';
+    const pk = Object.keys(data.packages);
+    if (pk.length > MAX_PACKAGES * MAX_PACKAGE_FILES) return 'packages';
+    for (const k of pk) {
+      const v = data.packages[k];
+      if (!BOX.test(k) || typeof v !== 'string' || v.length > MAX_SEALED || !SEALED.test(v)) return 'package box';
+    }
   }
   return null;
 }

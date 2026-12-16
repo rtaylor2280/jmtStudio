@@ -126,9 +126,9 @@ const fontDir = (ud, n) => path.join(E.entriesRoot(ud), n);
 
   console.log('5. wiring');
   const h = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
-  check('the review row offers Replace / Add as version, Replace first, only for a font that is not customized',
+  check('the review row offers Replace / Add as version, Replace first for a card folder (Add as version for a zip), only for a font that is not customized',
     /if \(!c \|\| !c\.known \|\| c\.customized \|\| row\.replaceSel\) return;/.test(h)
-    && /\[\['replace', `Replace \$\{_for\}`\], \['version', 'Add as version'\]\]/.test(h) && /sel\.value = 'replace';/.test(h));
+    && /\[\['replace', `Replace \$\{_for\}`\], \['version', 'Add as version'\]\]/.test(h) && /sel\.value = \/\\\.zip\$\/i\.test\(src\.absPath\) \? 'version' : 'replace';/.test(h));
   check('the row\'s choice goes to the import', /_replaceMatch: r\.replaceSel \? r\.replaceSel\.value === 'replace' : undefined,/.test(h));
   check('the summary counts replaced fonts', /fonts replaced by the card's copies/.test(h));
   check('the font menu offers Replace X with this', /mkItem\(`Replace \$\{_font\.name\} with this…`, '', \(\) => \{ _sfMakeVersionTheFont\(name, _font\.name\); \}\);/.test(h));

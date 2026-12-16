@@ -181,7 +181,41 @@ async function downloadSample(id, appRoot) {
   return { ok: false, error: `No sample source defined for ${id}` };
 }
 
-// Download the full voicepack zip and import it as a common folder.
+// Download the full voicepack zip to a temp file. The renderer imports it through the common-folder
+// import door, so a voicepack already in the library gets the same question as any other pack, and
+// removes the file with removeDownload when done. [B-824] External entries return an indicator so the
+// renderer can open the source URL instead.
+async function downloadZip({ id, onProgress }) {
+  const entry = getEntry(id);
+  if (!entry) return { ok: false, error: `Unknown voicepack: ${id}` };
+  if (entry.installType === 'external') {
+    return { ok: false, externalUrl: entry.installUrl, externalNote: 'This voicepack must be downloaded manually from the source.' };
+  }
+  const tmpZip = path.join(os.tmpdir(), `jmt-voicepack-${id}-${Date.now()}.zip`);
+  try {
+    if (onProgress) onProgress({ phase: 'downloading' });
+    const res = await fetch(entry.zipUrl);
+    if (!res.ok) return { ok: false, error: `Download failed (HTTP ${res.status})` };
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4B || buf[2] !== 0x03 || buf[3] !== 0x04) {
+      return { ok: false, error: 'Download did not return a zip file (source URL may have changed)' };
+    }
+    fs.writeFileSync(tmpZip, buf);
+    return { ok: true, filePath: tmpZip, name: entry.baseName, zipUrl: entry.zipUrl || null };
+  } catch (err) {
+    try { fs.unlinkSync(tmpZip); } catch {}
+    return { ok: false, error: `Download failed: ${err.message}` };
+  }
+}
+
+// Removes a zip downloadZip wrote, and nothing else.
+function removeDownload(filePath) {
+  const p = path.resolve(String(filePath || ''));
+  if (path.dirname(p) !== path.resolve(os.tmpdir()) || !/^jmt-voicepack-.+\.zip$/i.test(path.basename(p))) return false;
+  try { fs.unlinkSync(p); return true; } catch { return false; }
+}
+
+// Download the full voicepack zip and import it as a common folder, with no question asked.
 // Only valid for in-app installType entries (V1). External entries
 // (V2) return an indicator so the renderer can open the source URL
 // in the browser instead.
@@ -240,4 +274,6 @@ module.exports = {
   getEntry,
   downloadSample,
   downloadAndInstall,
+  downloadZip,
+  removeDownload,
 };

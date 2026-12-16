@@ -3360,13 +3360,19 @@ ipcMain.handle('common:nameInUse', (_, { name, excludeUuid } = {}) => {
 // since [B-462] and nobody connected one. Non-exclusive gate, like the export and link ones.
 const _commonImportGate = require('./bulkImportGate').createGate({ exclusive: false });
 ipcMain.handle('common:importCancel', () => ({ ok: true, canceled: _commonImportGate.cancelAll() }));
+// A source the already-held check stored, when the person stops at the name. [B-824]
+ipcMain.handle('common:discardChecked', (_, { uuid } = {}) => {
+  try { return soundFontCommon.discardCheckedSource(app.getPath('userData'), uuid); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 
-ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf } = {}) => {
+ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf, checkOnly, checkedUuid } = {}) => {
   const token = _commonImportGate.begin();
   try {
     return await soundFontCommon.importCommonFromFolder(
       app.getPath('userData'), folderPath, name, undefined, () => token.canceled,
-      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
+      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null,
+        checkOnly: !!checkOnly, checkedUuid: checkedUuid || null });
   }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   finally { _commonImportGate.end(token); }
@@ -3394,17 +3400,18 @@ ipcMain.handle('common:inspectIncomingFolder', (_, { folderPath } = {}) => {
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
-ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource, askOnDuplicate, downloadUrl, bundle, besideOf } = {}) => {
+ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource, askOnDuplicate, downloadUrl, bundle, besideOf, checkOnly, checkedUuid } = {}) => {
   const token = _commonImportGate.begin();
   try {
     const ud = app.getPath('userData');
     const r = await soundFontCommon.importCommonFromZip(
       ud, zipPath, name, undefined, () => token.canceled,
-      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
+      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null,
+        checkOnly: !!checkOnly, checkedUuid: checkedUuid || null });
     // The page the in-app browser downloaded from becomes the source's Download, when it has none.
     // [B-487] It was the Link until 2026-10-21; Link is the public "learn more or get it" field the
     // user fills, Download is where this copy is downloaded again.
-    if (downloadUrl && r && r.ok && !r.isDuplicate && r.sourceUuid) {
+    if (downloadUrl && r && r.ok && !r.isDuplicate && !r.checked && r.sourceUuid) {
       try {
         const sm = soundFontSources.readSourceMeta(path.join(soundFontSources.sourcesRoot(ud), r.sourceUuid));
         if (!(sm && sm.downloadUrl)) soundFontSources.updateSourceMeta(ud, r.sourceUuid, { downloadUrl });
@@ -4365,6 +4372,13 @@ ipcMain.handle('voicepack:downloadSample', async (_, { id } = {}) => {
     return { ok: false, error: String(err && err.message || err) };
   }
 });
+
+// The catalog's Import: download only, then the common-folder import door takes it. [B-824]
+ipcMain.handle('voicepack:download', async (_, { id } = {}) => {
+  try { return await soundFontVoicepack.downloadZip({ id }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('voicepack:removeDownload', (_, { filePath } = {}) => ({ ok: soundFontVoicepack.removeDownload(filePath) }));
 
 ipcMain.handle('voicepack:install', async (_, { id } = {}) => {
   try {
@@ -7386,38 +7400,66 @@ ipcMain.handle('sources:measureImport', async (_event, { uuid, only = null } = {
 
 ipcMain.handle('sources:matchCandidates', async (_event, { uuid, candidates } = {}) => {
   if (!uuid || !Array.isArray(candidates)) return { ok: false, error: 'Missing uuid/candidates' };
+  // The match lives with the import decision (importPlan.js), so the review's notes and the decision read
+  // one result. [B-824]
+  try { return { ok: true, results: await require('./importPlan').matchCandidates(app.getPath('userData'), uuid, candidates) }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
+// The import decision for a source this import just stored: which source of yours it belongs to, and what
+// it adds (new, own, join, replace, review, ask). Reads only. [B-824]
+ipcMain.handle('sources:decideImport', async (_event, { uuid, candidates, target } = {}) => {
+  if (!uuid) return { ok: false, error: 'Missing uuid' };
+  try { return await require('./importPlan').decideImport({ userData: app.getPath('userData'), uuid, candidates: candidates || [], target: target || null }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// A download with no font: its sound files and which of your sources hold them. Reads only. [B-824]
+ipcMain.handle('sources:looseSounds', async (_event, { uuid } = {}) => {
+  if (!uuid) return { ok: false, error: 'Missing uuid' };
+  try { return await require('./importPlan').looseSounds({ userData: app.getPath('userData'), uuid }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// The common folders inside a stored source, for the import review's rows. Reads only. [B-824]
+ipcMain.handle('common:packsInSource', (_e, { uuid } = {}) => {
+  try { return { ok: true, packs: soundFontCommon.commonPacksInSource(app.getPath('userData'), uuid) }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err), packs: [] }; }
+});
+// Receipts an import brought, carried to the source it merged into. [B-824]
+ipcMain.handle('sources:carryReceipts', (_e, { fromUuid, toUuid } = {}) => {
+  try { return soundFontSources.carryReceipts({ userData: app.getPath('userData'), fromUuid, toUuid }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// The folder a font sits in inside a stored source: where a version row's files are read from. [B-824]
+ipcMain.handle('sources:candidateFolder', (_e, { uuid, path: candPath } = {}) => {
   try {
-    const ud = app.getPath('userData');
-    const compare = require('./soundFontCompare');
-    const mf = await soundFontSources.ensureSourceManifest(ud, uuid);
-    if (!mf || !Array.isArray(mf.records)) return { ok: true, results: [] };
-    const { index } = compare.buildLibraryIndex(ud);
-    if (!index.length) return { ok: true, results: [] };
-    // [B-643] Every hash the library holds, less this import's own source (written before review).
-    let owned = null;
-    try { owned = require('./soundFontContentIndex').libraryHashes(ud, { excludeSourceUuids: [uuid] }); } catch {}
-    const results = [];
-    for (const c of candidates) {
-      if (!c || c.path == null) continue;
-      const m = compare.matchCandidateAgainstLibrary(mf.records, c.path, index);
-      if (!m || !m.bestMatch) continue;
-      compare.applyLibrarySplit(m, owned, { sourceName: (u) => soundFontSources.sourceDisplayName(ud, u) });
-      const label = (m.verdict === 'variant' && m.coreContainment < compare.VARIANT_DISPLAY_MIN)
-        ? null
-        : compare.verdictLabel(m);
-      if (!label) continue;
-      const _owned = compare.isFullyOwned(m);
-      const _elsewhere = !!(m.missingSplit && m.missingSplit.fresh === 0 && m.missingSplit.elsewhere > 0);   // [B-643]
-      results.push({ name: c.name, path: c.path, verdict: m.verdict, exact: !!m.exact, label, tip: compare.verdictTip(m), fullyOwned: _owned, matchName: m.bestMatch,
-        ownedElsewhere: _elsewhere,
-        // The same font file for file: nothing added, nothing taken out. A curated or trimmed copy is not. [BUG-030]
-        identical: _owned && !_elsewhere && (m.cardCoreCount || 0) === (m.libCoreCount || 0)
-          && (m.cardCustCount || 0) === (m.libCustCount || 0) });
-    }
-    return { ok: true, results };
-  } catch (err) {
-    return { ok: false, error: String(err && err.message || err) };
-  }
+    const pathR = require('path');
+    const root = pathR.resolve(soundFontSources.sourcesRoot(app.getPath('userData')), String(uuid || ''), 'source');
+    const dir = pathR.resolve(root, String(candPath || '').replace(/\//g, pathR.sep));
+    if (dir !== root && !dir.startsWith(root + pathR.sep)) return { ok: false, error: 'Outside the source' };
+    return require('fs').existsSync(dir) ? { ok: true, folderPath: dir } : { ok: false, error: 'Not in the source' };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// How many sound fonts a picked zip or folder holds, before anything is stored: the common folder door hands a
+// pick with fonts in it to the font import, whose review shows fonts and common folders together. [B-824, rule 1]
+ipcMain.handle('sources:fontsInPick', async (_e, { path: p } = {}) => {
+  try {
+    const src = soundFontSources.openSourceAtPath(p);
+    const r = await require('./soundFontCandidates').detectCandidates(src);
+    try { if (src && typeof src.close === 'function') await src.close(); } catch {}
+    return { ok: true, fonts: ((r && r.candidates) || []).length };
+  } catch (err) { return { ok: false, error: String(err && err.message || err), fonts: 0 }; }
+});
+// A common folder built from a source subtree, at Add to Library. [B-824]
+ipcMain.handle('common:buildFromSource', async (_e, { uuid, subPath, name, importedFrom } = {}) => {
+  try { return await soundFontCommon.buildCommonFromSource(app.getPath('userData'), { sourceUuid: uuid, subPath, name, importedFrom }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
+// The download becomes the source for the sources it holds all of, at Add to Library: their fonts and common
+// folders re-point to it, your details carry over, and they go. [B-824, rule 10]
+ipcMain.handle('sources:replaceWith', async (_event, { uuid, targets } = {}) => {
+  try { return soundFontSources.replaceWithSource({ userData: app.getPath('userData'), uuid, targets: targets || [] }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
 // Finalize a source STAGED by the folder-duplicate path (see importSource's
@@ -7484,8 +7526,17 @@ ipcMain.handle('sources:restoreCustomized', async (event, { uuid, curationTmp, c
       return { ok: false, error: 'Payload dir is not inside the curation temp dir' };
     }
     const ud = app.getPath('userData');
-    const meta = soundFontSources.readSourceMeta(pathR.join(soundFontSources.sourcesRoot(ud), uuid));
-    const curation = meta && meta.curation;
+    // An export of a source already held leaves its own sidecar in the temp dir; a fresh import
+    // persisted it on the source's meta. [B-824]
+    let curation = null;
+    try {
+      const sc = pathR.join(curationTmp, 'sidecar.json');
+      if (fsr.existsSync(sc)) curation = JSON.parse(fsr.readFileSync(sc, 'utf8'));
+    } catch { curation = null; }
+    if (!curation) {
+      const meta = soundFontSources.readSourceMeta(pathR.join(soundFontSources.sourcesRoot(ud), uuid));
+      curation = meta && meta.curation;
+    }
     if (!curation) return { ok: false, error: 'Source carries no curation' };
     const r = await require('./soundFontCuration')
       // XX FORWARDED ONTO THE CHANNEL THE RENDERER ALREADY HAS. [B-429] The restore reported nothing
@@ -7531,6 +7582,35 @@ ipcMain.handle('sources:discardCustomized', (_event, { curationTmp } = {}) => {
 // and two imports running at once is a state the app already permits.
 const _importGate = require('./bulkImportGate').createGate({ exclusive: false });
 ipcMain.handle('sources:importCancel', () => ({ ok: true, canceled: _importGate.cancelAll() }));
+
+// Which bundle source in the library a just-stored source belongs to, without joining it. [B-824]
+ipcMain.handle('sources:bundleFor', async (_, { uuid } = {}) => {
+  try { return soundFontBulkImport.bundleSourceFor({ userData: app.getPath('userData'), uuid }); } catch { return null; }
+});
+// Where a source just stored would join a bundle already in the library, without joining it: the review shows
+// it, and the join is applied at Add to Library (sources:commitJoin). Nothing changes before. [B-824]
+ipcMain.handle('sources:joinBundle', async (_, { uuid, sourcePath } = {}) => {
+  try { return await soundFontBulkImport.joinBundleIfKnown({ userData: app.getPath('userData'), uuid, sourcePath, planOnly: true }); }
+  catch (err) { return { joined: false, error: String(err && err.message || err) }; }
+});
+// The name a piece would go in under if it joined this source: the version offer's add-to-source choice. [B-824]
+ipcMain.handle('sources:planJoin', async (_, { uuid, pieceName, fromUuid } = {}) => {
+  try {
+    const userData = app.getPath('userData');
+    const m = soundFontSources.readSourceMeta(require('path').join(soundFontSources.sourcesRoot(userData), uuid));
+    if (!m) return { ok: false, error: 'That source is not in the library' };
+    const replaces = await soundFontSources.joinReplaces(userData, uuid, fromUuid || null);
+    return { ok: true, uuid, as: soundFontSources.planJoinName(userData, uuid, pieceName, fromUuid || null, replaces),
+      top: soundFontSources.pieceTopFolder(userData, fromUuid || null), replaces, name: m.originalName || '' };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// A staged join, applied: the piece this import stored goes into the source it joins, and its own copy goes. [B-824]
+ipcMain.handle('sources:commitJoin', async (event, { uuid, fromUuid, as, name, replaces } = {}) => {
+  try {
+    return await soundFontSources.commitStagedJoin({ userData: app.getPath('userData'), uuid, fromUuid, as, name, replaces: Array.isArray(replaces) ? replaces : [],
+      onProgress: (p) => { try { event.sender.send('sources:importProgress', p); } catch {} } });
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 
 ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metadata, forceNewSource, knownHash } = {}) => {
   const send = (payload) => {
