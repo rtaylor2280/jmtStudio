@@ -1460,16 +1460,10 @@ ipcMain.handle('template:import', async () => {
   }
 });
 
-ipcMain.handle('cache:getSize', () => {
+ipcMain.handle('cache:getSize', async () => {
   const cacheRoot = path.join(app.getPath('userData'), 'build-cache');
-  function dirSize(p) {
-    if (!fs.existsSync(p)) return 0;
-    return fs.readdirSync(p, { withFileTypes: true }).reduce((sum, e) => {
-      const full = path.join(p, e.name);
-      return sum + (e.isDirectory() ? dirSize(full) : fs.statSync(full).size);
-    }, 0);
-  }
-  return dirSize(cacheRoot);
+  // Walked without blocking the window. [B-834]
+  return _dirSize(cacheRoot);
 });
 
 // Two separate destructive actions, because they destroy different things and only one of them
@@ -1490,18 +1484,22 @@ ipcMain.handle('cache:getSize', () => {
 // stat as fsLinkCopy.js does (a Number inode can collide on Windows), adding what it returns.
 // _dirSize counts each linked file once per `seen`; pass one set across walks that make one
 // total. [B-677]
-function _walkBytes(p, onLinked) {
-  if (!fs.existsSync(p)) return 0;
+// Asynchronous, so the main process keeps serving the window between files: a large tree walked in one
+// synchronous pass froze it (Windows: Not Responding). [B-834]
+async function _walkBytes(p, onLinked) {
+  let entries;
+  try { entries = await fs.promises.readdir(p, { withFileTypes: true }); } catch { return 0; }
   let sum = 0;
-  for (const e of fs.readdirSync(p, { withFileTypes: true })) {
+  for (const e of entries) {
     const full = path.join(p, e.name);
-    if (e.isDirectory()) { sum += _walkBytes(full, onLinked); continue; }
-    const st = fs.statSync(full, { bigint: true });
+    if (e.isDirectory()) { sum += await _walkBytes(full, onLinked); continue; }
+    let st;
+    try { st = await fs.promises.stat(full, { bigint: true }); } catch { continue; }
     sum += st.nlink > 1n ? onLinked(`${st.dev}:${st.ino}`, Number(st.size), Number(st.nlink)) : Number(st.size);
   }
   return sum;
 }
-function _dirSize(p, seen = new Set()) {
+async function _dirSize(p, seen = new Set()) {
   return _walkBytes(p, (key, size) => {
     if (seen.has(key)) return 0;
     seen.add(key);
@@ -1516,7 +1514,7 @@ function _dirSize(p, seen = new Set()) {
 function _reclaimTally() {
   const linked = new Map();
   return {
-    size(p, bucket) {
+    async size(p, bucket) {
       return _walkBytes(p, (key, size, nlink) => {
         const r = linked.get(key);
         if (r) r.seen++;
@@ -1534,7 +1532,7 @@ function _reclaimTally() {
 
 ipcMain.handle('cache:clearBuilds', async () => {
   const cacheRoot = path.join(app.getPath('userData'), 'build-cache');
-  const bytes = _dirSize(cacheRoot);
+  const bytes = await _dirSize(cacheRoot);
   try {
     if (fs.existsSync(cacheRoot)) await fs.promises.rm(cacheRoot, { recursive: true, force: true });
     return { ok: true, bytesCleared: bytes };
@@ -1545,7 +1543,7 @@ ipcMain.handle('cache:clearBuilds', async () => {
 
 ipcMain.handle('cache:resetWorkspace', async () => {
   const buildOutput = path.join(app.getPath('userData'), 'build-output');
-  const bytes = _dirSize(buildOutput);
+  const bytes = await _dirSize(buildOutput);
   try {
     if (fs.existsSync(buildOutput)) await fs.promises.rm(buildOutput, { recursive: true, force: true });
     return { ok: true, bytesCleared: bytes };
@@ -1717,18 +1715,18 @@ async function _surveyBuildSpace() {
     // The legacy root is different - it survives the reset - so there only the platform and the
     // tools it leaves behind are reclaimable. (2026-08-14)
     if (treePath !== legacyPath) {
-      toolBytes += reclaim.size(treePath, 'tools');
+      toolBytes += await reclaim.size(treePath, 'tools');
       countedTreePaths.add(treePath);
       continue;
     }
 
-    toolBytes += reclaim.size(path.join(coreVersions.getHardwarePath(treePath), onDisk), 'tools');
+    toolBytes += await reclaim.size(path.join(coreVersions.getHardwarePath(treePath), onDisk), 'tools');
     // Its compiler too. Each tree carries its own toolchain - 3.6 needs
     // 9-2020-q2-update and 4.6 needs 14-2-rel1-xpack, sharing no bytes - and it
     // is the larger half by a wide margin. Counting only the platform reported a
     // fraction of what removing the core actually frees.
     for (const t of coreVersions.unusedToolDirs(treePath, Array.from(keep), idx.toolDeps)) {
-      toolBytes += reclaim.size(t.path, 'tools');
+      toolBytes += await reclaim.size(t.path, 'tools');
       countedToolPaths.add(t.path);
     }
   }
@@ -1751,7 +1749,7 @@ async function _surveyBuildSpace() {
       for (const t of coreVersions.unusedToolDirs(treePath, Array.from(keep), idx.toolDeps)) {
         if (countedToolPaths.has(t.path) || insideCountedTree(t.path)) continue;
         countedToolPaths.add(t.path);
-        strayToolBytes += reclaim.size(t.path, 'stray');
+        strayToolBytes += await reclaim.size(t.path, 'stray');
       }
     }
   } catch {}
@@ -1772,14 +1770,14 @@ async function _surveyBuildSpace() {
           if (!fs.existsSync(mp)) continue;
           let m; try { m = JSON.parse(fs.readFileSync(mp, 'utf8')); } catch { continue; }
           if (m.coreVersion && gone.has(coreVersions.normalizeVersion(m.coreVersion))) {
-            strandedBuilds++; strandedBytes += _dirSize(dir);
+            strandedBuilds++; strandedBytes += await _dirSize(dir);
           }
         }
       }
     } catch { /* no cache yet */ }
   }
 
-  const workspaceBytes = _dirSize(path.join(userData, 'build-output'));
+  const workspaceBytes = await _dirSize(path.join(userData, 'build-output'));
   // Every tree has its own staging directory, so summing one of them under-reports
   // by however many cores have been installed since.
   const stagingRoots = new Set([dataPath, ...toolchain.listCoreTreePaths()]);
@@ -1787,7 +1785,7 @@ async function _surveyBuildSpace() {
   for (const r of stagingRoots) {
     // A tree counted whole above already includes its own staging.
     if (insideCountedTree(r)) continue;
-    stagingBytes += _dirSize(path.join(r, 'staging'));
+    stagingBytes += await _dirSize(path.join(r, 'staging'));
   }
 
   // Trees that no longer hold a plugin at all.
@@ -1810,7 +1808,7 @@ async function _surveyBuildSpace() {
   const orphanTrees = toolchain.listCoreTreePaths()
     .filter(p => p !== legacyPath && !liveTrees.has(p));
   let orphanTreeBytes = 0;
-  for (const p of orphanTrees) orphanTreeBytes += reclaim.size(p, 'orphan');
+  for (const p of orphanTrees) orphanTreeBytes += await reclaim.size(p, 'orphan');
   const linkedFreed = reclaim.settle();
   toolBytes       += linkedFreed.tools  || 0;
   strayToolBytes  += linkedFreed.stray  || 0;
@@ -1842,8 +1840,8 @@ async function _surveyBuildSpace() {
   // each is walked once and summed. One `seen` set across the roots, so the compiler a JMT tree
   // hard-links from its base tree counts once, not once per tree. [B-677]
   const footprintSeen = new Set();
-  const footprintBytes = workspaceBytes +
-    toolchain.listCoreTreeRoots().reduce((n, r) => n + _dirSize(r, footprintSeen), 0);
+  let footprintBytes = workspaceBytes;
+  for (const r of toolchain.listCoreTreeRoots()) footprintBytes += await _dirSize(r, footprintSeen);
 
   // Cached builds are NOT build space, in either number. Build space is temp files and plugins.
   // A reset still removes builds that only work with a plugin it is deleting - they are unusable

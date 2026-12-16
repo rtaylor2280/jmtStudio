@@ -29,9 +29,10 @@ function lift(decl) {
 }
 // eslint-disable-next-line no-new-func
 const { _dirSize, _reclaimTally } = new Function('fs', 'path',
-  `${lift('function _walkBytes')}\n${lift('function _dirSize')}\n${lift('function _reclaimTally')}\n` +
+  `${lift('async function _walkBytes')}\n${lift('async function _dirSize')}\n${lift('function _reclaimTally')}\n` +
   'return { _dirSize, _reclaimTally };')(fs, path);
 
+(async () => {
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-links-'));
 try {
   // base/ holds the compiler and a file of its own; jmt/ links the compiler and has its own file.
@@ -45,32 +46,32 @@ try {
   fs.writeFileSync(path.join(jmt, 'lib.a'), Buffer.alloc(OWN_J));
 
   console.log('1. footprint');
-  ok('one tree alone counts its files', _dirSize(base) === GCC + OWN_B, String(_dirSize(base)));
+  ok('one tree alone counts its files', (await _dirSize(base)) === GCC + OWN_B, String((await _dirSize(base))));
   ok('the parent walked once counts the linked compiler once',
-    _dirSize(root) === GCC + OWN_B + OWN_J, String(_dirSize(root)));
+    (await _dirSize(root)) === GCC + OWN_B + OWN_J, String((await _dirSize(root))));
   const seen = new Set();
-  const both = _dirSize(base, seen) + _dirSize(jmt, seen);
+  const both = (await _dirSize(base, seen)) + (await _dirSize(jmt, seen));
   ok('two walks sharing one set count it once', both === GCC + OWN_B + OWN_J, String(both));
   ok('CONTROL two walks without a shared set count it in each',
-    _dirSize(base) + _dirSize(jmt) === 2 * GCC + OWN_B + OWN_J);
+    (await _dirSize(base)) + (await _dirSize(jmt)) === 2 * GCC + OWN_B + OWN_J);
 
   console.log('2. reset reclaim');
   {
     const r = _reclaimTally();
-    let bytes = r.size(jmt, 'tools');
+    let bytes = (await r.size(jmt, 'tools'));
     bytes += r.settle().tools || 0;
     ok('removing the JMT tree while its base stays frees only its own files', bytes === OWN_J, String(bytes));
   }
   {
     const r = _reclaimTally();
-    let bytes = r.size(base, 'tools') + r.size(jmt, 'tools');
+    let bytes = (await r.size(base, 'tools')) + (await r.size(jmt, 'tools'));
     bytes += r.settle().tools || 0;
     ok('removing both frees the compiler once', bytes === GCC + OWN_B + OWN_J, String(bytes));
   }
   {
     const r = _reclaimTally();
-    const tools = r.size(base, 'tools');
-    const orphan = r.size(jmt, 'orphan');
+    const tools = (await r.size(base, 'tools'));
+    const orphan = (await r.size(jmt, 'orphan'));
     const s = r.settle();
     ok('the freed compiler lands in the bucket that saw it first, once',
       tools + (s.tools || 0) === GCC + OWN_B && orphan + (s.orphan || 0) === OWN_J, JSON.stringify(s));
@@ -80,8 +81,8 @@ try {
   const sv = M.slice(M.indexOf('async function _surveyBuildSpace'), M.indexOf("ipcMain.handle('space:survey'"));
   ok('the footprint shares one set across the tree roots', /_dirSize\(r, footprintSeen\)/.test(sv));
   ok('removed trees and tool folders are sized through the tally',
-    /toolBytes \+= reclaim\.size\(treePath, 'tools'\)/.test(sv) && /strayToolBytes \+= reclaim\.size\(t\.path, 'stray'\)/.test(sv)
-    && /orphanTreeBytes \+= reclaim\.size\(p, 'orphan'\)/.test(sv));
+    /toolBytes \+= await reclaim\.size\(treePath, 'tools'\)/.test(sv) && /strayToolBytes \+= await reclaim\.size\(t\.path, 'stray'\)/.test(sv)
+    && /orphanTreeBytes \+= await reclaim\.size\(p, 'orphan'\)/.test(sv));
   ok('the tally is settled before the total', sv.indexOf('reclaim.settle()') > 0 && sv.indexOf('reclaim.settle()') < sv.indexOf('const total ='));
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
@@ -89,3 +90,4 @@ try {
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exit(1); }
 console.log('\nall passed');
+})();
