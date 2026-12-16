@@ -939,6 +939,8 @@ async function restoreCustomizedEntries(userData, uuid, payload, payloadRootDir,
     for (let n = 2; entriesMod.findEntryByName(userData, name); n++) name = `${base}_${n}`;
     const metadata = { ...(c.curation || {}) };
     delete metadata.name;
+    // The demo as the review left it: the copy's own, one filled in, or none.
+    if (pick && typeof pick.demoUrl === 'string') metadata.demoUrl = pick.demoUrl.trim();
     let r = null;
     position++;
     const _mine = _picked.find((p) => p.ci === ci);

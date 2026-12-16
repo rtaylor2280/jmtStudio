@@ -30,6 +30,27 @@ function _hashes(records) {
 }
 function _isAudio(rel) { return /\.wav$/i.test(String(rel || '')); }
 
+// The catalog's name for a font, from its sounds (a confident match only), or null.
+function _catalogName(records, candidatePath) {
+  try {
+    const cat = require('./fontCatalogue').current();
+    const r = cat && records && cat.identifyRecords(records, candidatePath || '');
+    return r && r.tier === 'fill' && r.font && r.font.name ? r.font.name : null;
+  } catch { return null; }
+}
+// True when the catalog names this arriving font and the library font it is close to as two different fonts: two
+// products on shared sounds, so it is not a version of yours. [B-822]
+function catalogSaysOther(userData, arrivingRecords, candidatePath, matchName) {
+  const here = _catalogName(arrivingRecords, candidatePath);
+  if (!here) return false;
+  try {
+    const e = require('./soundFontEntries').findEntryByName(userData, matchName);
+    const su = e && e.meta && e.meta.sourceUuid;
+    const there = su ? _catalogName(_records(userData, su), e.meta.candidatePath) : null;
+    return !!there && there.toLowerCase() !== here.toLowerCase();
+  } catch { return false; }
+}
+
 // Each candidate's match against the library: the same answer the review shows. Shared by the review's
 // row notes and the decision, so both read one result. [B-824]
 async function matchCandidates(userData, uuid, candidates) {
@@ -51,6 +72,7 @@ async function matchCandidates(userData, uuid, candidates) {
       : compare.verdictLabel(m);
     if (!label) continue;
     const _owned = compare.isFullyOwned(m);
+    if (!_owned && catalogSaysOther(userData, mf.records, c.path, m.bestMatch)) continue;
     const _elsewhere = !!(m.missingSplit && m.missingSplit.fresh === 0 && m.missingSplit.elsewhere > 0);
     results.push({ name: c.name, path: c.path, verdict: m.verdict, exact: !!m.exact, label, tip: compare.verdictTip(m), fullyOwned: _owned, matchName: m.bestMatch,
       ownedElsewhere: _elsewhere,
@@ -103,6 +125,8 @@ async function decideImport({ userData, uuid, candidates, matches = null, catalo
     if (!m || !m.matchName) continue;
     const su = srcOf(m.matchName);
     if (!su || su === uuid) continue;
+    // A close version the catalog names as another font is not yours. [B-822]
+    if (!m.fullyOwned && catalogSaysOther(userData, arriving, m.path, m.matchName)) continue;
     if (!held.has(su)) held.set(su, { owned: [], close: [] });
     // Owned means every file here is in the library; any other match is a close version of that font.
     if (m.fullyOwned) held.get(su).owned.push(m.path);
@@ -220,4 +244,4 @@ async function looseSounds({ userData, uuid }) {
   return { ok: true, audio: want.size, held, allIn, catalog };
 }
 
-module.exports = { matchCandidates, decideImport, looseSounds, packageHeld };
+module.exports = { matchCandidates, decideImport, looseSounds, packageHeld, catalogSaysOther };

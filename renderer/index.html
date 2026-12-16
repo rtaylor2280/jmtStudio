@@ -1604,6 +1604,10 @@
   .sf-libpick-target-label { font-size: 0.74rem; color: var(--c-text-sub); }
   .sf-libpick-target-select { flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; background: var(--c-bg-inset); border: 1px solid var(--c-border-input); color: var(--c-text); border-radius: 3px; padding: 4px 8px; font-size: 0.8rem; font-family: inherit; outline: none; }
   .sf-libpick-target-select:focus { border-color: var(--jmt-blue); }
+  /* The extras pack's "add it to" choice on the bulk review: the same dark field as the other pickers. */
+  .g-attach { display: block; max-width: 100%; margin-top: 4px; background: var(--c-bg-inset); border: 1px solid var(--c-border-input); color: var(--c-text); border-radius: 3px; padding: 4px 8px; font-size: 0.8rem; font-family: inherit; outline: none; }
+  .g-attach:focus { border-color: var(--jmt-blue); }
+  .g-attach optgroup { font-style: normal; color: var(--c-text-muted); font-size: 0.7rem; }
   .sf-libpick-target-select optgroup { font-style: normal; color: var(--c-text-muted); font-size: 0.7rem; }
   /* The Browse list [B-573]: the style picker's dropdown look, above the picker (10010) and below the file viewer
      (10012). Group headings collapse with the ▾ the import review's groups use. */
@@ -3466,7 +3470,7 @@
   .sf-import-review-section { margin-bottom: 16px; }
   /* [B-824] Source details when an import merges into a source you have: what fills a blank, and a choice
      where yours and this download differ. */
-  .sf-details-merge { margin: 0 0 12px 0; padding: 10px 12px; border: 1px solid var(--c-border); border-radius: 6px; }
+  .sf-details-merge { margin: 0 0 12px 0; padding: 10px 12px; border: 1px solid var(--c-border); border-radius: 6px; min-width: 0; overflow-wrap: anywhere; }
   .sf-details-merge h4 { font-size: 0.8rem; margin: 0 0 6px 0; font-weight: 600; color: var(--c-text); }
   .sf-details-merge .sf-merge-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 6px 0; font-size: 0.78rem; }
   .sf-details-merge .sf-merge-label { min-width: 110px; color: var(--c-text-sub); }
@@ -9821,6 +9825,17 @@ const SAVINGS_BRAG_MIN_BYTES = 5 * 1024 * 1024;
 // library" rather than "as fonts": one wording for a font, many fonts or common folders, with no
 // plural to get wrong.
 // NO EM DASHES IN USER-FACING COPY.
+// What a Customized font's difference is, when it is all one kind: tracks, documents, or both. [B-824]
+function _sfCustNote(r) {
+  const w = r && (r.tracksDocsOnly ? 'tracks and docs only' : r.docsOnly ? 'docs only' : r.tracksOnly ? 'tracks only' : '');
+  return w ? ` <span class="sf-cust-note">(${w})</span>` : '';
+}
+function _sfCustTip(r) {
+  if (r && r.tracksDocsOnly) return 'This font has tracks and documents the original did not include in its folder.';
+  if (r && r.docsOnly) return 'This font has documents the original did not include in its folder.';
+  if (r && r.tracksOnly) return 'This font has tracks the original did not include.';
+  return 'This font differs from the source it came from.';
+}
 function _sfImportSizeSentence({ totalBytes = 0, compressedBytes = 0, onDiskBytes = 0, noun = 'Your source files total' } = {}) {
   if (!(totalBytes > 0)) return '';
   const fmt = (n) => (window._sfFormatBytes ? window._sfFormatBytes(n) : `${n} B`);
@@ -18394,7 +18409,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       +   (src._joinSource
             ? `<div class="g-path" title="${escapeHtml(src.relPath || src.absPath || '')}">${escapeHtml(`${src.relPath || src.rawName || ''}: joins ${src._joinSource.name}, already in your library`)}</div>`
             : src._bundle
-            ? `<div class="g-path" title="${escapeHtml(src._bundle.pieces.join(', '))}">${escapeHtml(`Put back together from ${src._bundle.pieces.length} pieces: ${src._bundle.pieces.join(', ')}`)}</div>`
+            ? `<div class="g-path" title="${escapeHtml(src._bundle.pieces.join(', '))}">${escapeHtml(`${src._bundle.held ? '' : 'Put back together from '}${src._bundle.pieces.length} pieces: ${src._bundle.pieces.join(', ')}`)}</div>`
             : `<div class="g-path" title="${escapeHtml(src.relPath || src.absPath || '')}">${escapeHtml(src.relPath || src.rawName || '')}</div>`)
       + `</div>`
       // Right-aligned meta column (mirrors the single-source row): the font/hum
@@ -18524,15 +18539,29 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         + `<input type="text" class="sf-edit-input g-bundle-prefix" maxlength="80" style="flex:1;min-width:140px;max-width:280px" value="${escapeHtml(pre)}">`
         + `</div>`
         + _bf.map((f, j) => `<div class="g-bundle-font" style="display:flex;align-items:center;gap:8px">`
-          + `<input type="checkbox" class="g-bundle-font-cb" data-j="${j}" checked>`
+          + `<input type="checkbox" class="g-bundle-font-cb" data-j="${j}" ${src._owned ? '' : 'checked'}>`
           + `<input type="text" class="sf-edit-input g-bundle-font-name" data-j="${j}" maxlength="80" style="flex:1;max-width:340px" value="${escapeHtml(f.name)}">`
-          + `<span class="g-path" style="margin:0">${escapeHtml(f.path)}</span></div>`).join('');
+          + `<span class="g-path" style="margin:0">${escapeHtml(f.path)}</span></div>`
+          + `<div class="g-bundle-font-demo" style="display:flex;align-items:center;gap:8px;margin:-2px 0 2px 26px">`
+          + `<span style="font-size:12px;opacity:.75;min-width:40px">Demo</span>`
+          + `<input type="url" class="sf-edit-input g-bundle-font-demo-input" data-j="${j}" style="flex:1;max-width:420px;font-size:12px" placeholder="Link to a demo of this font" value="${escapeHtml(f.demo || '')}"></div>`).join('');
+      // The bundle's extras (sounds that belong with it but are not a font), each on its own line under the fonts.
+      for (const x of (src._bundle.extras || [])) {
+        const ex = document.createElement('div');
+        ex.className = 'g-bundle-extras';
+        ex.style.cssText = 'display:flex;align-items:center;gap:8px;margin-left:26px;font-size:13px';
+        ex.innerHTML = `<span style="opacity:.75;min-width:40px">Extras</span><span>${escapeHtml(x.name)}${x.wavCount ? `, ${x.wavCount} sound${x.wavCount === 1 ? '' : 's'}` : ''}</span>`;
+        box.appendChild(ex);
+      }
       const cb = box.querySelector('.g-bundle-prefix-cb');
       box.querySelector('label').addEventListener('click', () => { cb.checked = !cb.checked; });
       row.querySelector('.g-main').after(box);
+      // Each font has its own Demo above, so the row's single Demo box is not shown; its Link is shared and stays.
+      { const _rd = row.querySelector('.cand-demo-input'); const _rr = _rd && _rd.closest('.g-url-row'); if (_rr) _rr.style.display = 'none'; }
       bundleUi = {
         prefixCb: cb, prefixInput: box.querySelector('.g-bundle-prefix'),
-        items: _bf.map((f, j) => ({ path: f.path, cb: box.querySelector(`.g-bundle-font-cb[data-j="${j}"]`), input: box.querySelector(`.g-bundle-font-name[data-j="${j}"]`) })),
+        items: _bf.map((f, j) => ({ path: f.path, cb: box.querySelector(`.g-bundle-font-cb[data-j="${j}"]`), input: box.querySelector(`.g-bundle-font-name[data-j="${j}"]`),
+          demo: box.querySelector(`.g-bundle-font-demo-input[data-j="${j}"]`) })),
       };
     }
     const rowObj = {
@@ -19239,7 +19268,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         // to say so on the row, because it is now shown like everything else.
         // It holds all of a source you have, and more: it takes that source's place. [B-824, rule 10]
         const _rn = src._replacesNames || [];
-        const _repl = _rn.length ? `Merges with your source ${_rn.length === 1 ? _rn[0] : _rn.slice(0, -1).join(', ') + ' and ' + _rn[_rn.length - 1]}; your fonts move onto it and keep any sounds of their own.` : '';
+        const _repl = _rn.length ? `Merges with your source ${_rn.length === 1 ? _rn[0] : _rn.slice(0, -1).join(', ') + ' and ' + _rn[_rn.length - 1]}; your fonts move onto it and keep any files of their own.` : '';
         if (!m && !src._duplicate && !src._sameInBatch && !_noFont && !_repl) return;
         let note = row.el.querySelector('.g-dup-note');
         if (!note) {
@@ -20073,7 +20102,11 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         // content-matched fully-owned sources. So owned ⊇ duplicate whenever the pass ran, and
         // duplicate is the floor when it did not. Summing them would double-count every
         // duplicate; `||` would take a real 0 over a real count.
-        const _owned = Math.max(st.owned || 0, st.duplicate || 0);
+        const _ownedRows = Math.max(st.owned || 0, st.duplicate || 0);
+        // Fonts, not rows, as the new count above: a bundle already in your library counts each of its fonts. [B-824]
+        const _ownedFonts = (plan.sources || []).filter((x) => x && (x._owned || x._duplicate) && x._mergedInto == null && !_srcHasNoFont(x))
+          .reduce((a, x) => a + Math.max(1, (x._enrich && x._enrich.fontCount) || 1), 0);
+        const _owned = _ownedRows ? Math.max(_ownedRows, _ownedFonts) : _ownedFonts;
         if (_owned)     rows.push(['Already in your library (skipped)', _owned]);
         if (st.corrupt) rows.push(['Corrupted (skipped)', st.corrupt, false, true]);
         // FROM THE SCAN, NOT THE ANALYZE ([B-214]). Executables are spotted by NAME
@@ -21227,6 +21260,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       ...r.src,
       _attach: _attachFor.get(r.src) || undefined,
       guidedCandNames: r.bundleUi ? Object.fromEntries(r.bundleUi.items.map(x => [x.path, x.input.value.trim()])) : undefined,
+      guidedCandDemos: r.bundleUi ? Object.fromEntries(r.bundleUi.items.filter(x => x.demo).map(x => [x.path, x.demo.value.trim()])) : undefined,
       guidedCandSkip: r.bundleUi ? r.bundleUi.items.filter(x => !x.cb.checked).map(x => x.path) : undefined,
       guidedPrefix: (r.bundleUi && r.bundleUi.prefixCb.checked && r.bundleUi.prefixInput.value.trim()) || undefined,
       guidedSharedTags: _sharedTags.length ? _sharedTags : undefined,
@@ -38206,13 +38240,27 @@ require(['vs/editor/editor.main'], function () {
       }
       // The line at the top of the review that says which source this is going into, and how. [B-824]
       window._sfReviewLead = () => {
+        const _lead = _sfReviewLeadMain();
+        const nm = _sfImport && _sfImport.recipeNearMiss;
+        if (!nm) return _lead;
+        const who = nm.maker || 'its creator';
+        const whose = /s$/i.test(who) ? `${who}'` : `${who}'s`;
+        const what = nm.bundle ? `${whose} ${nm.bundle} bundle` : `a bundle from ${who}`;
+        // With the vendor's own how-to, the message names it and a link to it follows the text.
+        const how = nm.instructions
+          ? `${who} shows how to build its fonts in a video: you can follow it and import the result.`
+          : 'Its readme likely explains how to build its fonts: you can follow it and import the result.';
+        const say = `This looks like ${what}, but some of its files differ from the version JMT Studio knows how to put together. ${how} If this is the bundle as you received it from ${who}, let JMT Sabers know at studio@jmtfoundry.com.`;
+        return _lead ? `${say} ${_lead}` : say;
+      };
+      const _sfReviewLeadMain = () => {
         const sj = _sfImport && _sfImport.stagedJoin;
         if (sj && sj.kind === 'review' && (_sfImport.versionRows || []).length) {
           const _vn = _sfImport.versionRows.length;
           return `${_vn === 1 ? 'This is a version of a font' : `These are versions of fonts`} in ${_sfImport.heldName || 'one of your sources'}, already in your library, with sounds of ${_vn === 1 ? 'its' : 'their'} own.`;
         }
         if (sj && sj.kind === 'review') return `This is already in your library, in ${_sfImport.heldName || 'one of your sources'}.`;
-        if (sj && sj.kind === 'replace' && sj.whole) return `This is the download ${_sfImport.heldName || 'your source'} came from, already in your library. When you add to library it becomes that source, and your fonts move onto it keeping any sounds of their own.`;
+        if (sj && sj.kind === 'replace' && sj.whole) return `This is the download ${_sfImport.heldName || 'your source'} came from, already in your library. When you add to library it becomes that source, and your fonts move onto it keeping any files of their own.`;
         if (sj && sj.kind === 'replace') return `This holds everything in ${_sfImport.heldName || 'your source'}, already in your library, and more. When you add to library it becomes that source, and your fonts keep everything they have.`;
         if (sj && sj.kind === 'join' && !sj.pieceFonts) return `${sj.name || 'This download'} has no fonts. Its files belong to ${_sfImport.joinedBundle || 'your source'}, already in your library, and go into that source when you add to library.`;
         if (_sfImport && _sfImport.joinedBundle) return `This is part of ${_sfImport.joinedBundle}, already in your library, so it goes into that source when you add to library.`;
@@ -39820,6 +39868,7 @@ require(['vs/editor/editor.main'], function () {
         const _fmtDurForImport = (sec) => (window._sfFormatDuration ? window._sfFormatDuration(sec) : `${Math.round(sec)}s`);
         if (_sfImportEls.progElapsed) _sfImportEls.progElapsed.textContent = `${_fmtDurForImport(0)} elapsed`;
         const importElapsedTicker = setInterval(() => {
+          if (_sfImportPhase !== 'progress' || !_sfImport || _sfImport.runId !== myRun) { clearInterval(importElapsedTicker); return; }
           if (!_sfImportEls.progElapsed) return;
           const sec = (Date.now() - importStartMs) / 1000;
           _sfImportEls.progElapsed.textContent = `${_fmtDurForImport(sec)} elapsed`;
@@ -39865,6 +39914,8 @@ require(['vs/editor/editor.main'], function () {
           const measured = hasPct && ((typeof data.totalBytes === 'number' && data.totalBytes > 0)
             || (typeof data.totalFiles === 'number' && data.totalFiles > 0));
           if (measured) _sfSetImportBar(data.percent);
+          // A step that measures nothing does not keep the last step's fill.
+          else if (data.stage === 'done') _sfSetImportBar();
           if (_sfImportEls.progDetail) {
             let detail = '';
             if (data.bytes && data.totalBytes) {
@@ -39978,6 +40029,8 @@ require(['vs/editor/editor.main'], function () {
           return;
         }
         _sfImport.uuid = importRes.uuid;
+        // Close to a bundle the catalog has assembly instructions for, but not all of it: said on the review. [B-822]
+        _sfImport.recipeNearMiss = (Array.isArray(importRes.recipeNearMiss) && importRes.recipeNearMiss[0]) || null;
         // Damaged wavs the import dropped. They are detected and stripped during the import
         // itself and recorded on the source's meta, but nothing on this path ever said so -
         // measured 2026-10-06, a font with one unreadable wav imported silently minus that file.
@@ -40032,16 +40085,24 @@ require(['vs/editor/editor.main'], function () {
         // Part of a bundle already in the library: it goes into that bundle's source, and the review
         // continues on the bundle, the fonts already there shown as added. [B-824]
         _sfImport.joinedBundle = null;
-        endProgressPhase();
-        if (!_sfImport || _sfImport.runId !== myRun) return; // canceled during the check
+        // The copy is done: its progress stops here, and the clock runs on until the review shows.
+        if (_sfImportProgressUnsub) { try { _sfImportProgressUnsub(); } catch {} _sfImportProgressUnsub = null; }
+        if (!_sfImport || _sfImport.runId !== myRun) { clearInterval(importElapsedTicker); return; } // canceled during the check
         if (_sfImportEls.progLabel) _sfImportEls.progLabel.textContent = 'Finding fonts…';
-        _sfSetImportBar(100);
+        // Nothing here to count: the bar moves without a fill, and the line under it says what it is on.
+        _sfSetImportBar();
+        const _sfStep = (t) => { if (_sfImportEls.progDetail) _sfImportEls.progDetail.textContent = t; };
+        _sfStep('Looking through it for fonts…');
         const [vendorRes, candidates] = await Promise.all([
           window.electronAPI.detectSourceVendor({ uuid: importRes.uuid }),
           _sfFetchSourceCandidatesCached(importRes.uuid),
         ]);
         _sfImport.vendor = (vendorRes && vendorRes.ok) ? vendorRes : null;
         _sfImport.candidates = candidates;
+        {
+          const _n = Array.isArray(candidates) ? candidates.length : 0;
+          _sfStep(_n ? `Found ${_n} font${_n === 1 ? '' : 's'}. Checking ${_n === 1 ? 'it' : 'them'} against your library…` : 'Checking it against your library…');
+        }
         // WHAT THE IMPORT REFUSED, CARRIED TO THE SCREEN ([B-214], 2026-09-10).
         // The backend has always returned blockedFiles; THIS door dropped it on the
         // floor, so it stripped programs SILENTLY while the bulk and SD doors both
@@ -40089,6 +40150,7 @@ require(['vs/editor/editor.main'], function () {
         // source at Add to Library. ask: a tie between two of your sources, which you settle.
         let _dec = null;
         if (!forceNewSource) {
+          _sfStep('Checking what you already have…');
           const _cands = (_sfImport.candidates || []).map((c) => ({ name: c.name, path: c.path || '' }));
           try { _dec = await window.electronAPI.decideImport({ uuid: _sfImport.uuid, candidates: _cands }); } catch {}
           if (!_sfImport || _sfImport.runId !== myRun) return;
@@ -40640,6 +40702,18 @@ require(['vs/editor/editor.main'], function () {
         // Joined a bundle already in the library: say so first. [B-824]
         const _joinMsg = window._sfReviewLead ? window._sfReviewLead() : '';
         if (_dupHintEl && _joinMsg) { _dupHintEl.textContent = _joinMsg; _dupHintEl.style.display = ''; }
+        // [B-822] The vendor's how-to for a bundle that did not match its recipe, as a link after the message.
+        {
+          const _nmUrl = _sfImport && _sfImport.recipeNearMiss && _sfImport.recipeNearMiss.instructions;
+          if (_dupHintEl && _joinMsg && _nmUrl && /^https:\/\//i.test(_nmUrl)) {
+            const a = document.createElement('a');
+            a.href = '#';
+            a.textContent = 'Watch how to build them';
+            a.style.marginLeft = '6px';
+            a.addEventListener('click', (e) => { e.preventDefault(); window.electronAPI.openExternal(_nmUrl); });
+            _dupHintEl.appendChild(a);
+          }
+        }
         // [B-824] Source details on a merge: blanks this download fills, and a choice where yours and it differ.
         {
           const box = document.getElementById('sf-review-details-merge');
@@ -40843,7 +40917,11 @@ require(['vs/editor/editor.main'], function () {
             ? _jmtNumberedName(_base, [..._seedTaken])
             : _base;
           _seedTaken.add(seedName.toLowerCase());
-          return `<div class="sf-review-candidate-row" data-idx="${cands.length + ci}" data-kind="customized" data-cidx="${pc.index}" data-already="0">
+          // What the copy has: its own demo, else the catalog's for that font, as a plain row would show.
+          const _cCat = (_sfImport?.vendor?.catalogue?.byPath || {})[pc.candidatePath || ''];
+          const _cDemo = pc.demoUrl || (_cCat && _cCat.tier === 'fill' && _cCat.font ? (_cCat.font.demo || '') : '');
+          const _ci = cands.length + ci;
+          return `<div class="sf-review-candidate-row" data-idx="${_ci}" data-kind="customized" data-cidx="${pc.index}" data-already="0" data-demourl="${_sfEscape(_cDemo)}">
             <div class="cand-row-main">
               <input type="checkbox" class="cand-check" ${pc.present ? '' : 'checked'}>
               <div class="cand-main">
@@ -40854,7 +40932,14 @@ require(['vs/editor/editor.main'], function () {
               </div>
               <div class="cand-meta">
                 <div class="cand-badges"><span class="cand-badge customized" title="This font was customized after import. The export carried the customized copy, and checking this row brings it back exactly as it was.">Customized</span></div>
+                <div class="cand-preview" data-cust-dir="${_sfEscape(pc.dir || '')}"></div>
               </div>
+              <button class="cand-link-toggle" title="Add demo link" data-cand-link-toggle="${_ci}">&#128279;</button>
+            </div>
+            <div class="cand-demo-row" data-cand-demo-row="${_ci}" style="display:none">
+              <span class="cand-demo-label">Demo</span>
+              <input type="url" class="cand-demo-input" placeholder="Link to a demo of this font" data-cand-demo-input="${_ci}">
+              <button class="cand-demo-clear" title="Clear demo link" data-cand-demo-clear="${_ci}">&#10005;</button>
             </div>
           </div>`;
         }).join('');
@@ -40992,7 +41077,10 @@ require(['vs/editor/editor.main'], function () {
                 ? _curEntry.name : null;
               // [B-521] A Demo saved from the in-app browser goes on the first font.
               const _pickDemo = (i === 0 && _sfImport && _sfImport.picks && _sfImport.picks.demoUrl) || '';
-              const _catMatch = (_sfImport?.vendor?.catalogue?.byPath || {})[c.path || ''];
+              // A version a recipe built takes the catalog's name and links only when the catalog holds that exact font
+              // (every sound): a close guess from the sounds it shares with its base does not rename it. [B-822]
+              const _catRaw = (_sfImport?.vendor?.catalogue?.byPath || {})[c.path || ''];
+              const _catMatch = c.recipeBuilt && !(_catRaw && _catRaw.total && _catRaw.matched === _catRaw.total) ? null : _catRaw;
               const _catFill = _catMatch && _catMatch.tier === 'fill' ? _catMatch.font : null;
               const _curDemo = _pickDemo || ((_curEntry && typeof _curEntry.demoUrl === 'string') ? _curEntry.demoUrl : '') || (_catFill ? _catFill.demo : '');
               const initialName = _curName || (_catFill ? _catFill.name : _sfSuggestName(c, i, currentPrefix, prependBundle));
@@ -41089,7 +41177,7 @@ require(['vs/editor/editor.main'], function () {
               // data-demourl carries the sidecar's demo link so the commit path
               // sends it instead of the '' it was sending. Empty when there is no
               // sidecar, which is the old behavior exactly.
-              return `<div class="sf-review-candidate-row${rowAlreadyClass}" data-idx="${i}" data-already="${rowAlreadyData}" data-note="${_sfEscape(rowNote)}" data-demourl="${_sfEscape(_curDemo)}"${rowCopyName ? ` data-ownname="${_sfEscape(alreadyName)}" data-copyname="${_sfEscape(rowCopyName)}"` : ''}>
+              return `<div class="sf-review-candidate-row${rowAlreadyClass}" data-idx="${i}" data-already="${rowAlreadyData}" data-note="${_sfEscape(rowNote)}" data-demourl="${_sfEscape(_curDemo)}" data-basename="${_sfEscape(_catFill ? _catFill.name : (c.name || ''))}"${rowCopyName ? ` data-ownname="${_sfEscape(alreadyName)}" data-copyname="${_sfEscape(rowCopyName)}"` : ''}>
                 <div class="cand-row-main">
                   <input type="checkbox" class="cand-check" ${checkAttrs}>
                   <div class="cand-main">
@@ -41138,16 +41226,40 @@ require(['vs/editor/editor.main'], function () {
           const run = _sfImport;
           const sourcePath = run && run.sourcePath;
           if (!sourcePath) return;
-          const rows = Array.from(_sfImportEls.candList?.querySelectorAll('.sf-review-candidate-row[data-idx]') || []);
+          // Font rows only: a customized copy, common folder or version row has its own place to play from, or none.
+          const rows = Array.from(_sfImportEls.candList?.querySelectorAll('.sf-review-candidate-row[data-idx]') || [])
+            .filter(r => !!run.candidates[parseInt(r.dataset.idx, 10)]);
           const pathOf = r => ((run.candidates[parseInt(r.dataset.idx, 10)] || {}).path || '');
           const res = await window.electronAPI.candidatePreviews({ sourcePath, candidatePaths: rows.map(pathOf) });
           if (!res || !res.ok || _sfImport !== run) return;
+          // A version a recipe built exists only in the stored source, so its sounds are read and played there. [B-822]
+          const builtOf = r => !!((run.candidates[parseInt(r.dataset.idx, 10)] || {}).recipeBuilt);
+          const built = rows.filter(builtOf);
+          const stored = built.length && run.uuid
+            ? await window.electronAPI.candidatePreviews({ storedUuid: run.uuid, candidatePaths: built.map(pathOf) })
+            : null;
+          if (_sfImport !== run) return;
           for (const r of rows) {
             const box = r.querySelector('.cand-preview');
-            const refs = res.refs[pathOf(r)];
+            const fromStored = builtOf(r) && stored && stored.ok && stored.root;
+            const refs = fromStored ? stored.refs[pathOf(r)] : res.refs[pathOf(r)];
             if (!box || !refs || !r.isConnected) continue;
             for (const [file, label] of [[refs.font, 'font'], [refs.hum, 'hum']]) {
-              if (file) box.appendChild(window._sfPlayChip('inplace', sourcePath, file, label));
+              if (file) box.appendChild(window._sfPlayChip('inplace', fromStored ? stored.root : sourcePath, file, label));
+            }
+          }
+          // A customized copy restored from an export plays from the copy the export carries, as it was.
+          const custBoxes = Array.from(_sfImportEls.candList?.querySelectorAll('.cand-preview[data-cust-dir]') || [])
+            .filter((b) => /^\.jmt-curation\//.test(b.dataset.custDir || ''));
+          if (custBoxes.length) {
+            const cr = await window.electronAPI.candidatePreviews({ sourcePath, candidatePaths: custBoxes.map((b) => b.dataset.custDir) });
+            if (!cr || !cr.ok || _sfImport !== run) return;
+            for (const box of custBoxes) {
+              const refs = cr.refs[box.dataset.custDir];
+              if (!refs || !box.isConnected) continue;
+              for (const [file, label] of [[refs.font, 'font'], [refs.hum, 'hum']]) {
+                if (file) box.appendChild(window._sfPlayChip('inplace', sourcePath, file, label));
+              }
             }
           }
         })().catch(() => {});
@@ -41211,7 +41323,7 @@ require(['vs/editor/editor.main'], function () {
           // source Website / product Link so neither auto-pastes into a demo slot.
           // Customized rows carry no demo elements — their link lives on the
           // restored entry's own curation, which the payload already holds.
-          if (!isCustRow) _sfWireDemoLink(row, {
+          if (!isCustRow || row.querySelector('.cand-link-toggle')) _sfWireDemoLink(row, {
             dedupUrls: () => [_sfImportEls.website?.value, _sfImportEls.link?.value],
             getLast: () => (_sfImport && _sfImport._lastDemoUrl) || '',
             setLast: (u) => { if (_sfImport) _sfImport._lastDemoUrl = u; },
@@ -41345,7 +41457,8 @@ require(['vs/editor/editor.main'], function () {
             if (row.dataset.kind) return;   // customized and common folder rows keep their own names
             const idx = parseInt(row.dataset.idx, 10);
             const c = _sfImport.candidates[idx];
-            const newName = _sfSuggestName(c, idx, currentPrefix, prepend);
+            // The prefix goes on the name the row started with: the catalog's when it named the font, else the folder's.
+            const newName = _sfSuggestName({ ...c, name: row.dataset.basename || (c && c.name) || '' }, idx, currentPrefix, prepend);
             const nameEl = row.querySelector('.cand-name');
             if (nameEl) nameEl.value = newName;
             row.dataset.suggested = newName;
@@ -41439,9 +41552,13 @@ require(['vs/editor/editor.main'], function () {
             continue;
           }
           if (row.dataset.kind === 'customized') {
+            const _cdRow = row.querySelector('.cand-demo-row');
+            const _cdIn = row.querySelector('.cand-demo-input');
             custPicks.push({
               index: parseInt(row.dataset.cidx, 10),
               name: _sfSanitizeName(nameEl?.value || ''),
+              ...(row.querySelector('.cand-link-toggle')
+                ? { demoUrl: ((_cdRow && _cdRow.style.display !== 'none' && _cdIn) ? _cdIn.value : (row.dataset.demourl || '')).trim() } : {}),
             });
             continue;
           }
@@ -42065,14 +42182,14 @@ require(['vs/editor/editor.main'], function () {
           const lines = [];
           if (sd.kind === 'join') lines.push(`${sd.piece || 'This download'} went into ${sd.into}.`);
           // It took the place of a folder it holds all of; the fonts on that folder moved into it, unchanged.
-          // Sounds a moved font kept that are in no source now live in the pool; the font is then Customized.
-          // Each moved font, by what happened to it: one with sounds of its own keeps them (in the pool) and is
+          // Files a moved font kept that are in no source now live in the pool; the font is then Customized.
+          // Each moved font, by what happened to it: one with files of its own keeps them (in the pool) and is
           // Customized; one without uses the new place's files, unchanged.
           const _movedSay = () => {
             const by = sd.keptBy || {};
             const kept = sd.movedNames.filter((n) => by[n] > 0);
             const same = sd.movedNames.filter((n) => !(by[n] > 0));
-            const parts = kept.map((n) => `${n} keeps ${by[n]} sound${by[n] === 1 ? '' : 's'} of its own, so it is Customized`);
+            const parts = kept.map((n) => `${n} keeps ${by[n]} file${by[n] === 1 ? '' : 's'} of its own, so it is Customized`);
             if (same.length) parts.push(`${same.join(', ')} now ${same.length === 1 ? 'uses' : 'use'} its files, unchanged`);
             return parts.join('; ');
           };
@@ -42086,9 +42203,25 @@ require(['vs/editor/editor.main'], function () {
           if (restoredNames.length) lines.push(`Brought back: ${restoredNames.join(', ')}.`);
           if (builtCommons.length) lines.push(`Common folder${builtCommons.length === 1 ? '' : 's'} added: ${builtCommons.join(', ')}.`);
           if (!lines.length) lines.push(`Nothing new was added to ${sd.into}.`);
+          // What it cost, as a normal import says it: a replace is the whole download, now the source; a join is the
+          // files it added. On disk is what was new, after the files you already had were shared. [B-824]
+          let _sdSize = '';
+          {
+            const _saved = ((optRes && optRes.deduped && optRes.savedBytes) || 0) + ((closeoutCrossLinked && closeoutCrossLinked.savedBytes) || 0);
+            const _fp = Math.max(0, closeoutContentBytes - _saved);
+            if (sd.kind === 'replace') {
+              let _z = null;
+              try { _z = await window.electronAPI.measureSourceImport({ uuid: sd.uuid }); } catch {}
+              if (_z && _z.ok) _sdSize = _sfImportSizeSentence({ totalBytes: (_z.sourceBytes || 0) + (_z.madeBytes || 0),
+                onDiskBytes: _fp + (_z.madeOwnBytes || 0), compressedBytes: closeoutArchiveBytes });
+            } else if (sd.kind === 'join' && closeoutContentBytes > 0) {
+              _sdSize = _sfImportSizeSentence({ totalBytes: closeoutContentBytes, onDiskBytes: _fp, compressedBytes: closeoutArchiveBytes, noun: 'The files it added total' });
+            }
+          }
           _sfCloseImport();
           await window.refreshSoundFontsView();
-          const r = await promptConfirm({ title: sd.kind === 'replace' ? 'Added to your library' : `Added to ${sd.into}`, message: lines.join(' '), confirmText: 'Show in library', cancelText: 'Done', confirmKind: 'primary' });
+          const _sdHtml = `<p>${_sfEscape(lines.join(' '))}</p>${_sdSize ? `<p>${_sdSize}</p>` : ''}`;
+          const r = await promptConfirm({ title: sd.kind === 'replace' ? 'Added to your library' : `Added to ${sd.into}`, messageHtml: _sdHtml, confirmText: 'Show in library', cancelText: 'Done', confirmKind: 'primary' });
           if (r && (r === true || r.confirmed)) await _sfOpenSourceDetail(sd.uuid);
         } else {
           _sfCloseImport();
@@ -43476,11 +43609,8 @@ require(['vs/editor/editor.main'], function () {
         // "(tracks only)" names WHAT was added rather than demoting it. Music you
         // added is still yours to lose. Measured on the library: 26 tracks-only
         // against 24 with edited font files, so the distinction earns its place.
-        const note = r.tracksOnly ? ' <span class="sf-cust-note">(tracks only)</span>' : '';
-        el.innerHTML = 'Customized' + note;
-        el.title = r.tracksOnly
-          ? 'This font has tracks the original did not include.'
-          : 'This font differs from the source it came from.';
+        el.innerHTML = 'Customized' + _sfCustNote(r);
+        el.title = _sfCustTip(r);
         _sfRenderRemovedToggle();
       };
 
@@ -45513,10 +45643,8 @@ require(['vs/editor/editor.main'], function () {
           // Same word, same blue, same tooltip as the entry detail view. A
           // second vocabulary for the same fact would just make the user ask
           // whether it means something different here.
-          slot.innerHTML = 'Customized' + (r.tracksOnly ? ' <span class="sf-cust-note">(tracks only)</span>' : '');
-          slot.title = r.tracksOnly
-            ? 'This font has tracks the original did not include.'
-            : 'This font differs from the source it came from.';
+          slot.innerHTML = 'Customized' + _sfCustNote(r);
+          slot.title = _sfCustTip(r);
         }
       };
       // ── THE SAME MODAL, SHOWING WHAT THE SOURCE ACTUALLY BACKS ──── [B-493, 2026-10-19]
@@ -58696,7 +58824,7 @@ require(['vs/editor/editor.main'], function () {
         const byName = new Map((_sfAllEntries || []).map((e) => [e.name, e]));
         const known = (m) => {
           const st = m && m.customization;
-          return !!(st && st.v === 4 && m.contentHash && !m.contentHashDirty
+          return !!(st && st.v === 5 && m.contentHash && !m.contentHashDirty
             && st.forHash === m.contentHash && st.srcUuid === m.sourceUuid);
         };
         const out = [];

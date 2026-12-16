@@ -67,7 +67,7 @@ function ok(name, cond, extra) {
 // ── the reader takes the larger, and the fallback is REACHABLE ──────────────
 {
   ok('the row reads the maximum of the two counters',
-     /const _owned = Math\.max\(st\.owned \|\| 0, st\.duplicate \|\| 0\);/.test(html),
+     /const _ownedRows = Math\.max\(st\.owned \|\| 0, st\.duplicate \|\| 0\);/.test(html),
      'this is the line edac3cd broke');
   ok('the unreachable typeof guard is gone',
      !/typeof st\.owned === 'number'/.test(code),

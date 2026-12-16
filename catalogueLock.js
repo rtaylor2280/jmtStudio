@@ -63,6 +63,10 @@ const boxKey = (salt, hash) => sha(salt, 'k', String(hash).toLowerCase());
 // Package boxes: a file that ships in exactly one package, found and opened by that file, holding which package.
 const pkgBoxIndex = (salt, hash) => sha(salt, 'pi', String(hash).toLowerCase()).subarray(0, 12).toString('base64url');
 const pkgBoxKey = (salt, hash) => sha(salt, 'pk', String(hash).toLowerCase());
+// Recipe boxes: assembly instructions for a bundle a vendor ships collapsed, found and opened by the sound that marks
+// its base font, so only someone holding the bundle can read them. [B-822]
+const rcpBoxIndex = (salt, hash) => sha(salt, 'ri', String(hash).toLowerCase()).subarray(0, 12).toString('base64url');
+const rcpBoxKey = (salt, hash) => sha(salt, 'rk', String(hash).toLowerCase());
 
 function seal(key, value, random = crypto.randomBytes) {
   let text = JSON.stringify(value);
@@ -125,6 +129,26 @@ function lock(data, thresholds, random = crypto.randomBytes) {
     for (const h of [...pk.keys()].sort((a, b) => pkgBoxIndex(salt, a).localeCompare(pkgBoxIndex(salt, b)))) pkg[pkgBoxIndex(salt, h)] = seal(pkgBoxKey(salt, h), pk.get(h), random);
     out.packages = pkg;
   }
+  const rc = recipeMarkers(data);
+  if (rc.size) {
+    const rcp = {};
+    for (const h of [...rc.keys()].sort((a, b) => rcpBoxIndex(salt, a).localeCompare(rcpBoxIndex(salt, b)))) rcp[rcpBoxIndex(salt, h)] = seal(rcpBoxKey(salt, h), rc.get(h), random);
+    out.recipes = rcp;
+  }
+  return out;
+}
+
+// Each recipe by the sound that marks its base font (the catalog's short hash), with its maker. [B-822]
+function recipeMarkers(data) {
+  const out = new Map();
+  for (const creator of data.creators || []) {
+    for (const r of creator.recipes || []) {
+      const h = r && r.base && String(r.base.marker || '').slice(0, 16).toLowerCase();
+      if (!h) continue;
+      if (!out.has(h)) out.set(h, []);
+      out.get(h).push({ ...r, maker: r.maker || creator.name });
+    }
+  }
   return out;
 }
 
@@ -149,4 +173,4 @@ function packageFiles(data) {
 
 const shareOf = b64 => toBig(Buffer.from(b64, 'base64'));
 
-module.exports = { SCHEMA, lock, open, boxIndex, boxKey, pkgBoxIndex, pkgBoxKey, packageFiles, keyOf, combine, split, shareOf, needed, randomSecret, P };
+module.exports = { SCHEMA, lock, open, boxIndex, boxKey, pkgBoxIndex, pkgBoxKey, rcpBoxIndex, rcpBoxKey, recipeMarkers, packageFiles, keyOf, combine, split, shareOf, needed, randomSecret, P };

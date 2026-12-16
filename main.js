@@ -2359,7 +2359,15 @@ ipcMain.handle('bulkImport:discardPrepared', async (_, { uuids } = {}) => {
 // finding — the fix is not knowing better, it is sweeping for the shape.
 const _enrichGate = require('./bulkImportGate').createGate();
 ipcMain.handle('soundFonts:candidatePreviews', async (_e, params) => {
-  try { return { ok: true, refs: await soundFontBulkImport.candidatePreviewRefs(params || {}) }; }
+  try {
+    const p = params || {};
+    // Fonts that exist only in the stored source (a recipe's built versions) are read there. [B-822]
+    if (p.storedUuid) {
+      const r = await soundFontBulkImport.storedPreviewRefs({ userData: app.getPath('userData'), uuid: p.storedUuid, candidatePaths: p.candidatePaths });
+      return { ok: true, refs: r.refs, root: r.root };
+    }
+    return { ok: true, refs: await soundFontBulkImport.candidatePreviewRefs(p) };
+  }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 ipcMain.handle('bulkImport:enrichGuided', async (e, { plan } = {}) => {
@@ -7333,6 +7341,15 @@ ipcMain.handle('bulkImport:matchGuided', async (_event, { sources } = {}) => {
         ? null
         : compare.verdictLabel(m);
       if (!label) continue;
+      // A close match the catalog names as another font is not a version of yours. [B-822]
+      if (!compare.isFullyOwned(m)) {
+        try {
+          let recs = null;
+          if (s.preparedUuid) { const mf = await soundFontSources.ensureSourceManifest(ud, s.preparedUuid); recs = mf && mf.records; }
+          else if (s.absPath) recs = await require('./soundFontFileHash').collectFileRecordsAsync(s.absPath);
+          if (recs && require('./importPlan').catalogSaysOther(ud, recs, '', m.bestMatch)) continue;
+        } catch {}
+      }
       results.push({ idx: s.idx, verdict: m.verdict, label, tip: compare.verdictTip(m), fullyOwned: compare.isFullyOwned(m), matchName: m.bestMatch });
     }
     return { ok: true, results };
@@ -7623,7 +7640,7 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
   };
   const _token = _importGate.begin();
   try {
-    return await soundFontSources.importSource({
+    const _res = await soundFontSources.importSource({
       userData: app.getPath('userData'),
       sourcePath,
       originalName,
@@ -7641,6 +7658,15 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
       // Customized common folders restore on arrival either way. [B-493]
       deferCustomized: true,
     });
+    // A bundle the catalog has assembly instructions for is expanded as its vendor designed it, before anything
+    // reads its fonts. [B-822]
+    if (_res && _res.ok && !_res.isDuplicate && _res.uuid) {
+      try {
+        const _ex = await require('./fontRecipes').expandSource(app.getPath('userData'), _res.uuid);
+        if (_ex && _ex.nearMiss && _ex.nearMiss.length) _res.recipeNearMiss = _ex.nearMiss;
+      } catch {}
+    }
+    return _res;
   } catch (err) {
     // A cancel arrives here as a throw, AFTER `importSource`'s own catch has already removed the
     // partial - so this only has to name the outcome. Reported as `canceled` rather than as an

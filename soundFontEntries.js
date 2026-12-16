@@ -2954,10 +2954,10 @@ function getEntryCustomization(userData, entryName) {
   // written to meta.json and the open modal's TAGS row stayed empty, intermittently.
   const _tagOnDisk = (m) => (Array.isArray(m && m.tags) ? m.tags : [])
     .some(t => String(t).toLowerCase() === 'customized');
-  if (!meta.contentHashDirty && meta.contentHash && st && st.v === 4
+  if (!meta.contentHashDirty && meta.contentHash && st && st.v === 5
       && st.forHash === meta.contentHash && st.srcUuid === meta.sourceUuid) {
     return { ok: true, known: true, customized: !!st.customized, added: st.added|0,
-             removed: st.removed|0, changed: st.changed|0, tracksOnly: !!st.tracksOnly, cached: true,
+             removed: st.removed|0, changed: st.changed|0, tracksOnly: !!st.tracksOnly, docsOnly: !!st.docsOnly, tracksDocsOnly: !!st.tracksDocsOnly, cached: true,
              hasCustomizedTag: _tagOnDisk(meta) };
   }
   // Persist a KNOWN answer onto the entry. Deliberately never stamps `unknown`:
@@ -2968,8 +2968,8 @@ function getEntryCustomization(userData, entryName) {
       const p = path.join(entriesRoot(userData), entryName, 'meta.json');
       const m = JSON.parse(fs.readFileSync(p, 'utf8'));
       m.customization = {
-        v: 4, // stamp version, see the cache check above ([B-342]/[B-346])
-        customized: res.customized, tracksOnly: !!res.tracksOnly,
+        v: 5, // stamp version, see the cache check above ([B-342]/[B-346]); v5 adds documents only
+        customized: res.customized, tracksOnly: !!res.tracksOnly, docsOnly: !!res.docsOnly, tracksDocsOnly: !!res.tracksDocsOnly,
         added: res.added, removed: res.removed, changed: res.changed,
         forHash: m.contentHash || null, srcUuid: m.sourceUuid || null,
         at: new Date().toISOString(),
@@ -3050,13 +3050,20 @@ function getEntryCustomization(userData, entryName) {
   // ENTRY-ONLY: a common folder has no tracks/ convention, which is why this stays
   // here rather than moving into the shared comparison.
   const isTrack = (k) => k === 'tracks' || k.startsWith('tracks/');
-  const nonTrack = [...d.addedKeys, ...d.removedKeys, ...d.changedKeys]
-    .filter((k) => !isTrack(k)).length;
+  // Documents the same way: a readme or a blade style text moved in beside the sounds is a real difference
+  // (deleting the font loses it), named for what it is.
+  const isDoc = (k) => /\.(txt|rtf|pdf|md|docx?|html?)$/i.test(k);
+  const keys = [...d.addedKeys, ...d.removedKeys, ...d.changedKeys];
+  const nTrack = keys.filter(isTrack).length;
+  const nDoc = keys.filter((k) => !isTrack(k) && isDoc(k)).length;
+  const nOther = keys.length - nTrack - nDoc;
   const customized = (d.added + d.removed + d.changed) > 0;
   return stamp({
     ok: true, known: true, customized, added: d.added, removed: d.removed, changed: d.changed,
-    // Only meaningful when customized. True = every difference is in tracks/.
-    tracksOnly: customized && nonTrack === 0,
+    // Only meaningful when customized: what every difference is.
+    tracksOnly: customized && nOther === 0 && nDoc === 0,
+    docsOnly: customized && nOther === 0 && nTrack === 0 && nDoc > 0,
+    tracksDocsOnly: customized && nOther === 0 && nTrack > 0 && nDoc > 0,
   });
 }
 

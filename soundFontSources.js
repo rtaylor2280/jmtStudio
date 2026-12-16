@@ -1459,6 +1459,8 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
           name: (c.curation && typeof c.curation.name === 'string' && c.curation.name.trim())
             ? c.curation.name.trim() : (String(c.entryName || c.commonName || '').trim() || (isCommon(i) ? 'Customized common folder' : 'Customized font')),
           candidatePath: isCommon(i) ? (c.sourceSubPath == null ? '' : c.sourceSubPath) : (c.candidatePath == null ? '' : c.candidatePath),
+          dir: typeof c.dir === 'string' ? c.dir : '',
+          demoUrl: (c.curation && typeof c.curation.demoUrl === 'string') ? c.curation.demoUrl : '',
         };
       }) : [];
       if (!pending.length) return { customizedRestored };
@@ -1899,6 +1901,11 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
     // rather than whatever the file we happen to be holding is called.
     if (curation.originalName) meta.originalName = curation.originalName;
   }
+  // A recipe expanded this source while it was staged: what it built rides into the meta. [B-822]
+  try {
+    const side = path.join(uuidDir, '.expanded.json');
+    if (fs.existsSync(side)) { meta.expanded = JSON.parse(fs.readFileSync(side, 'utf8')); fs.unlinkSync(side); }
+  } catch {}
   fs.writeFileSync(path.join(uuidDir, 'meta.json'), JSON.stringify(meta, null, 2));
   // The source's documents, worked out once: a source never changes, and both the font and the source
   // windows list them on every open. Walking a bundle took about half a second each time. [B-537]
@@ -1949,6 +1956,8 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
             ? c.curation.name.trim()
             : (String(c.entryName || c.commonName || '').trim() || (c.kind === 'common' ? 'Customized common folder' : 'Customized font')),
           candidatePath: c.kind === 'common' ? (c.sourceSubPath == null ? '' : c.sourceSubPath) : (c.candidatePath == null ? '' : c.candidatePath),
+          dir: typeof c.dir === 'string' ? c.dir : '',
+          demoUrl: (c.curation && typeof c.curation.demoUrl === 'string') ? c.curation.demoUrl : '',
         }));
     } else {
       try {
@@ -3079,6 +3088,11 @@ function openSourceAtPath(absPath) {
   try { stat = fs.statSync(absPath); } catch { return null; }
   const originalName = path.basename(absPath);
   const meta = { originalName };
+  // A staged source's tree: what a recipe expanded in it, kept beside it until the meta is written. [B-822]
+  try {
+    const side = path.join(path.dirname(absPath), '.expanded.json');
+    if (path.basename(absPath) === 'source' && fs.existsSync(side)) meta.expanded = JSON.parse(fs.readFileSync(side, 'utf8'));
+  } catch {}
 
   if (stat.isFile() && /\.zip$/i.test(absPath)) {
     async function _readFlat(filePath) {

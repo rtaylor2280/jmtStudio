@@ -73,7 +73,7 @@ check('the guided review unticks only an identical copy; a curated one is a vers
 check('quick import skips only what is owned', /const fresh = runPlan\.sources\.filter\(s => s\._prepared && !s\._corrupt && !s\._owned\s*\n/.test(html));
 check('the single review unticks only an identical copy (and not on a re-import)', /if \(hit\.identical && !_sfImport\.reimport && row\.dataset\.already !== '1'/.test(html));
 check('quick import flags Needs review: close match only for the same font, not a raw 75% share',
-  /\} else if \(\(m\.verdict === 'have_it' \|\| m\.verdict === 'version'\) && !\(src\._enrich && src\._enrich\.catalogueName\)\) \{/.test(bulk)
+  /\} else if \(\(m\.verdict === 'have_it' \|\| m\.verdict === 'version'\) && !\(src\._enrich && src\._enrich\.catalogueName\)/.test(bulk)
   && !/m\.coreContainment >= compare\.VARIANT_DISPLAY_MIN && !\(src\._enrich/.test(bulk));
 check('the card review never shows two "Unknown" creator groups: a creator named Unknown is no creator',
   /const v = \/\^unknown\$\/i\.test\(_vRaw\) \? '' : _vRaw;/.test(html));
