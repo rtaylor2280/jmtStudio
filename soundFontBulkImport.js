@@ -495,7 +495,7 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
       // THE SAME FONT COMES IN BESIDE THE ONE IT MATCHED, not as a source of its own. [B-643]
       // Null means it does not apply (not the same font, not a folder, no anchor); the row then
       // imports as it always has, so nothing on the card is ever lost to this path.
-      const beside = await _importBesideMatch({ userData, src }, (subProgress) => {
+      const beside = (Array.isArray(src._replaces) && src._replaces.length) ? null : await _importBesideMatch({ userData, src }, (subProgress) => {
         onProgress({ stage: 'source-progress', sourceIdx: i, total, label: src.cleanedName || src.rawName, sub: subProgress });
       });
       if (beside && beside.ok) {
@@ -543,6 +543,8 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
           variantsEmitted: result.variantsEmitted || 0,
           strippedFiles: result.strippedFiles || [],
           blockedFiles: result.blockedFiles || [],   // [B-214] refused, reported in the summary
+          replacedSources: result.replaced,          // your fonts moved onto this source [B-824]
+          joinedLoose: result.joinedLoose,           // sounds with no font, added to this source of yours [B-824]
           dedupSaved: result.dedupSaved || 0,
           dedupFiles: result.dedupFiles || 0,
           crossSaved: result.crossSaved || 0,
@@ -863,6 +865,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
       // the import will produce, which is the whole complaint.
       if (corrupt) corruptCount++; else if (!_twin) newCount++;
       results.push({ idx: i,
+        inNew: !corrupt && !_twin,   // counted in `new` just above; a twin is not [B-824]
         // [B-314] The row's own display label, carried so the back-fill pass below can
         // name THIS row on its partner's note without re-deriving it from a different
         // field and drifting out of step with what the screen actually shows.
@@ -935,7 +938,7 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         // An exact-archive duplicate is already known to be owned; it needs no
         // second opinion and its entry name comes from the dedup hit.
         if (r.isDuplicate) {
-          r.owned = true; ownedCount++;
+          r.owned = true; ownedCount++; r.ownedCounted = true;
           // Name what it matched. The row can otherwise only say "already in your
           // library" while proposing to import it under a DIFFERENT name — the card
           // folder `Graflex8` displays as `Episode_8_Graflex_Font` from its readme,
@@ -994,14 +997,43 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         // never added to newCount (the loop above counts it as corrupt), so
         // decrementing newCount for one would put the breakdown out by one and it
         // would stop summing to the total.
+        // A twin held back is in neither bucket: it is counted once, as the same font in this import.
         if (r.match.identical) {
-          r.owned = true; ownedCount++;
-          if (r.corrupt) corruptCount--; else newCount--;
+          r.owned = true;
+          if (r.corrupt) { corruptCount--; ownedCount++; r.ownedCounted = true; }
+          else if (r.inNew) { newCount--; r.inNew = false; ownedCount++; r.ownedCounted = true; }
         }
         // THE DEFAULT FOLLOWS WHETHER ANYTHING ON THE CARD IS NEW, not the match type. fullyOwned
         // includes a copy whose extra files are all elsewhere in the library (applyLibrarySplit),
         // so skipping it is lossless; a copy with any file the library lacks stays ticked, so
         // nothing on the card is lost. [B-643]
+      }
+    }
+  } catch {}
+
+  // ── A FULLER COPY OF A SOURCE YOU HAVE REPLACES IT ─────────────────────────
+  // The same decision a single import makes, asked of each matched item: one that holds every file of
+  // a source of yours, and more, becomes that source at Import. A tie between sources, or anything
+  // else, leaves the row as it was: at worst a source of its own. [B-824, rules 8 and 10]
+  try {
+    const IP = require('./importPlan');
+    for (const r of results) {
+      if (shouldCancel()) break;
+      if (!r || !r.match || r.isDuplicate || !r.prepared || !r.prepared.uuid || sources[r.idx]._joinSource) continue;
+      let cands = [];
+      try {
+        const tree = path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source');
+        cands = ((await soundFontCandidates.detectCandidates(soundFontSources.openSourceAtPath(tree))) || {}).candidates || [];
+      } catch {}
+      if (!cands.length) continue;
+      let d = null;
+      try { d = await IP.decideImport({ userData, uuid: r.prepared.uuid, candidates: cands, catalog: null }); } catch {}
+      if (d && d.action === 'replace' && Array.isArray(d.targets) && d.targets.length) {
+        r.replaces = d.targets.map(u => ({ uuid: u, name: soundFontSources.sourceDisplayName(userData, u) }));
+        if (r.owned) {
+          r.owned = false;
+          if (r.ownedCounted) { r.ownedCounted = false; ownedCount--; if (r.corrupt) corruptCount++; else { newCount++; r.inNew = true; } }
+        }
       }
     }
   } catch {}
@@ -1047,10 +1079,25 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
     }
   } catch {}
 
+  // ── SOUNDS WITH NO FONT: WHICH OF YOUR SOURCES ALREADY HOLD THEM ───────────
+  // The review offers your sources beside this import's for such a row; the one holding the most of its sounds
+  // comes first, and one holding all of them says so. [B-824, step 7]
+  try {
+    const IP = require('./importPlan');
+    for (const r of results) {
+      if (shouldCancel()) break;
+      if (!r || !r.prepared || !r.prepared.uuid || r.isDuplicate || !r.enrich || r.enrich.fontCount !== 0) continue;
+      let ls = null;
+      try { ls = await IP.looseSounds({ userData, uuid: r.prepared.uuid }); } catch {}
+      if (ls && ls.ok && ls.audio) r.looseHeld = { first: ls.catalog || ls.held[0] || null, allIn: ls.allIn || null };
+    }
+  } catch {}
+
   // ── PIECES OF ONE BUNDLE BECOME ONE SOURCE ─────────────────────────────────
   // Pieces the catalog places in the same bundle, from the same maker, are staged again together as
   // one source named for the bundle, each piece under its own name, the way a folder of them imports.
   // A piece with no font beside them in the same folder (an extras pack) goes in with them. [B-824]
+  try { await _markJoins({ userData, sources, results }); } catch {}
   try { newCount -= await _groupBundles({ userData, sources, results, onProgress, shouldCancel, learned }); } catch {}
 
   // ── SHARED TRACKS, COUNTED THE SAME WAY ───────────────────────────────────
@@ -1244,7 +1291,9 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         // the loop; this ranking can only decide after it, so the row was already counted. Leaving
         // it counted made the summary read "8 new" on a run where 6 imported - indistinguishable,
         // from the outside, from the feature not working at all. Hit exactly that.
-        if (newCount > 0) newCount--;
+        // A row already counted as owned left `new` then; it moves out of `owned`, so the buckets
+        // still sum to the total. [B-824: a zip is now matched, so it can be both]
+        if (row.ownedCounted) { row.ownedCounted = false; ownedCount--; } else if (newCount > 0) newCount--;
       }
     }
   }
@@ -1309,12 +1358,28 @@ function _optimizeProgressForwarder(onSubProgress) {
 // Returns null when it does not apply - not the same font, not a folder, or an anchor with no
 // source details - so the caller imports the row the ordinary way. [B-643]
 async function _importBesideMatch({ userData, src }, onSubProgress) {
+  if (src && src._joinSource) return null;   // the next piece of a bundle, not a copy of one of its fonts [B-824]
   const m = src && src._match;
   // An identical download (the archive check) carries no verdict and is the same font by
   // definition, so it qualifies as much as a have_it does. [B-643]
   const _same = m && (m.verdict === 'have_it' || m.verdict === 'version' || src._duplicate);
   if (!m || !m.matchName || !_same) return null;
-  try { if (!src.absPath || !fs.statSync(src.absPath).isDirectory()) return null; } catch { return null; }
+  // A zip comes in from the copy analyze staged, at its one font's folder; that copy goes afterward. [B-824]
+  let fontDir = null, stagedUuid = null;
+  try { if (src.absPath && fs.statSync(src.absPath).isDirectory()) fontDir = src.absPath; } catch {}
+  if (!fontDir) {
+    stagedUuid = (src._prepared && src._prepared.uuid) || src._staged || null;
+    if (!stagedUuid) return null;
+    const tree = path.join(soundFontSources.sourcesRoot(userData), stagedUuid, 'source');
+    let cands = [];
+    try { cands = ((await soundFontCandidates.detectCandidates(soundFontSources.openSourceAtPath(tree))) || {}).candidates || []; } catch {}
+    cands = cands.filter(c => !c.alternateVersion);
+    if (cands.length !== 1) return null;
+    fontDir = path.join(tree, cands[0].path || '');
+    try { if (!fs.statSync(fontDir).isDirectory()) return null; } catch { return null; }
+  }
+  const _done = (r) => { if (r && r.ok && stagedUuid) discardPreparedSources(userData, [stagedUuid]); return r; };
+  const cardName = path.basename(src.absPath || fontDir).replace(/\.zip$/i, '');
   const anchor = soundFontEntries.findEntryByName(userData, m.matchName);
   const am = anchor && anchor.meta;
   if (!am || !am.sourceUuid || am.candidatePath == null) return null;
@@ -1324,20 +1389,20 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
   // state cannot be read, keeps its files and the card's copy comes in beside it as before. The
   // font keeps its name, details, place in its source and the configs that use it (B-585's
   // replace); the card's folder name becomes another name for it.
-  if (src._replaceMatch !== false) {
+  // A zip is a download, not the copy a card was running: it replaces only when the review says so.
+  if (src._replaceMatch === true || (src._replaceMatch === undefined && !stagedUuid)) {
     let cust = null;
     try { cust = soundFontEntries.getEntryCustomization(userData, anchor.name); } catch {}
     if (cust && cust.known && !cust.customized) {
       const rr = await soundFontEntries.replaceEntryFiles({
-        userData, name: anchor.name, folderPath: src.absPath, stripDamagedWavs: !!src._corrupt,
+        userData, name: anchor.name, folderPath: fontDir, stripDamagedWavs: !!src._corrupt,
         onProgress: (p) => { try { if (typeof onSubProgress === 'function') onSubProgress(p); } catch {} },
       });
       if (rr && rr.ok) {
-        const cardName = path.basename(src.absPath);
         if (cardName && cardName.toLowerCase() !== String(anchor.name).toLowerCase()) {
           try { soundFontEntries.addFormerName(userData, anchor.name, cardName); } catch {}
         }
-        return { ok: true, name: anchor.name, sourceUuid: am.sourceUuid, replaced: anchor.name };
+        return _done({ ok: true, name: anchor.name, sourceUuid: am.sourceUuid, replaced: anchor.name });
       }
     }
   }
@@ -1352,7 +1417,7 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
     sourceUuid: am.sourceUuid,
     candidate: { name, path: am.candidatePath || '', nested: !!am.nested },
     name,
-    folderSource: { folderPath: src.absPath, stripDamagedWavs: !!src._corrupt },
+    folderSource: { folderPath: fontDir, stripDamagedWavs: !!src._corrupt },
     metadata: {
       description: am.description || '',
       userNotes: src.guidedNotes || am.userNotes || '',
@@ -1371,12 +1436,11 @@ async function _importBesideMatch({ userData, src }, onSubProgress) {
   // and the user chose to bring that copy in, so its folder name is an alias of the version, not
   // of the font it matched; an alias the matched font holds for that name is taken off it. [B-643]
   const made = res.name || name;
-  const cardName = path.basename(src.absPath);
   if (cardName && cardName.toLowerCase() !== made.toLowerCase()) {
     try { soundFontEntries.addFormerName(userData, made, cardName); } catch {}
     try { soundFontEntries.forgetFormerName(userData, anchor.name, cardName); } catch {}
   }
-  return { ok: true, name: made, sourceUuid: am.sourceUuid, besideOf: anchor.name };
+  return _done({ ok: true, name: made, sourceUuid: am.sourceUuid, besideOf: anchor.name });
 }
 
 // Creators the user has already labeled. Harvested ONCE PER RUN by the
@@ -1408,7 +1472,8 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // A bundle put back together, or a source with extras attached in the review, is staged once more
   // as one source from all its pieces; what analyze staged for the pieces is dropped. [B-824]
   const _attach = Array.isArray(src._attach) ? src._attach : [];
-  const members = (src._bundle || _attach.length) ? [...(src._bundle ? src._bundle.members : [src.absPath]), ..._attach] : null;
+  const _join = src._joinSource && src._joinSource.uuid ? src._joinSource : null;
+  const members = (!_join && (src._bundle || _attach.length)) ? [...(src._bundle ? src._bundle.members : [src.absPath]), ..._attach] : null;
   if (members) {
     discardPreparedSources(userData, [...((src._bundle && src._bundle.pieceUuids) || []), ...(src._prepared ? [src._prepared.uuid] : [])]);
     src = { ...src };
@@ -1420,7 +1485,18 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // metadata.vendor — vendor detection runs AFTER the source is on disk
   // because the existing detector wants a Source object with listAll.
   let importRes;
-  if (src._prepared && src._prepared.uuid) {
+  if (_join) {
+    // A piece of a bundle the library already holds goes into that bundle's source. [B-824]
+    discardPreparedSources(userData, src._prepared ? [src._prepared.uuid] : []);
+    try {
+      importRes = await soundFontSources.addToSource({ userData, uuid: _join.uuid, members: [src.absPath, ..._attach],
+        onProgress: (p) => onSubProgress && onSubProgress({ phase: 'import', ...p }), shouldStop });
+    } catch (e) {
+      if (e && e.canceled) throw e;
+      importRes = { ok: false, error: String(e && e.message || e) };
+    }
+    if (!importRes || !importRes.ok) return { ok: false, error: (importRes && importRes.error) || 'Could not add to the bundle' };
+  } else if (src._prepared && src._prepared.uuid) {
     // COMMIT path: this source was already staged by the analyze phase
     // (importSource prepareOnly) — its zip is on disk, hashed and dedup-cleared.
     // Finalize just writes meta; NO re-hash (this is what makes quick import fast).
@@ -1488,6 +1564,8 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     }
   }
   const sourceUuid = importRes.uuid;
+  // A join keeps the bundle source's own maker, link and notes. [B-824]
+  const _metaWrite = _join ? () => ({ ok: true }) : soundFontSources.updateSourceMeta;
   // Vendor detection on the just-imported source. detectVendor handles
   // nested-zip bundle drilling internally so this single call covers
   // both Kyberphonic-style bundle-of-inner-zips and ordinary single-zip
@@ -1580,11 +1658,11 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   const _storeLink = _userLink || (_userLink === null && !_carriedSource.linkUrl
     && (src.guidedStore || (!src.guidedName && src._enrich && src._enrich.catalogueStore))) || '';
   if (_storeLink && !effectiveVendor) {
-    try { soundFontSources.updateSourceMeta(userData, sourceUuid, { linkUrl: _storeLink }); } catch {}
+    try { _metaWrite(userData, sourceUuid, { linkUrl: _storeLink }); } catch {}
   }
   if (effectiveVendor) {
     try {
-      soundFontSources.updateSourceMeta(userData, sourceUuid, {
+      _metaWrite(userData, sourceUuid, {
         vendor: effectiveVendor,
         vendorWebsite: effectiveWebsite,
         vendorAutoDetected: !vendorFromUser && !_carriedVendor,
@@ -1604,7 +1682,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     try {
       const _sm = soundFontSources.readSourceMeta(path.join(soundFontSources.sourcesRoot(userData), sourceUuid));
       if (!(_sm && _sm.userNotes)) {
-        soundFontSources.updateSourceMeta(userData, sourceUuid, { userNotes: _creditLines.join('\n') });
+        _metaWrite(userData, sourceUuid, { userNotes: _creditLines.join('\n') });
       }
     } catch {}
   }
@@ -1621,7 +1699,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // otherwise picks up, and so the read-time projection surfaces the user's value.
   if (_guidedDate) _extraMeta.purchaseDate = _guidedDate;
   if (Object.keys(_extraMeta).length) {
-    try { soundFontSources.updateSourceMeta(userData, sourceUuid, _extraMeta); } catch {}
+    try { _metaWrite(userData, sourceUuid, _extraMeta); } catch {}
   }
   // Candidate detection -> create each as a library entry. Bundle name
   // (if any) becomes the first tag on every entry from this source.
@@ -1633,6 +1711,17 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     return { ok: false, error: `Candidate detection failed: ${err.message}` };
   }
   const allCandidates = (candidatesRes && candidatesRes.candidates) || [];
+  // This download holds every file of a source you have, and more: it becomes that source, your fonts
+  // re-point to their place in it and are not made again; the old source goes. If any font cannot be
+  // placed, nothing moves and this is a source of its own. [B-824, rule 10]
+  let _replacedHere = null;
+  if (!_join && Array.isArray(src._replaces) && src._replaces.length) {
+    try {
+      await soundFontSources.ensureSourceManifest(userData, sourceUuid);
+      const rr = soundFontSources.replaceWithSource({ userData, uuid: sourceUuid, targets: src._replaces, candidatePaths: allCandidates.map(c => c.path || '') });
+      if (rr && rr.ok) _replacedHere = rr;
+    } catch {}
+  }
   // Bulk auto-imports only the "preferred" pick from each version group.
   // Alternate versions (older V1 when V2 also shipped) stay in the source
   // and surface in the source-detail picker for manual import — the user
@@ -1642,17 +1731,23 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   // import has already restored it. When the list is there it IS the pick, the same set the
   // single review shows checked, so the version rule above does not apply.
   const _carriedPaths = (_carried && Array.isArray(_carried.importedPaths)) ? new Set(_carried.importedPaths) : null;
-  const candidates = _carriedPaths
+  // On a join the fonts the source already had keep their entries; only the new ones are made.
+  const _hadPaths = (_join || _replacedHere) ? new Set((soundFontEntries.listEntriesBySourceUuid(userData, sourceUuid) || []).map(e => (e.meta && e.meta.candidatePath) || e.candidatePath || '')) : null;
+  const candidates = (_carriedPaths
     ? allCandidates.filter(c => _carriedPaths.has(c.path || ''))
-    : allCandidates.filter(c => !c.alternateVersion);
-  const alternatesSkipped = _carriedPaths ? 0 : allCandidates.length - candidates.length;
+    : allCandidates.filter(c => !c.alternateVersion)).filter(c => !_hadPaths || !_hadPaths.has(c.path || ''));
+  // Older versions only: a font the source already had, or one re-pointed onto it, is not skipped. [B-824]
+  const alternatesSkipped = _carriedPaths ? 0 : allCandidates.filter(c => c.alternateVersion && !(_hadPaths && _hadPaths.has(c.path || ''))).length;
   // A source whose only font was customized has nothing left to take, and it is not empty: its
   // restored fonts hold it.
   let _restoredHere = 0;
   if (candidates.length === 0 && _carriedPaths) {
     try { _restoredHere = soundFontEntries.listEntriesBySourceUuid(userData, sourceUuid).length; } catch {}
   }
-  if (candidates.length === 0 && !_restoredHere) {
+  // Sounds with no font, added to a source of yours from the review: done once they are in it. [B-824, step 7]
+  if (candidates.length === 0 && _join && src._looseJoin) return { ok: true, sourceUuid, entries: [], joinedLoose: _join.name };
+  if (candidates.length === 0 && _join) return { ok: false, error: `Nothing new for ${_join.name}` };
+  if (candidates.length === 0 && !_restoredHere && !_replacedHere) {
     // Source imported but no fonts found inside. Delete the source so the
     // orphan cleanup doesn't have to and the user can re-pick later.
     try { soundFontSources.deleteSource(userData, sourceUuid); } catch {}
@@ -2042,6 +2137,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     sourceUuid,
     entries,
     renamedEarlier,
+    replaced: _replacedHere ? { fonts: _replacedHere.moved.fonts.map(f => f.name), commons: _replacedHere.moved.commons.map(c => c.name), removed: _replacedHere.removed || [] } : undefined,
     bundleName,
     sourceBytes,
     madeBytes,
@@ -2131,11 +2227,95 @@ function _baseFontName(p) {
   return cleanSuggestedName(n) || n;
 }
 
+// The bundles the library already holds, by maker and bundle name, each to the source that holds it:
+// a source the catalog places in a bundle. Read only when a piece of this import names a bundle.
+function _libraryBundles(userData, exceptUuid = null) {
+  const out = new Map();
+  const cat = fontCatalogue.current();
+  for (const s of soundFontSources.listSources(userData)) {
+    const meta = s.meta || s;
+    if (!meta || !s.uuid || s.uuid === exceptUuid) continue;
+    let mf = null;
+    try { const fh = require('./soundFontFileHash'); mf = fh.readFileHashManifest(fh.fileHashManifestPath(userData, 'sources', s.uuid)); } catch {}
+    if (!mf || !Array.isArray(mf.records) || !mf.records.length) continue;
+    const paths = Array.isArray(meta.candidates) && meta.candidates.length ? meta.candidates.map(c => c.path || '') : [''];
+    let best = null;
+    try { best = cat.identifySource(mf.records, paths).best; } catch {}
+    if (!best || best.tier !== 'fill' || !best.font || !best.font.bundle) continue;
+    const key = `${best.creator.name}\u0000${best.font.bundle}`;
+    if (!out.has(key)) out.set(key, { uuid: s.uuid, name: meta.originalName || best.font.bundle });
+  }
+  return out;
+}
+
+// The single import's door: a source just stored that the catalog places in a bundle the library
+// already holds goes into that bundle's source, and the new source is removed. Returns the bundle's
+// source to carry on with, or { joined: false }. [B-824]
+// The bundle source in the library that a just-stored source belongs to, or null. Joins nothing.
+function bundleSourceFor({ userData, uuid }) {
+  if (!uuid) return null;
+  const fh = require('./soundFontFileHash');
+  const mf = fh.readFileHashManifest(fh.fileHashManifestPath(userData, 'sources', uuid));
+  if (!mf || !Array.isArray(mf.records) || !mf.records.length) return null;
+  const meta = soundFontSources.readSourceMeta(path.join(soundFontSources.sourcesRoot(userData), uuid)) || {};
+  const paths = Array.isArray(meta.candidates) && meta.candidates.length ? meta.candidates.map(c => c.path || '') : [''];
+  let best = null;
+  try { best = fontCatalogue.current().identifySource(mf.records, paths).best; } catch {}
+  if (!best || best.tier !== 'fill' || !best.font || !best.font.bundle) return null;
+  const hit = _libraryBundles(userData, uuid).get(`${best.creator.name}\u0000${best.font.bundle}`);
+  return hit ? { uuid: hit.uuid, name: hit.name, bundle: best.font.bundle, font: best.font.name, percent: best.percent } : null;
+}
+
+async function joinBundleIfKnown({ userData, uuid, sourcePath, planOnly = false }) {
+  if (!uuid || !sourcePath || !fs.existsSync(sourcePath)) return { joined: false };
+  const fh = require('./soundFontFileHash');
+  const mf = fh.readFileHashManifest(fh.fileHashManifestPath(userData, 'sources', uuid));
+  if (!mf || !Array.isArray(mf.records) || !mf.records.length) return { joined: false };
+  const meta = soundFontSources.readSourceMeta(path.join(soundFontSources.sourcesRoot(userData), uuid)) || {};
+  const paths = Array.isArray(meta.candidates) && meta.candidates.length ? meta.candidates.map(c => c.path || '') : [''];
+  let best = null;
+  try { best = fontCatalogue.current().identifySource(mf.records, paths).best; } catch {}
+  if (!best || best.tier !== 'fill' || !best.font || !best.font.bundle) return { joined: false };
+  const hit = _libraryBundles(userData, uuid).get(`${best.creator.name}\u0000${best.font.bundle}`);
+  if (!hit) return { joined: false };
+  // [B-824] Nothing changes until the review is confirmed: say where it would go, and under what name.
+  if (planOnly) {
+    return { joined: false, plan: true, uuid: hit.uuid, name: hit.name, bundle: best.font.bundle,
+      as: soundFontSources.planJoinName(userData, hit.uuid, path.basename(sourcePath)), pieceName: path.basename(sourcePath) };
+  }
+  const res = await soundFontSources.addToSource({ userData, uuid: hit.uuid, members: [sourcePath] });
+  if (!res || !res.ok) return { joined: false, error: res && res.error };
+  try { soundFontSources.deleteSource(userData, uuid); } catch {}
+  return { joined: true, uuid: hit.uuid, name: hit.name, bundle: best.font.bundle };
+}
+
+// A piece of a bundle the library already holds joins that bundle's source instead of starting its
+// own; an extras pack beside it goes with it by default. [B-824]
+async function _markJoins({ userData, sources, results }) {
+  // A download holding all of a source you have replaces it; it is not a piece to add to it. [B-824]
+  const pieces = results.filter(r => r && r.prepared && !r.isDuplicate && !r.owned && !r.replaces && r.catalogBundle && !(r.sameInBatch && !r.sameInBatch.keeps));
+  if (!pieces.length) return;
+  const lib = _libraryBundles(userData);
+  if (!lib.size) return;
+  for (const r of pieces) {
+    const hit = lib.get(`${r.catalogBundle.maker}\u0000${r.catalogBundle.name}`);
+    if (!hit) continue;
+    r.joinSource = { uuid: hit.uuid, name: hit.name, bundle: r.catalogBundle.name };
+    // Not a copy of a font already there: it is the next piece of that bundle, so no Replace or version offer.
+    delete r.match;
+    const dir = path.dirname(sources[r.idx].absPath);
+    for (const x of results) {
+      if (x && x.prepared && !x.isDuplicate && x.enrich && x.enrich.fontCount === 0 && x.extrasFor == null
+        && path.dirname(sources[x.idx].absPath) === dir) x.extrasFor = r.idx;
+    }
+  }
+}
+
 async function _groupBundles({ userData, sources, results, onProgress, shouldCancel, learned }) {
   let merged = 0;
   const groups = new Map();
   for (const r of results) {
-    if (!r || !r.prepared || r.isDuplicate || r.owned || !r.catalogBundle || (r.sameInBatch && !r.sameInBatch.keeps)) continue;
+    if (!r || !r.prepared || r.isDuplicate || r.owned || r.joinSource || r.replaces || !r.catalogBundle || (r.sameInBatch && !r.sameInBatch.keeps)) continue;
     const key = `${r.catalogBundle.maker}\u0000${r.catalogBundle.name}`;
     if (!groups.has(key)) groups.set(key, { bundle: r.catalogBundle, rows: [] });
     groups.get(key).rows.push(r);
@@ -2346,6 +2526,8 @@ module.exports = {
   runBulkImport,
   analyzeBulkImport,
   discardPreparedSources,
+  joinBundleIfKnown,
+  bundleSourceFor,
   enrichSourceForGuided,
   enrichPlanForGuided,
   // exported for testing

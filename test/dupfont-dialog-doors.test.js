@@ -50,7 +50,15 @@ function ok(name, cond, extra) {
      'it was Cancel wearing the primary color');
 
   ok('one match opens the font; several show the set',
-     /els\.openBtn\.textContent = one \? 'Open existing' : 'Show in library';/.test(html));
+     /openText: one \? 'Open existing' : 'Show in library'/.test(html));
+  // [B-824] One dialog for a source, fonts and common folders: the source dialog's own markup is gone, and every
+  // caller fills the one window through the same helper.
+  ok('one "already in your library" dialog serves all three', !/id="modal-sf-duplicate-source"/.test(html)
+     // the font door and the common folder door (through window) are the two source callers
+     && (html.match(/_sfAlreadyText\(\{ title: 'Source already in your library'/g) || []).length === 2
+     && /window\._sfAlreadyText\(\{ title: 'Source already in your library'/.test(html)
+     && /title: one \? 'Font already in your library' : 'These fonts are already in your library'/.test(html)
+     && /title: _pk\.length === 1 \? 'Common folder already in your library'/.test(html));
 }
 
 // ── the name filter: a result set, not a facet ─────────────────────────────
@@ -259,9 +267,11 @@ function ok(name, cond, extra) {
 
 // ── the doors that must NOT move ───────────────────────────────────────────
 {
-  ok('the import-anyway door is untouched [B-363]',
-     /id="sf-dupfont-import">Import anyway under a new name<\/button>/.test(html),
-     '"don\'t block them. they want to they can." — settled 2026-09-14');
+  // [B-824] 2026-12-14: still never a dead end (B-363's "don't block them"), but an identical font
+  // never comes in as a second source: the way in is a copy of the font already held.
+  ok('the way in for a font you already have is a customizable copy [B-824, was B-363]',
+     /id="sf-dupfont-import">Add a copy you can customize<\/button>/.test(html),
+     'never a dead end, and never a second identical source');
   ok('all three buttons still exist',
      /id="sf-dupfont-open"/.test(html) && /id="sf-dupfont-import"/.test(html)
      && /id="sf-dupfont-cancel"/.test(html));

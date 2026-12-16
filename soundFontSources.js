@@ -1218,6 +1218,15 @@ async function _linkAgainstLibrary(userData, destDir, records, onProgress) {
   const total = records.length;
   for (const r of records) {
     done++;
+    // PERCENT IS REQUIRED, not decorative: the import bar reads `percent` off every event. Sent at the top of
+    // each file, so a file that needs no link counts too; at the bottom, every `continue` skipped it and the bar
+    // only moved on files that happened to be linked. [B-824]
+    if (onProgress && (done % 25 === 0 || done === total)) {
+      onProgress({
+        fileCount: done, totalFiles: total, currentFile: r && r.relPath,
+        percent: total > 0 ? Math.max(0, Math.min(100, Math.floor((done / total) * 100))) : 0,
+      });
+    }
     if (!r || !r.fileHash || r.fileHash === '<empty>') continue;
     if (_isCompositePath(r.relPath)) continue;
     const abs = path.join(destDir, r.relPath.replace(/\//g, path.sep));
@@ -1246,16 +1255,6 @@ async function _linkAgainstLibrary(userData, destDir, records, onProgress) {
       savedBytes += st.size || 0;
     } catch {
       try { fs.rmSync(tmp, { force: true }); } catch {}
-    }
-    // PERCENT IS REQUIRED, not decorative. The import bar reads `percent` off
-    // every event and falls to 0 when it is absent, so a stage that omits it
-    // makes the bar snap backwards mid-import. Same failure the `expanding`
-    // stage was split out to fix, reached from the other direction.
-    if (onProgress && (done % 25 === 0 || done === total)) {
-      onProgress({
-        fileCount: done, totalFiles: total, currentFile: r.relPath,
-        percent: total > 0 ? Math.max(0, Math.min(100, Math.floor((done / total) * 100))) : 0,
-      });
     }
   }
   return { linkedFiles, savedBytes };
@@ -1431,6 +1430,50 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
     curationTmp = null;
   };
 
+  // A SOURCE ALREADY IN THE LIBRARY, AND THIS FILE CARRIES CUSTOMIZED COPIES. [B-824]
+  // The ones that source already has (by content) are duplicates; the missing ones come back onto
+  // it, the same way they would on a fresh import: common folders on arrival, fonts as review rows
+  // when the import defers them. Returns the fields to add to the duplicate result, or {}.
+  const _customizedOnDuplicate = async (existingUuid, payloadExtracted) => {
+    if (!curation || !curationTmp || !Array.isArray(curation.customized) || !curation.customized.length) return {};
+    try {
+      const cur = require('./soundFontCuration');
+      if (!payloadExtracted) {
+        await _extractZipSubtree(sourcePath, cur.PAYLOAD_DIR, path.join(curationPayloadDir, cur.PAYLOAD_DIR), null, shouldStop);
+      }
+      const missing = await cur.missingCustomized(userData, existingUuid, curation, curationPayloadDir);
+      if (!missing.length) return {};
+      const isCommon = (i) => curation.customized[i] && curation.customized[i].kind === 'common';
+      // A review to come (the single import): every missing copy waits there as a row. No review (bulk, the
+      // common-folder door): they come back now, which was the confirm. [B-824]
+      let customizedRestored = null;
+      if (!deferCustomized) {
+        customizedRestored = await cur.restoreCustomizedEntries(userData, existingUuid, curation, curationPayloadDir,
+          missing.map((index) => ({ index })));
+      }
+      const pending = deferCustomized ? missing.map((i) => {
+        const c = curation.customized[i];
+        return {
+          index: i,
+          kind: isCommon(i) ? 'common' : 'font',
+          name: (c.curation && typeof c.curation.name === 'string' && c.curation.name.trim())
+            ? c.curation.name.trim() : (String(c.entryName || c.commonName || '').trim() || (isCommon(i) ? 'Customized common folder' : 'Customized font')),
+          candidatePath: isCommon(i) ? (c.sourceSubPath == null ? '' : c.sourceSubPath) : (c.candidatePath == null ? '' : c.candidatePath),
+        };
+      }) : [];
+      if (!pending.length) return { customizedRestored };
+      // The restore at commit reads THIS export's sidecar from here: the source already held keeps the
+      // record of whatever import made it, whose customized list may be another one entirely.
+      fs.writeFileSync(path.join(curationTmp, 'sidecar.json'), JSON.stringify(curation));
+      const out = { customizedRestored, customizedPending: pending, curationTmp, curationPayloadDir };
+      curationTmp = null;   // handed to the caller, which restores from it or discards it
+      return out;
+    } catch (err) {
+      if (err && err.canceled === true) { _dropCurationTmp(); throw err; }
+      return {};
+    }
+  };
+
   emit('hashing', { percent: 0 });
 
   let hash;
@@ -1488,9 +1531,10 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       const existing = findByHash(userData, hash)
         || findByProvenance(userData, curation && curation.provenance);
       if (existing) {
+        const _cust = await _customizedOnDuplicate(existing.uuid, false);
         emit('done', { isDuplicate: true });
         _dropCurationTmp();
-        return { ok: true, isDuplicate: true, uuid: existing.uuid, hash, format };
+        return { ok: true, isDuplicate: true, uuid: existing.uuid, hash, format, ..._cust };
       }
     }
   }
@@ -1662,7 +1706,10 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       crossLinked = await _linkAgainstLibrary(userData, destDir, recs,
         (p) => emit('deduping', p));
       if (!forceNewSource) {
-        const existing = findByHash(userData, hash);
+        // The export's own record of the source it came from, as on the zip route: a folder export of a
+        // source that arrived as a zip has a different hash from it. [B-824]
+        const existing = findByHash(userData, hash)
+          || findByProvenance(userData, curation && curation.provenance);
         if (existing) {
           // Duplicate — but for folders the hash IS the zip-transform, so the
           // finished archive already exists. KEEP it as a staged source (the
@@ -1677,9 +1724,10 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
               sfm = inputMtimeMs;
             }
           } catch {}
+          const _cust = await _customizedOnDuplicate(existing.uuid, true);
           emit('done', { isDuplicate: true });
           _dropCurationTmp();
-          return { ok: true, isDuplicate: true, uuid: existing.uuid, hash, format,
+          return { ok: true, isDuplicate: true, uuid: existing.uuid, hash, format, ..._cust,
             staged: { uuid, format, name, hash, fileSize, sourceFileDate: sfd, sourceFileMtimeMs: sfm, crossLinked } };
         }
       }
@@ -1883,33 +1931,24 @@ async function _writeSourceMetaAndStamp({ userData, uuidDir, uuid, format, name,
   let customizedPending = null;
   if (curation && curationPayloadDir && Array.isArray(curation.customized) && curation.customized.length) {
     if (deferCustomized) {
-      // DEFERRAL IS KIND-SPECIFIC. [B-493, 2026-10-18]
-      // A customized FONT is a row in the candidate review, chosen like every other row.
-      // A customized COMMON FOLDER is not offered and does not wait: whatever was in the
-      // common before the export comes back on arrival. The font behavior is unchanged -
-      // the auto-restore is specific to commons, not a new rule for both.
-      // Indices are indices into `curation.customized`, so both halves here keep the
-      // ORIGINAL position: the renderer sends them back as picks, and a renumbered list
-      // would restore the wrong record.
-      const commonPicks = [];
-      curation.customized.forEach((c, i) => {
-        if (c && c.kind === 'common') commonPicks.push({ index: i });
-      });
-      if (commonPicks.length) {
-        try {
-          customizedRestored = await require('./soundFontCuration')
-            .restoreCustomizedEntries(userData, uuid, curation, curationPayloadDir, commonPicks);
-        } catch { customizedRestored = null; }
-      }
+      // Every customized copy is a row in the review, fonts and common folders alike, and nothing comes back
+      // until Add to Library. [B-824]
+      // Indices are indices into `curation.customized`, so each row keeps its ORIGINAL position: the renderer
+      // sends them back as picks, and a renumbered list would restore the wrong record.
+      let _present = new Map();
+      try { _present = await require('./soundFontCuration').presentCustomized(userData, curation, curationPayloadDir); } catch {}
       customizedPending = curation.customized
         .map((c, i) => ({ c, i }))
-        .filter(({ c }) => !(c && c.kind === 'common'))
+        .filter(({ c }) => !!c)
         .map(({ c, i }) => ({
+          // Already in the library by content: the row starts unticked and says where. [B-824]
+          ...(_present.has(i) ? { present: _present.get(i) } : {}),
           index: i,
+          kind: c.kind === 'common' ? 'common' : 'font',
           name: (c.curation && typeof c.curation.name === 'string' && c.curation.name.trim())
             ? c.curation.name.trim()
-            : (String(c.entryName || '').trim() || 'Customized font'),
-          candidatePath: c.candidatePath == null ? '' : c.candidatePath,
+            : (String(c.entryName || c.commonName || '').trim() || (c.kind === 'common' ? 'Customized common folder' : 'Customized font')),
+          candidatePath: c.kind === 'common' ? (c.sourceSubPath == null ? '' : c.sourceSubPath) : (c.candidatePath == null ? '' : c.candidatePath),
         }));
     } else {
       try {
@@ -3150,6 +3189,25 @@ const fileHashManifestPath = (userData, kind, uuid) =>
 // run deferred after import without freezing the UI. Returns { records, contentHash } or
 // null. NOTE: an inner .zip nested inside the source is hashed as one blob — its contents
 // are not recursed into yet; a follow-on if any bundles nest zips with variants inside.
+// A source still being prepared (bulk analyze) has its tree and no meta yet. Its records are
+// hashed from the staged tree and not written, so a discarded one leaves no manifest. [B-824]
+async function _stagedManifest(uuidDir) {
+  if (!fs.existsSync(path.join(uuidDir, '.preparing'))) return null;
+  const source = openSourceAtPath(path.join(uuidDir, 'source'));
+  if (!source) return null;
+  const crypto = require('crypto');
+  const records = [];
+  try {
+    for (const e of await source.listAll()) {
+      if (e.isDir || !e.fileName || _isNoisePath(e.fileName)) continue;
+      let buf; try { buf = await source.readFile(e.fileName); } catch { continue; }
+      records.push({ relPath: e.fileName, size: e.size != null ? e.size : buf.length,
+        fileHash: crypto.createHash('sha256').update(buf).digest('hex') });
+    }
+  } catch { return null; }
+  return { records, staged: true };
+}
+
 async function ensureSourceManifest(userData, sourceUuid, onProgress) {
   if (!userData || !sourceUuid) return null;
   const fh = require('./soundFontFileHash');
@@ -3160,7 +3218,7 @@ async function ensureSourceManifest(userData, sourceUuid, onProgress) {
 
   const uuidDir = path.join(sourcesRoot(userData), sourceUuid);
   const meta = readSourceMeta(uuidDir);
-  if (!meta) return null;
+  if (!meta) return _stagedManifest(uuidDir);
 
   // Twin seeding: a source whose archive hash matches another source that
   // already has a manifest is byte-identical — same relPaths, same file hashes
@@ -3512,7 +3570,386 @@ async function dedupeSource(userData, uuid, onProgress) {
   return { deduped: false, reason: 'not-zip' };
 }
 
+// Add pieces to a source already in the library: a font bought on its own that belongs to a bundle
+// the library holds joins that bundle's source, as if they had come in together. Each piece goes in
+// under its own name (a name already taken there gets _2), screened like any folder, inner archives
+// expanded; then the source's records, hash and fonts are worked out again. Fonts the source already
+// had are untouched. Which pieces joined, and when, is kept on the source. [B-824]
+async function addToSource({ userData, uuid, members, onProgress, shouldStop = null }) {
+  if (!userData || !uuid || !Array.isArray(members) || !members.length) return { ok: false, error: 'Nothing to add' };
+  const uuidDir = path.join(sourcesRoot(userData), uuid);
+  const meta = readSourceMeta(uuidDir);
+  const destDir = path.join(uuidDir, 'source');
+  if (!meta || !fs.existsSync(destDir)) return { ok: false, error: 'That source is not in the library' };
+  // A member is a path, or { path, as } to put it in under a name decided beforehand (a staged join). [B-824]
+  const _mp = (m) => (m && typeof m === 'object') ? m.path : m;
+  for (const m of members) if (!_mp(m) || !fs.existsSync(_mp(m))) return { ok: false, error: `Source not found: ${_mp(m)}` };
+  const emit = (stage, payload) => { if (onProgress) onProgress({ stage, ...payload }); };
+  const added = [];
+  const blockedFiles = [], strippedFiles = [], notedFiles = [];
+  for (const mem of members) {
+    const m = _mp(mem);
+    let top = (mem && typeof mem === 'object' && mem.as) ? String(mem.as) : path.basename(m);
+    const stem = top.replace(/\.zip$/i, '');
+    const taken = (t) => fs.existsSync(path.join(destDir, t)) || fs.existsSync(path.join(destDir, t.replace(/\.zip$/i, '')));
+    for (let n = 2; taken(top); n++) top = /\.zip$/i.test(top) ? `${stem}_${n}.zip` : `${stem}_${n}`;
+    // An export's sidecar and payload are ours, not the vendor's: they never join the source as content.
+    const _cur = require('./soundFontCuration');
+    const _ours = (rel) => rel === _cur.SIDECAR_NAME || rel === _cur.PAYLOAD_DIR || rel.startsWith(`${_cur.PAYLOAD_DIR}/`);
+    const list = fs.statSync(m).isDirectory()
+      ? (await walkFolderSortedAsync(m)).filter(f => !_ours(String(f.relPath).replace(/\\/g, '/')))
+          .map(f => ({ ...f, relPath: `${top}/${f.relPath}` }))
+      : [{ absPath: m, relPath: top, size: fs.statSync(m).size }];
+    const sel = await _selectFolderFiles(null, shouldStop, list);
+    blockedFiles.push(...sel.blockedFiles); strippedFiles.push(...sel.strippedFiles); notedFiles.push(...sel.notedFiles);
+    let done = 0;
+    const total = sel.files.reduce((a, f) => a + f.size, 0);
+    for (const f of sel.files) {
+      if (shouldStop && shouldStop()) throw _cancelErr();
+      const abs = path.join(destDir, f.relPath.replace(/\//g, path.sep));
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      await fs.promises.copyFile(f.absPath, abs);
+      done += f.size;
+      emit('copying', { percent: total > 0 ? Math.floor((done / total) * 100) : 0, bytes: done, totalBytes: total, currentFile: f.relPath });
+    }
+    added.push({ name: (mem && typeof mem === 'object' && mem.name) || path.basename(m), as: top.replace(/\.zip$/i, ''), addedAt: new Date().toISOString() });
+  }
+  await _expandInnerArchives(destDir, (p) => emit('expanding', p));
+  // A zipped export expands with its sidecar and payload at the piece's root: those go too.
+  {
+    const _cur = require('./soundFontCuration');
+    for (const a of added) {
+      for (const n of [_cur.SIDECAR_NAME, _cur.PAYLOAD_DIR]) {
+        try { fs.rmSync(path.join(destDir, a.as, n), { recursive: true, force: true }); } catch {}
+      }
+    }
+  }
+  const _purge = await _purgeExecutablesAsync(destDir);
+  blockedFiles.push(..._purge.blocked); notedFiles.push(..._purge.noted);
+  const fh = require('./soundFontFileHash');
+  const recs = (await fh.collectFileRecordsAsync(destDir)) || [];
+  recs.sort((a, b) => (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0));
+  const hash = fh.hashRecords(recs);
+  fh.writeFileHashManifest(fileHashManifestPath(userData, 'sources', uuid), recs, hash);
+  try { await _linkAgainstLibrary(userData, destDir, recs, (p) => emit('deduping', p)); } catch {}
+  const fileSize = recs.reduce((a, r) => a + (r.size || 0), 0);
+  // hash and fileSize are fixed for ordinary edits; a join is the one change that alters the content.
+  {
+    const mp = path.join(uuidDir, 'meta.json');
+    const cur = JSON.parse(fs.readFileSync(mp, 'utf8'));
+    // What arrived first stays recognizable: re-picking it, or an export of this source made before the
+    // join, still finds this source (findByHash and findByProvenance both read originArchiveHash).
+    if (!cur.originArchiveHash && cur.hash && cur.hash !== hash) cur.originArchiveHash = cur.hash;
+    cur.hash = hash; cur.fileSize = fileSize; cur.updatedAt = new Date().toISOString();
+    fs.writeFileSync(mp, JSON.stringify(cur, null, 2));
+  }
+  updateSourceMeta(userData, uuid, {
+    joinedPieces: [...(Array.isArray(meta.joinedPieces) ? meta.joinedPieces : []), ...added],
+    ...(blockedFiles.length ? { blockedFiles: [...(meta.blockedFiles || []), ...blockedFiles] } : {}),
+    ...(strippedFiles.length ? { strippedFiles: [...(meta.strippedFiles || []), ...strippedFiles] } : {}),
+  });
+  try { updateSourceMeta(userData, uuid, { readmePaths: await walkSourceDocs(userData, uuid) }); } catch {}
+  try { await recomputeAndStampCandidates(userData, uuid); } catch {}
+  return { ok: true, isDuplicate: false, uuid, hash, added, blockedFiles, strippedFiles, notedFiles, contentBytes: fileSize };
+}
+
+// The folder a piece would go in under if it joined this source now: its own name, or _2, _3... when
+// that is taken. The review shows the piece's fonts under this name before anything is written. [B-824]
+// The one folder a stored piece holds at its top (Red/, _Extras/), or null: such a piece goes into the source
+// under that folder's own name, not wrapped in another named for the download. [B-824]
+function pieceTopFolder(userData, fromUuid) {
+  if (!fromUuid) return null;
+  const tree = path.join(sourcesRoot(userData), fromUuid, 'source');
+  let ents = [];
+  try { ents = fs.readdirSync(tree, { withFileTypes: true }).filter(e => !_isNoisePath(e.name) && e.name !== '.jmt-curation'); } catch { return null; }
+  return ents.length === 1 && ents[0].isDirectory() ? ents[0].name : null;
+}
+// The folders at the top of your source whose every file this piece holds: the piece takes their place (rule 10,
+// one level down). Read from the two file lists. [B-824]
+async function joinReplaces(userData, uuid, fromUuid) {
+  if (!fromUuid) return [];
+  const fhm = require('./soundFontFileHash');
+  const recsOf = (u) => { const m = fhm.readFileHashManifest(fhm.fileHashManifestPath(userData, 'sources', u)); return (m && m.records) || null; };
+  const mine = recsOf(uuid) || ((await ensureSourceManifest(userData, uuid)) || {}).records || [];
+  const arriving = recsOf(fromUuid) || ((await ensureSourceManifest(userData, fromUuid)) || {}).records || [];
+  const arrH = new Set(arriving.filter(r => r && r.fileHash && r.fileHash !== '<empty>').map(r => r.fileHash));
+  const byTop = new Map();
+  const where = new Map();   // hash -> top folders of yours holding it
+  for (const r of mine) {
+    const rel = String(r.relPath || '').replace(/\\/g, '/');
+    if (!r.fileHash || r.fileHash === '<empty>') continue;
+    const top = rel.includes('/') ? rel.split('/')[0] : '';
+    if (!where.has(r.fileHash)) where.set(r.fileHash, new Set());
+    where.get(r.fileHash).add(top);
+    if (!top) continue;
+    if (!byTop.has(top)) byTop.set(top, []);
+    byTop.get(top).push(r.fileHash);
+  }
+  // A file the piece does not bring is still safe when the library holds it anywhere else: another folder of this
+  // source, another source, a font, the pool. Where it lives does not matter; that it lives does.
+  let lib = new Map();
+  try { lib = require('./soundFontContentIndex').libraryHashes(userData, { excludeSourceUuids: [fromUuid] }); } catch {}
+  const safe = (h, top) => arrH.has(h) || [...(where.get(h) || [])].some(t => t !== top)
+    || [...(lib.get(h) || [])].some(w => w !== `src:${uuid}`);
+  // Who wins: the catalog, when it names a font of this folder and a font of the piece as the same font; otherwise
+  // the piece is that folder when it brings at least half of it, not a file or two it happens to share.
+  const sameFont = await _catalogSameFont(userData, uuid, fromUuid, mine, arriving);
+  return [...byTop].filter(([t, hs]) => hs.length && hs.every(h => safe(h, t))
+    && (sameFont.has(t) || hs.filter(h => arrH.has(h)).length * 2 >= hs.length)).map(([t]) => t).sort();
+}
+
+// The top folders of your source holding a font the catalog names as the same font as one in the piece.
+async function _catalogSameFont(userData, uuid, fromUuid, mine, arriving) {
+  const out = new Set();
+  let cat = null;
+  try { cat = require('./fontCatalogue').current(); } catch { return out; }
+  if (!cat || typeof cat.identifyRecords !== 'function') return out;
+  const named = (recs, p) => { try { const r = cat.identifyRecords(recs, p); return r && r.tier === 'fill' && r.font ? `${r.creator.name}\u0000${r.font.name}` : null; } catch { return null; } };
+  const inPiece = new Set();
+  try {
+    const cands = ((await require('./soundFontCandidates').detectCandidates(openSourceAtPath(path.join(sourcesRoot(userData), fromUuid, 'source')))) || {}).candidates || [];
+    for (const c of cands) { const n = named(arriving, c.path || ''); if (n) inPiece.add(n); }
+  } catch {}
+  if (!inPiece.size) return out;
+  for (const e of require('./soundFontEntries').listEntriesBySourceUuid(userData, uuid)) {
+    const cp = String((e.meta && e.meta.candidatePath) || '');
+    if (!cp.includes('/') && !cp) continue;
+    const n = named(mine, cp);
+    if (n && inPiece.has(n)) out.add(cp.split('/')[0]);
+  }
+  return out;
+}
+function planJoinName(userData, uuid, pieceName, fromUuid = null, replaces = []) {
+  const destDir = path.join(sourcesRoot(userData), uuid, 'source');
+  const top = pieceTopFolder(userData, fromUuid);
+  const base = top || String(pieceName || 'piece').replace(/\.zip$/i, '').trim() || 'piece';
+  // A folder this piece replaces is free for it.
+  const taken = (t) => !replaces.includes(t) && (fs.existsSync(path.join(destDir, t)) || fs.existsSync(path.join(destDir, `${t}.zip`)));
+  let name = base;
+  for (let n = 2; taken(name); n++) name = `${base}_${n}`;
+  return name;
+}
+
+// A staged join, applied at Add to Library: the piece already stored on its own (screened, expanded, any
+// export sidecar set aside) goes into the source it joins under the planned name, its receipts are linked
+// there too, and its own source is removed. Until this runs the joined source is untouched. [B-824]
+async function commitStagedJoin({ userData, uuid, fromUuid, as, name, replaces = [], onProgress }) {
+  if (!uuid || !fromUuid || uuid === fromUuid) return { ok: false, error: 'Nothing to join' };
+  const tree = path.join(sourcesRoot(userData), fromUuid, 'source');
+  if (!fs.existsSync(tree)) return { ok: false, error: 'The piece to add is no longer stored' };
+  // A piece holding one top folder goes in as that folder's contents under the planned name. [B-824]
+  const top = pieceTopFolder(userData, fromUuid);
+  // Folders this piece replaces are set aside first; their fonts move into the piece, then they go. If a font
+  // cannot be placed, or a common folder uses one, they come back and nothing is removed. [B-824, rule 10]
+  const destDir = path.join(sourcesRoot(userData), uuid, 'source');
+  const fhm = require('./soundFontFileHash');
+  const before = (fhm.readFileHashManifest(fhm.fileHashManifestPath(userData, 'sources', uuid)) || {}).records || [];
+  const E = require('./soundFontEntries');
+  const under = (p, f) => p === f || String(p).startsWith(`${f}/`);
+  let commonsOn = [];
+  try { commonsOn = require('./soundFontCommon').listCommons(userData).filter(c => c && c.meta && c.meta.sourceUuid === uuid).map(c => String(c.meta.sourceSubPath || '')); } catch {}
+  const aside = [];
+  for (const f of (Array.isArray(replaces) ? replaces : [])) {
+    if (!f || f.includes('/') || f.includes('\\') || f.startsWith('.')) continue;
+    if (commonsOn.some(sp => under(sp, f))) continue;
+    const from = path.join(destDir, f), to = path.join(destDir, `.jmt-replacing-${f}`);
+    try { if (fs.existsSync(from)) { fs.renameSync(from, to); aside.push(f); } } catch {}
+  }
+  const restore = () => { for (const f of aside) { try { fs.renameSync(path.join(destDir, `.jmt-replacing-${f}`), path.join(destDir, f)); } catch {} } };
+  const res = await addToSource({ userData, uuid, members: [{ path: top ? path.join(tree, top) : tree, as, name }], onProgress });
+  if (!res || !res.ok) { restore(); return res || { ok: false, error: 'Could not add it' }; }
+  if (aside.length) {
+    const { segmentCandidateRecords } = require('./soundFontCompare');
+    let cands = [];
+    try { cands = (((await require('./soundFontCandidates').detectCandidates(openSource(userData, uuid))) || {}).candidates || []).map(c => c.path || '').filter(p => under(p, as)); } catch {}
+    try { fs.unlinkSync(fhm.fileHashManifestPath(userData, 'sources', uuid)); } catch {}
+    const after = ((await ensureSourceManifest(userData, uuid)) || {}).records || [];
+    const hashSet = (recs, p) => new Set(segmentCandidateRecords(recs, p).flatMap(g => g.records).filter(r => r.fileHash && r.fileHash !== '<empty>').map(r => r.fileHash));
+    const candSets = cands.map(p => ({ p, h: hashSet(after, p) }));
+    // Files of the source outside the folders being replaced: one of a font's files found there is not lost.
+    const kept = new Set(after.filter(r => !aside.some(f => String(r.relPath || '').replace(/\\/g, '/').startsWith(`.jmt-replacing-${f}/`))).map(r => r.fileHash));
+    const moves = [];
+    let unplaced = false;
+    for (const e of E.listEntriesBySourceUuid(userData, uuid)) {
+      const cp = (e.meta && e.meta.candidatePath) || '';
+      if (!aside.some(f => under(cp, f))) continue;
+      const h = hashSet(before, cp);
+      // The piece's font holding the most of this font's files; what it lacks the font keeps (pooled below).
+      let best = null, bestN = 0;
+      for (const c of candSets) { let n = 0; for (const x of h) if (c.h.has(x)) n++; if (n > bestN) { best = c; bestN = n; } }
+      if (!best) { unplaced = true; break; }
+      moves.push({ name: e.name, to: best.p });
+    }
+    if (unplaced) {
+      restore();
+      try { fs.unlinkSync(fhm.fileHashManifestPath(userData, 'sources', uuid)); } catch {}
+      await ensureSourceManifest(userData, uuid);
+      res.kept = aside.slice();
+    } else {
+      for (const m of moves) {
+        const mp = path.join(E.entriesRoot(userData), m.name, 'meta.json');
+        // Pointed somewhere else, the font's Customized answer is worked out again against its new place.
+        try { const meta = JSON.parse(fs.readFileSync(mp, 'utf8')); meta.candidatePath = m.to; delete meta.customization; fs.writeFileSync(mp, JSON.stringify(meta, null, 2)); } catch {}
+      }
+      for (const f of aside) { try { fs.rmSync(path.join(destDir, `.jmt-replacing-${f}`), { recursive: true, force: true }); } catch {} }
+      res.replacedFolders = aside.slice();
+      res.moved = { fonts: moves };
+      // A file a moved font keeps that the library now holds nowhere else goes to the pool, and the font links to it
+      // there: nothing is lost, and it has a home that is not the folder that went. [B-824]
+      try { const pr = _poolMovedFonts(userData, uuid, moves, candSets); res.pooled = pr.pooled; res.keptOwn = pr.kept; } catch {}
+    }
+  }
+  try {
+    const A = require('./soundFontAttachments');
+    const fm = readSourceMeta(path.join(sourcesRoot(userData), fromUuid)) || {};
+    for (const id of (Array.isArray(fm.attachments) ? fm.attachments : [])) A.linkAttachmentToSources(userData, id, [uuid]);
+  } catch {}
+  try { deleteSource(userData, fromUuid); } catch {}
+  return res;
+}
+
+// THE ARRIVING DOWNLOAD BECOMES THE SOURCE. [B-824, rule 10] `uuid` holds all of each target source (a fuller
+// copy, or the bundle behind several card copies). Every font and common folder built from a target re-points
+// to `uuid`, at the place in it that holds its files; the font's own files, name, picture, demo and tags do not
+// change, they only get this baseline. Source details: what you entered on a target wins, blanks are filled
+// from it; receipts are linked over. Then the targets go.
+// Run at Add to Library only: nothing here happens before the review is confirmed.
+function replaceWithSource({ userData, uuid, targets, candidatePaths }) {
+  return _replace({ userData, uuid, targets, candidatePaths, write: true });
+}
+// The same, read only: where each font and common folder would land. The review shows it before anything moves.
+function planReplace({ userData, uuid, targets }) {
+  return _replace({ userData, uuid, targets, write: false });
+}
+function _replace({ userData, uuid, targets, candidatePaths, write }) {
+  const fhm = require('./soundFontFileHash');
+  const { segmentCandidateRecords } = require('./soundFontCompare');
+  const recsOf = (u) => { const m = fhm.readFileHashManifest(fhm.fileHashManifestPath(userData, 'sources', u)); return (m && m.records) || []; };
+  const arriving = recsOf(uuid);
+  const newMeta = readSourceMeta(path.join(sourcesRoot(userData), uuid));
+  if (!newMeta || !arriving.length) return { ok: false, error: 'The new source is not stored' };
+  const cands = Array.isArray(candidatePaths) && candidatePaths.length ? candidatePaths.map((p) => p || '')
+    : (Array.isArray(newMeta.candidates) && newMeta.candidates.length ? newMeta.candidates : [{ path: '' }]).map((c) => c.path || '');
+  const hashSet = (recs) => new Set(recs.filter((r) => r.fileHash && r.fileHash !== '<empty>').map((r) => r.fileHash));
+  const candSets = cands.map((p) => ({ p, h: hashSet(segmentCandidateRecords(arriving, p).flatMap((g) => g.records)) }));
+  // The candidate here that holds the most of a font's files (all of them, when this is a fuller copy).
+  const placeFor = (h) => {
+    let best = null, bestN = 0;
+    for (const c of candSets) { let n = 0; for (const x of h) if (c.h.has(x)) n++; if (n > bestN || (n === bestN && best && c.h.size < best.h.size)) { best = c; bestN = n; } }
+    return best && bestN ? best.p : null;
+  };
+  const E = require('./soundFontEntries');
+  const C = require('./soundFontCommon');
+  const moved = { fonts: [], commons: [], unplaced: [] };
+  const KEEP = ['vendor', 'vendorWebsite', 'linkUrl', 'downloadUrl', 'purchaseDate', 'acquisitionDate', 'purchased', 'userNotes', 'bundleName', 'picture'];
+  const fill = {};
+  const attachments = new Set(Array.isArray(newMeta.attachments) ? newMeta.attachments : []);
+  for (const t of targets || []) {
+    if (!t || t === uuid) continue;
+    const tm = readSourceMeta(path.join(sourcesRoot(userData), t)) || {};
+    const trecs = recsOf(t);
+    for (const k of KEEP) if (tm[k] != null && tm[k] !== '' && fill[k] == null) fill[k] = tm[k];
+    for (const id of (Array.isArray(tm.attachments) ? tm.attachments : [])) attachments.add(id);
+    for (const e of E.listEntriesBySourceUuid(userData, t)) {
+      const h = hashSet(segmentCandidateRecords(trecs, e.meta.candidatePath || '').flatMap((g) => g.records));
+      const p = placeFor(h);
+      if (p == null) { moved.unplaced.push(e.name); continue; }
+      if (write) {
+        const mp = path.join(E.entriesRoot(userData), e.name, 'meta.json');
+        const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+        m.sourceUuid = uuid; m.candidatePath = p;
+        delete m.customization;   // re-pointed: Customized is worked out again against the new place
+        fs.writeFileSync(mp, JSON.stringify(m, null, 2));
+      }
+      moved.fonts.push({ name: e.name, from: e.meta.candidatePath || '', to: p });
+    }
+    for (const c of C.listCommons(userData).filter((x) => x && x.meta && x.meta.sourceUuid === t)) {
+      const sub = String(c.meta.sourceSubPath || '');
+      const inside = trecs.filter((r) => { const rel = String(r.relPath).replace(/\\/g, '/'); return !sub || rel === sub || rel.startsWith(sub + '/'); });
+      // Where the same files sit in the arriving tree: the prefix in front of the first one found.
+      let to = null;
+      for (const r of inside) {
+        const rel = String(r.relPath).replace(/\\/g, '/');
+        const tail = sub ? rel.slice(sub.length + 1) : rel;
+        const hit = arriving.find((a) => a.fileHash === r.fileHash && String(a.relPath).replace(/\\/g, '/').endsWith(tail));
+        if (hit) { const ar = String(hit.relPath).replace(/\\/g, '/'); to = ar.slice(0, ar.length - tail.length).replace(/\/$/, ''); break; }
+      }
+      if (to == null) { moved.unplaced.push(c.meta.name); continue; }
+      if (write) {
+        const mp = path.join(C.commonRoot(userData), c.uuid, 'meta.json');
+        const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+        m.sourceUuid = uuid; m.sourceSubPath = to;
+        fs.writeFileSync(mp, JSON.stringify(m, null, 2));
+      }
+      moved.commons.push({ name: c.meta.name, from: sub, to });
+    }
+  }
+  // A target that still has something on it is kept: nothing is left pointing at a source that is gone.
+  if (moved.unplaced.length) return { ok: false, error: `Could not place ${moved.unplaced.join(', ')} in the new source`, moved };
+  if (!write) return { ok: true, moved };
+  const updates = {};
+  // Yours wins: a detail entered on a target is kept over the download's; the download fills only what you left blank.
+  for (const [k, v] of Object.entries(fill)) updates[k] = v;
+  if (attachments.size) updates.attachments = [...attachments];
+  if (Object.keys(updates).length) updateSourceMeta(userData, uuid, updates);
+  const removed = [];
+  for (const t of targets || []) {
+    if (!t || t === uuid) continue;
+    if (require('./soundFontEntries').listEntriesBySourceUuid(userData, t).length) continue;
+    try { deleteSource(userData, t); removed.push(t); } catch {}
+  }
+  return { ok: true, moved, removed };
+}
+
+function _poolMovedFonts(userData, uuid, moves, candSets) {
+  const CI = require('./soundFontContentIndex');
+  const E = require('./soundFontEntries');
+  const fh = require('./soundFontFileHash');
+  let pooled = 0, kept = 0;   // kept: sounds a moved font has beyond its new place; pooled: those given a pool home
+  let lib = null, index = null;
+  for (const m of moves) {
+    const dir = path.join(E.entriesRoot(userData), m.name);
+    const inPlace = (candSets.find(c => c.p === m.to) || { h: new Set() }).h;
+    const walk = (d) => { let out = []; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) out = out.concat(walk(p)); else if (e.isFile() && e.name !== 'meta.json' && !e.name.startsWith('.')) out.push(p); } return out; };
+    for (const f of walk(dir)) {
+      let h = null; try { h = fh.hashFile(f); } catch { continue; }
+      if (!h || inPlace.has(h)) continue;
+      kept++;
+      if (!lib) lib = CI.libraryHashes(userData);
+      // Held anywhere but this font (another source, another font, the pool): it already has a home.
+      if (!index) index = CI.buildIndex(userData);
+      if (CI.findExisting(index, h, { notUnder: dir })) continue;
+      const home = CI.storeInPool({ index, srcAbs: f, preferredName: path.basename(f), knownHash: h, notUnder: dir });
+      if (home && home.ok && home.stored) {
+        try { const tmp = `${f}.pool-tmp`; fs.linkSync(home.absPath, tmp); fs.renameSync(tmp, f); pooled++; } catch {}
+      }
+    }
+  }
+  return { pooled, kept };
+}
+
+// The receipts linked to one source, linked to another too: a review of a source you hold keeps what this
+// import brought (a page saved as PDF while downloading) before its own copy goes. [B-824, rule 11]
+function carryReceipts({ userData, fromUuid, toUuid }) {
+  if (!fromUuid || !toUuid || fromUuid === toUuid) return { ok: true, linked: 0 };
+  const A = require('./soundFontAttachments');
+  const fm = readSourceMeta(path.join(sourcesRoot(userData), fromUuid)) || {};
+  let linked = 0;
+  for (const id of (Array.isArray(fm.attachments) ? fm.attachments : [])) {
+    try { const r = A.linkAttachmentToSources(userData, id, [toUuid]); linked += (r && r.linked) || 0; } catch {}
+  }
+  return { ok: true, linked };
+}
+
 module.exports = {
+  carryReceipts,
+  addToSource,
+  replaceWithSource,
+  planReplace,
+  planJoinName,
+  pieceTopFolder,
+  joinReplaces,
+  commitStagedJoin,
   sourceDisplayName,
   sourcesRoot,
   ensureSourcesRoot,

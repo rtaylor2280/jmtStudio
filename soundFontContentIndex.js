@@ -511,7 +511,8 @@ function ingestFile({ index, srcAbs, destAbs, allowLink = true }) {
 // content was already held.
 // `knownHash` lets a caller that has already read the bytes skip the hash here. It is only safe
 // because the caller passes the path it hashed, so the digest and the bytes come from one read.
-function storeInPool({ index, srcAbs, preferredName, knownHash }) {
+// `notUnder`: a folder whose own copy does not count as already held (a font moving its file into the pool).
+function storeInPool({ index, srcAbs, preferredName, knownHash, notUnder = null }) {
   if (!srcAbs) return { ok: false, error: 'Missing srcAbs' };
   let size = 0;
   try {
@@ -529,7 +530,7 @@ function storeInPool({ index, srcAbs, preferredName, knownHash }) {
   const userData = index && index.userData;
   if (!userData) return { ok: false, error: 'Index has no userData' };
 
-  const existing = findExisting(index, h);
+  const existing = findExisting(index, h, { notUnder });
   if (existing) {
     return { ok: true, absPath: existing, hash: h, name: path.basename(existing), stored: false };
   }

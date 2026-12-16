@@ -93,7 +93,20 @@ const VOICE = Array.from({ length: 20 }, (_, i) => `v${i}`);
   check('both import doors pass besideOf', (main.match(/besideOf: besideOf \|\| null \}\);/g) || []).length === 2);
   check('the dialog: kept = alias, import anyway = beside one matched common',
     /const onCancel = \(\) => \{ cleanup\(\); _recordAlias\(\); resolve\(\); \};/.test(html)
-    && /if \(_one && _one\.uuid\) await _sfImportCommon\(mode, false, _again, linkUrl, _one\.uuid\);/.test(html));
+    && /const onAdd = async \(\) => \{ cleanup\(\); await _sfImportCommon\(mode, false, _again, linkUrl, _one\.uuid, false, presetName\); resolve\(\); \};/.test(html));
+  // [B-824] The same rule as a font: a close match leads with Add as a version; the same archive is copied
+  // from the source already held (one common: Duplicate from source; several: the source opens; none: built
+  // from the held source), never brought in as a second source.
+  check('a close match leads with Add as a version, on the version dialog',
+    /if \(res\.sameContent && _one\) \{/.test(html) && /addBtn\.className = 'modal-btn-primary';\s*newBtn\.style\.display = 'none';/.test(html));
+  check('the same archive: Add a copy you can customize, from the held source',
+    /if \(_one && _one\.uuid\) await _sfDuplicateCommon\(_one\.uuid, 'source'\);\s*else if \(_matched\.length > 1 && res\.sourceUuid\) await _sfOpenSourceDetail\(res\.sourceUuid\);\s*else await _sfImportCommon\(mode, false, _again, linkUrl, null, true, presetName\);/.test(html)
+    && /askOnDuplicate: !forceNewSource && !besideOf && !reuseSource/.test(html));
+  // The voicepack catalog's Import is the same door: download, then this import with the catalog's name.
+  check('the voicepack catalog imports through the same door',
+    /res = await window\.electronAPI\.voicepackDownload\(\{ id: entryId \}\);/.test(html)
+    && /await _sfImportCommon\('zip', false, res\.filePath, res\.zipUrl \|\| null, null, false, res\.name \|\| null\);/.test(html)
+    && !/electronAPI\.voicepackInstall\(/.test(html));
   check('the config check covers common folders, one edit per preset with fonts',
     /rows\.push\(\{ kind: 'common', lc, d, owners, count \}\);/.test(html) && /_fontEdits = _sfFontListEdits\(editor\.getValue\(\), fontTo, commonTo\);/.test(html)
     && /forgetCommonAlias\(\{ uuid: e\.uuid, alias: p\.row\.d \}\)/.test(html));

@@ -100,8 +100,11 @@ const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
 const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
 check('card import: split before the label, flag on the row',
   /libraryHashes\(userData\)/.test(bulk) && /compare\.applyLibrarySplit\(m, _owned, \{ sourceName: \(u\) => soundFontSources\.sourceDisplayName\(userData, u\) \}\);\s*const label/.test(bulk) && /ownedElsewhere: !!\(m\.missingSplit/.test(bulk));
+// [B-824] The single import's match moved into importPlan.js, shared by the review and the import decision.
+const plan = fs.readFileSync(path.join(ROOT, 'importPlan.js'), 'utf8');
 check('single import: split excludes its own source, flag on the result',
-  /libraryHashes\(ud, \{ excludeSourceUuids: \[uuid\] \}\)/.test(main) && /compare\.applyLibrarySplit\(m, owned, \{ sourceName: \(u\) => soundFontSources\.sourceDisplayName\(ud, u\) \}\);/.test(main) && /_elsewhere = !!\(m\.missingSplit/.test(main) && /ownedElsewhere: _elsewhere/.test(main));
+  /libraryHashes\(userData, \{ excludeSourceUuids: \[uuid\] \}\)/.test(plan) && /compare\.applyLibrarySplit\(m, owned, \{ sourceName: \(u\) => S\.sourceDisplayName\(userData, u\) \}\);/.test(plan) && /_elsewhere = !!\(m\.missingSplit/.test(plan) && /ownedElsewhere: _elsewhere/.test(plan)
+  && /require\('\.\/importPlan'\)\.matchCandidates\(/.test(main));
 check('both reviews leave the owned-elsewhere sentence as it is',
   /if \(m\.fullyOwned && !m\.ownedElsewhere && m\.matchName/.test(html) && /if \(m\.fullyOwned && !m\.ownedElsewhere\) _txt \+= m\.libHasMore/.test(html)
   && /note\.textContent = \(hit\.fullyOwned && !hit\.ownedElsewhere && hit\.matchName/.test(html));

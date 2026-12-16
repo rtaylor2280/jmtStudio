@@ -3464,6 +3464,13 @@
   .sf-merge-row-rename input { background: var(--c-bg-inset); border: 1px solid var(--c-border-strong); border-radius: 3px; padding: 2px 6px; color: var(--c-text); font-size: 0.7rem; flex: 1; min-width: 0; font-family: inherit; }
   .sf-merge-row-rename input:focus { border-color: var(--jmt-blue); outline: none; }
   .sf-import-review-section { margin-bottom: 16px; }
+  /* [B-824] Source details when an import merges into a source you have: what fills a blank, and a choice
+     where yours and this download differ. */
+  .sf-details-merge { margin: 0 0 12px 0; padding: 10px 12px; border: 1px solid var(--c-border); border-radius: 6px; }
+  .sf-details-merge h4 { font-size: 0.8rem; margin: 0 0 6px 0; font-weight: 600; color: var(--c-text); }
+  .sf-details-merge .sf-merge-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 6px 0; font-size: 0.78rem; }
+  .sf-details-merge .sf-merge-label { min-width: 110px; color: var(--c-text-sub); }
+  .sf-details-merge label { display: inline-flex; gap: 6px; align-items: baseline; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
   .sf-import-review-section h3 { font-size: 0.85rem; color: var(--c-text); margin: 0 0 10px 0; font-weight: 600; }
   .sf-import-review-source-path { font-size: 0.7rem; color: var(--c-text-dim); margin-bottom: 10px; word-break: break-all; font-family: monospace; }
   .sf-review-vendor-info { font-size: 0.7rem; color: var(--c-text-dim); margin-top: 4px; min-height: 1em; }
@@ -3784,7 +3791,7 @@
 
   .sf-import-btn-row { display: flex; gap: 8px; justify-content: flex-end; flex-shrink: 0; }
   .sf-dup-btn-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
-  .sf-dup-btn-stack button { width: 100%; padding: 8px 14px; font-size: 0.85rem; }
+  .sf-dup-btn-stack button { width: 100%; padding: 8px 14px; font-size: 0.85rem; white-space: normal; overflow-wrap: anywhere; }
   /* [B-363] The matched-fonts list in "already in your library". Follows the
      in-modal list convention (.sd-exec-warn-list, .br-fail-list): no marker,
      no indent, dimmed. Scrolls rather than growing the modal past the screen
@@ -6733,6 +6740,7 @@
         <h3>Sound fonts found <span class="sf-review-cand-count" id="sf-review-cand-count"></span></h3>
         <p class="sf-import-hint" id="sf-review-cand-hint">Pick which fonts to add to your library. Names must use letters, numbers, underscores, or hyphens.</p>
         <p class="sf-import-hint" id="sf-review-dup-hint" style="display:none;color:var(--c-success-text)"></p>
+        <div id="sf-review-details-merge" class="sf-details-merge" style="display:none"></div>
         <div class="sd-exec-warn" id="sf-review-refused" style="display:none"></div>
         <p class="sf-import-hint sf-bundle-followup" id="sf-bundle-followup" style="display:none">This is a bundle with several fonts inside. You don't have to import them all now. The source stays in your library, so you can come back and add the rest later.</p>
         <div class="sf-import-checkbox-row" id="sf-bundle-prepend-row" style="display:none;margin-bottom:10px;flex-wrap:wrap;row-gap:6px">
@@ -8031,19 +8039,6 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="modal-sf-duplicate-source">
-  <div class="modal">
-    <h2>Source already imported</h2>
-    <p>You've already imported this exact source. The contents match a source you have on file as <strong id="sf-dup-source-name">…</strong>.</p>
-    <p>What would you like to do?</p>
-    <div class="sf-dup-btn-stack">
-      <button class="modal-btn-primary" id="sf-dup-keep">Open existing</button>
-      <button class="modal-btn-cancel"  id="sf-dup-reimport">Re-import as a new source</button>
-      <button class="modal-btn-cancel"  id="sf-dup-cancel">Cancel</button>
-    </div>
-  </div>
-</div>
-
 <!-- ── [B-363] Every font in this source is already in the library ──────────
      The SOURCE did not match (that case is handled one dialog up, by
      #modal-sf-duplicate-source) but every font inside it does, by content.
@@ -8056,6 +8051,8 @@
      import here, and a user could fill all of it in before finding out.
      (Settled 2026-09-14: "if there's nothing to import at all... then it
      shouldn't even get to the import screen.") -->
+<!-- [B-824] THE ONE "ALREADY IN YOUR LIBRARY" DIALOG, for a source, fonts and common folders alike: the title and
+     body say which, the three choices are the same everywhere (_sfAlreadyText fills it). -->
 <div class="modal-overlay" id="modal-sf-duplicate-font">
   <div class="modal">
     <h2 id="sf-dupfont-title">Font already in your library</h2>
@@ -8063,7 +8060,7 @@
     <p>What would you like to do?</p>
     <div class="sf-dup-btn-stack">
       <button class="modal-btn-primary" id="sf-dupfont-open">Open existing</button>
-      <button class="modal-btn-cancel"  id="sf-dupfont-import">Import anyway under a new name</button>
+      <button class="modal-btn-cancel"  id="sf-dupfont-import">Add a copy you can customize</button>
       <button class="modal-btn-cancel"  id="sf-dupfont-cancel">Cancel</button>
     </div>
   </div>
@@ -8073,12 +8070,13 @@
      same choice the duplicate-source dialog gives an identical folder. -->
 <div class="modal-overlay" id="modal-sf-version-offer">
   <div class="modal">
-    <h2>A version of a font you have</h2>
+    <h2 id="sf-verof-title">A version of a font you have</h2>
     <p id="sf-verof-body">…</p>
     <p>What would you like to do?</p>
     <div class="sf-dup-btn-stack">
+      <button class="modal-btn-primary" id="sf-verof-new">Add to the same source as its own font</button>
       <button class="modal-btn-primary" id="sf-verof-add">Add as a version</button>
-      <button class="modal-btn-cancel"  id="sf-verof-new">Import as a new source</button>
+      <button class="modal-btn-cancel"  id="sf-verof-open">Open existing</button>
       <button class="modal-btn-cancel"  id="sf-verof-cancel">Cancel</button>
     </div>
   </div>
@@ -18163,7 +18161,8 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       // Tracks alone are still something to import, so the button cannot be dead
       // just because no font is checked.
       els.guidedImportBtn.disabled = n === 0 && !(_guidedTracksCb && _guidedTracksCb.checked)
-        && !_guidedCommonRows.some(r => r.cb.checked && !r.cb.disabled);   // [B-351]
+        && !_guidedCommonRows.some(r => r.cb.checked && !r.cb.disabled)   // [B-351]
+        && !guidedRows.some(r => r.attachSel && String(r.attachSel.value).startsWith('lib:'));   // sounds going into your source [B-824]
     }
   };
 
@@ -18383,7 +18382,9 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       +     `<input type="text" class="g-name" maxlength="80" value="${srcName}">`
       +     `<button type="button" class="sf-url-input-clear g-name-clear" title="Clear name" tabindex="-1">&#10005;</button>`
       +   `</div>`
-      +   (src._bundle
+      +   (src._joinSource
+            ? `<div class="g-path" title="${escapeHtml(src.relPath || src.absPath || '')}">${escapeHtml(`${src.relPath || src.rawName || ''}: joins ${src._joinSource.name}, already in your library`)}</div>`
+            : src._bundle
             ? `<div class="g-path" title="${escapeHtml(src._bundle.pieces.join(', '))}">${escapeHtml(`Put back together from ${src._bundle.pieces.length} pieces: ${src._bundle.pieces.join(', ')}`)}</div>`
             : `<div class="g-path" title="${escapeHtml(src.relPath || src.absPath || '')}">${escapeHtml(src.relPath || src.rawName || '')}</div>`)
       + `</div>`
@@ -19227,12 +19228,21 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         // An exact-archive duplicate has no `_match` — analyze knew it was owned
         // from the hash alone and never ran the content comparison. It still needs
         // to say so on the row, because it is now shown like everything else.
-        if (!m && !src._duplicate && !src._sameInBatch && !_noFont) return;
+        // It holds all of a source you have, and more: it takes that source's place. [B-824, rule 10]
+        const _rn = src._replacesNames || [];
+        const _repl = _rn.length ? `Merges with your source ${_rn.length === 1 ? _rn[0] : _rn.slice(0, -1).join(', ') + ' and ' + _rn[_rn.length - 1]}; your fonts carry over unchanged.` : '';
+        if (!m && !src._duplicate && !src._sameInBatch && !_noFont && !_repl) return;
         let note = row.el.querySelector('.g-dup-note');
         if (!note) {
           note = document.createElement('div');
           note.className = 'g-dup-note';
           row.el.querySelector('.g-name-wrap')?.appendChild(note);
+        }
+        if (_repl && !(src._sameInBatch && src._sameInBatch.keeps === false)) {
+          note.textContent = _repl + (src._sameInBatch ? ` Same font as ${src._sameInBatch.label} in this import; this one is more complete.` : '');
+          note.classList.add('have-it');
+          note.classList.remove('variant');
+          return;
         }
         // [B-296] CHECKED BEFORE EVERY OTHER NOTE, by the same "most useful statement
         // wins" rule the B-314 comment below sets out. The others describe a row the user
@@ -19253,6 +19263,9 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
           note.textContent = _wc
             ? `${_wc} .wav file${_wc === 1 ? '' : 's'}, but no sound font.`
             : 'No sound font in this archive.';
+          // Every sound in it is already in a source of yours. [B-824, step 7]
+          const _allIn = src._looseHeld && src._looseHeld.allIn;
+          if (_allIn) note.textContent += ` Already in your library, in ${_allIn.name}.`;
           if (row.checkbox) {
             // Disabled, not merely unchecked — the same reasoning as the exact-archive
             // duplicate below. There is nothing to import, so a box that can be ticked
@@ -19276,6 +19289,24 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
             sel.value = def >= 0 ? String(def) : '';
             row.attachSel = sel;
             note.after(sel);
+            // Your sources too: a source cannot stand without a font, so sounds with no font of their own join one.
+            // The one already holding most of them is picked, unless this import has a place for them or it holds
+            // them all. [B-824, step 7]
+            window.electronAPI.listSources().then((sr) => {
+              if (!sr || !sr.ok || !Array.isArray(sr.sources) || !sr.sources.length) return;
+              const grp = document.createElement('optgroup');
+              grp.label = 'Your library';
+              const lbl = (x) => (x.meta && (x.meta.bundleName || x.meta.originalName)) || x.uuid;
+              for (const x of sr.sources.slice().sort((a, b) => lbl(a).localeCompare(lbl(b)))) {
+                const o = document.createElement('option');
+                o.value = `lib:${x.uuid}`; o.textContent = `Add it to ${lbl(x)}`; o.dataset.name = lbl(x);
+                grp.appendChild(o);
+              }
+              sel.appendChild(grp);
+              const first = src._looseHeld && src._looseHeld.first;
+              if (def < 0 && first && !_allIn && !sel.dataset.touched) { sel.value = `lib:${first.uuid}`; _updateGuidedCount(); }
+            }).catch(() => {});
+            sel.addEventListener('change', () => { sel.dataset.touched = 'true'; _updateGuidedCount(); });
           }
           note.classList.add('have-it');
           note.classList.remove('variant');
@@ -19397,10 +19428,10 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         note.classList.toggle('have-it', !!m.fullyOwned);
         // [B-728] THE SAME FONT, NOT IDENTICAL: the card's copy can replace the font it matched, or
         // come in beside it as a version. Offered only when that font is not customized (its files
-        // are still in its source), and Replace is the default, as quick import does. A folder only:
-        // the import brings a zip in as a source of its own.
-        if (!m.identical && m.matchName && (m.verdict === 'have_it' || m.verdict === 'version')
-            && src.absPath && !/\.zip$/i.test(src.absPath)) {
+        // are still in its source), and Replace is the default, as quick import does. A zip is read
+        // from the copy analyze staged. Not on a row that replaces a whole source.
+        if (!m.identical && m.matchName && (m.verdict === 'have_it' || m.verdict === 'version') && !src._joinSource
+            && !(src._replaces && src._replaces.length) && src.absPath) {
           const _for = m.matchName;
           window.electronAPI.entryCustomization({ name: _for }).then((c) => {
             if (!c || !c.known || c.customized || row.replaceSel) return;
@@ -19413,7 +19444,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
               o.value = v; o.textContent = t;
               sel.appendChild(o);
             }
-            sel.value = 'replace';
+            sel.value = /\.zip$/i.test(src.absPath) ? 'version' : 'replace';
             sel.addEventListener('change', () => { row.el.dataset.touched = 'true'; });
             row.replaceSel = sel;
             note.textContent = note.textContent.replace(' Ticked, it comes in as a version beside it.', '');
@@ -19472,13 +19503,13 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     } else {
       _summaryHtml = `Reviewing <strong>${_gFonts}</strong> font${_gFonts === 1 ? '' : 's'}. Skipped items are unchecked. `
         + `Check or uncheck any, fix names or creators, preview the sound, then <strong>Import</strong>. `
-        + `Each becomes its own source.`
+        + `New fonts become sources of their own; a font you already have comes in beside it.`
         // Said HERE as well as on the row, because the row is only found by scrolling to
         // it. The count the user checks against the button is the one in this sentence.
         + (_gNoFont
             ? ` <strong>${_gNoFont}</strong> archive${_gNoFont === 1 ? '' : 's'} `
-              + `${_gNoFont === 1 ? 'has' : 'have'} no sound font inside and cannot be imported; `
-              + `${_gNoFont === 1 ? 'it is' : 'they are'} listed below.`
+              + `${_gNoFont === 1 ? 'has' : 'have'} no sound font inside; `
+              + `add ${_gNoFont === 1 ? 'it' : 'them'} to one of your sources below, or leave ${_gNoFont === 1 ? 'it' : 'them'} out.`
             : '')
         + (_tracksIncluded
             ? ` Shared tracks from this card are included, <button type="button" id="sf-guided-tracks-jump" class="g-tracks-jump">listed below the fonts</button>.`
@@ -19671,6 +19702,9 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       const s = plan.sources[r.idx];
       if (!s) continue;
       if (r.extrasFor != null) s._extrasTo = _byIdx[r.extrasFor];   // where an extras pack goes by default [B-824]
+      if (r.looseHeld) s._looseHeld = r.looseHeld;                   // your sources holding its sounds [B-824]
+      if (r.joinSource) s._joinSource = r.joinSource;                // a piece of a bundle already in the library [B-824]
+      if (r.replaces) { s._replaces = r.replaces.map(x => x.uuid); s._replacesNames = r.replaces.map(x => x.name); }   // a fuller copy of a source you have [B-824]
       // A duplicate has no _prepared (it is not going to be committed), but the
       // analyze pass still WROTE a zip for it before it could know that. Keep
       // that uuid on _staged so closeModal can discard it; without it the zip
@@ -19938,8 +19972,8 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         `<code>${escapeHtml(plan._displayRoot || plan.rootDir)}</code>.`
         + (_emptyCount
             ? ` <span class="sf-review-empty-note">${_emptyCount} `
-              + `archive${_emptyCount === 1 ? '' : 's'} with no sound font in ${_emptyCount === 1 ? 'it' : 'them'} `
-              + `will be skipped.</span>`
+              + `archive${_emptyCount === 1 ? '' : 's'} with no sound font in ${_emptyCount === 1 ? 'it' : 'them'}: `
+              + `Review Import can add ${_emptyCount === 1 ? 'it' : 'them'} to one of your sources; Quick import skips ${_emptyCount === 1 ? 'it' : 'them'}.</span>`
             : '');
       // BOTH TIERS, deduped ([B-214]). `execFiles` is what the scan saw by NAME,
       // known before any import. `_blocked` is what the prepare found by reading the
@@ -19987,7 +20021,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         // breakdown has to agree with it or the two lines contradict each other on the
         // same screen.
         rows.push(['New sound fonts', Math.max(0, st.new - _emptyCount)]);
-        if (_emptyCount) rows.push(['No sound font inside (skipped)', _emptyCount, false, true]);
+        if (_emptyCount) rows.push(['No sound font inside', _emptyCount, false, true]);
         const _notFonts = _guidedNotFonts();
         if (_notFonts.length) rows.push([`Not a Proffie font (skipped)${_notFonts.length <= 3 ? `: ${_notFonts.join(', ')}` : ''}`, _notFonts.length, false, true]);
         // [B-314] Its own line. Folding it into "already in your library" would state
@@ -20677,6 +20711,8 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
             metricStr = `${Math.floor(data.sub.percent || 0)}%${data.sub.savedBytes ? ` · trimming ${_fmtBytes(data.sub.savedBytes)} of duplicates` : ''}`;
           } else if (data.sub.bytes != null && data.sub.totalBytes && data.sub.percent != null) {
             metricStr = `${_fmtBytes(data.sub.bytes)} / ${_fmtBytes(data.sub.totalBytes)} (${Math.floor(data.sub.percent)}%)`;
+          } else if (data.sub.fileCount != null && data.sub.totalFiles) {
+            metricStr = `${data.sub.fileCount.toLocaleString()} / ${data.sub.totalFiles.toLocaleString()} files (${Math.floor(data.sub.percent != null ? data.sub.percent : (data.sub.fileCount / data.sub.totalFiles) * 100)}%)`;
           } else if (data.sub.fileCount != null && data.sub.totalBytes != null) {
             const filesPart = `${data.sub.fileCount} file${data.sub.fileCount === 1 ? '' : 's'}`;
             metricStr = `${filesPart} · ${_fmtBytes(data.sub.totalBytes)}`;
@@ -20727,7 +20763,9 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         const verbs = { hashing: 'Inspecting', copying: 'Copying', expanding: 'Unpacking', deduping: 'Optimizing', checking: 'Cataloging' };
         const verb = verbs[data.sub.stage] || 'Importing';
         const metric = (data.sub.bytes != null && data.sub.totalBytes)
-          ? ` · ${_fmtB(data.sub.bytes)} / ${_fmtB(data.sub.totalBytes)}` : '';
+          ? ` · ${_fmtB(data.sub.bytes)} / ${_fmtB(data.sub.totalBytes)}`
+          : (data.sub.fileCount != null && data.sub.totalFiles)
+            ? ` · ${data.sub.fileCount.toLocaleString()} / ${data.sub.totalFiles.toLocaleString()} files` : '';
         setProgLabel(els.progLabel, `${verb} common folder `, data.label || '', metric);
       } else if (data.stage === 'tracks-start') {
         // Tracks are copied AFTER every font source, so on a mixed card the bar is
@@ -20807,10 +20845,14 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       const _besideFonts = _beside.reduce((n, imp) => n + (imp.entries || []).filter(e => e && e.ok).length, 0);
       // [B-728] A font whose files the card's copy replaced is neither a new source nor a new font.
       const _replaced = sum.imported.filter(imp => imp && imp.replaced);
-      const _newSources = sourceCount - _beside.length - _replaced.length;
-      const _newFonts = fontCount - _besideFonts - _replaced.length;
+      // [B-824] A download that took the place of a source you had: its new fonts are counted with it.
+      const _took = sum.imported.filter(imp => imp && imp.replacedSources);
+      const _tookFonts = _took.reduce((n, imp) => n + (imp.entries || []).filter(e => e && e.ok).length, 0);
+      const _loose = sum.imported.filter(imp => imp && imp.joinedLoose);   // sounds added to a source of yours [B-824]
+      const _newSources = sourceCount - _beside.length - _replaced.length - _took.length - _loose.length;
+      const _newFonts = fontCount - _besideFonts - _replaced.length - _tookFonts;
       const _parts = [];
-      if (_newSources > 0 || (!_beside.length && !_replaced.length)) {
+      if (_newSources > 0 || (!_beside.length && !_replaced.length && !_took.length && !_loose.length)) {
         let t = `<strong>${_newSources}</strong> source${_newSources === 1 ? '' : 's'} imported`;
         if (_newFonts !== _newSources) t += ` (<strong>${_newFonts}</strong> font${_newFonts === 1 ? '' : 's'})`;
         _parts.push(t);
@@ -20824,6 +20866,13 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         _parts.push(_replaced.length === 1
           ? `<strong>${escapeHtml(_replaced[0].replaced)}</strong> replaced by the card's copy`
           : `<strong>${_replaced.length}</strong> fonts replaced by the card's copies`);
+      }
+      for (const imp of _loose) _parts.push(`<strong>${escapeHtml(imp.src)}</strong> added to ${escapeHtml(imp.joinedLoose)}`);
+      for (const imp of _took) {
+        const moved = (imp.replacedSources.fonts || []).length;
+        const added = (imp.entries || []).filter(e => e && e.ok).length;
+        _parts.push(`<strong>${escapeHtml(imp.src)}</strong> merged with your source (${moved} of your font${moved === 1 ? '' : 's'}`
+          + (added ? `, ${added} new` : '') + ')');
       }
       text += _parts.join(', ');
     }
@@ -21136,7 +21185,8 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     const _pickedCommons = _guidedCommonRows
       .filter(r => r.cb.checked && !r.cb.disabled)
       .map(r => ({ absPath: r.absPath, name: (r.nameInput.value || '').trim() || r.name }));
-    if (!chosen.length && !_keepTracks && !_pickedCommons.length) return;
+    const _anyLooseJoin = guidedRows.some(r => r.attachSel && String(r.attachSel.value).startsWith('lib:'));
+    if (!chosen.length && !_keepTracks && !_pickedCommons.length && !_anyLooseJoin) return;
     // Shared tags (chip list) from the static bottom tag bar — applied to every
     // font in this batch. Include a tag still typed but not yet committed to a chip.
     const _pendingTag = (document.getElementById('sf-bulk-guided-tags')?.value || '').trim();
@@ -21147,8 +21197,14 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     // source/entry meta, falling back to auto-detect for anything left blank.
     // Extras packs the review attached to a font or bundle travel inside that source. [B-824]
     const _attachFor = new Map();
+    const _looseJoins = [];   // sounds with no font, going into a source of yours [B-824, step 7]
     for (const r of guidedRows) {
       if (!r.attachSel || r.attachSel.value === '') continue;
+      if (r.attachSel.value.startsWith('lib:')) {
+        const o = r.attachSel.selectedOptions && r.attachSel.selectedOptions[0];
+        _looseJoins.push({ ...r.src, _looseJoin: true, _joinSource: { uuid: r.attachSel.value.slice(4), name: (o && o.dataset.name) || '' } });
+        continue;
+      }
       const target = guidedRows[Number(r.attachSel.value)] && guidedRows[Number(r.attachSel.value)].src;
       if (target) _attachFor.set(target, [...(_attachFor.get(target) || []), r.src.absPath]);
     }
@@ -21178,6 +21234,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       // [B-728] The row's choice; no choice shown leaves it to the import's own rule.
       _replaceMatch: r.replaceSel ? r.replaceSel.value === 'replace' : undefined,
     }));
+    sources.push(..._looseJoins);
     _guidedCaptureClose();
     if (enrichUnsub) { try { enrichUnsub(); } catch {} enrichUnsub = null; }
     try { window.electronAPI.bulkImportEnrichCancel?.(); } catch {}
@@ -34731,7 +34788,8 @@ require(['vs/editor/editor.main'], function () {
       // the page it came from.
       // `besideOf`: the uuid of the common this pack matched, when the user imports it anyway. It comes
       // in as a version of that common, on that common's source, not as a source of its own. [B-643]
-      const _sfImportCommon = async (mode, forceNewSource = false, givenPath = null, linkUrl = null, besideOf = null) => {
+      // `presetName`: a name already chosen (the voicepack catalog's), so no name is asked. [B-824]
+      const _sfImportCommon = async (mode, forceNewSource = false, givenPath = null, linkUrl = null, besideOf = null, reuseSource = false, presetName = null) => {
         let pick;
         if (givenPath) pick = { ok: true, filePath: givenPath };
         else {
@@ -34739,6 +34797,16 @@ require(['vs/editor/editor.main'], function () {
           catch (err) { promptError('Could not open picker', err && err.message || err); return; }
         }
         if (!pick || !pick.ok) return;
+        // WHAT IT IS DECIDES WHERE IT GOES, NOT THE DOOR. [B-824, rule 1] A pick holding sound fonts goes to the font
+        // import, whose review lists its fonts and any common folders together; a pure voicepack stays here.
+        if (!besideOf && !reuseSource) {
+          let _fp = null;
+          try { _fp = await window.electronAPI.fontsInPick({ path: pick.filePath }); } catch {}
+          if (_fp && _fp.ok && _fp.fonts > 0 && window._sfImportSourceFromPath) {
+            await window._sfImportSourceFromPath(pick.filePath);
+            return;
+          }
+        }
         // A ZIP OF ZIPS IS REFUSED here, before the name prompt and before the scan, which on a
         // package of packages opens every inner zip. One zip of plain folders holding several
         // <Pack>/common folders is fine: each pack becomes its own common folder.
@@ -34773,11 +34841,11 @@ require(['vs/editor/editor.main'], function () {
         // Guarded on an actual collision: _jmtNumberedName always appends, so an
         // unguarded call would name every first import "<folder>_1".
         const _cmnNames = _sfCommons.map(x => (x.meta?.name || ''));
-        const _cmnBase = _markerName || _sfDefaultCommonName(pick.filePath);
+        const _cmnBase = presetName || _markerName || _sfDefaultCommonName(pick.filePath);
         const defaultName = _cmnNames.some(n => n.toLowerCase() === _cmnBase.toLowerCase())
           ? _jmtNumberedName(_cmnBase, _cmnNames)
           : _cmnBase;
-        const name = _bundle
+        const name = (presetName && !_bundle) ? defaultName : _bundle
           ? await _sfPromptText({
               title: 'Import voicepack bundle',
               message: `This ${mode === 'zip' ? 'zip' : 'folder'} holds ${_packs} packs. Each becomes its own common folder, named from its pack. Name the source they come from.`,
@@ -34868,7 +34936,7 @@ require(['vs/editor/editor.main'], function () {
         })();
         let res;
         try {
-          const _impArgs = { name, forceNewSource, askOnDuplicate: !forceNewSource && !besideOf, bundle: _bundle, besideOf };
+          const _impArgs = { name, forceNewSource, askOnDuplicate: !forceNewSource && !besideOf && !reuseSource, bundle: _bundle, besideOf };
           if (mode === 'zip') res = await window.electronAPI.importCommonFromZip({ zipPath: pick.filePath, ..._impArgs, downloadUrl: linkUrl });
           else res = await window.electronAPI.importCommonFromFolder({ folderPath: pick.filePath, ..._impArgs });
         } catch (err) {
@@ -34895,20 +34963,91 @@ require(['vs/editor/editor.main'], function () {
         // callers can drive the same buttons without colliding.
         //
         // Nothing was created before this returned, so Cancel leaves the library untouched.
+        // [B-824] An export of a source already held brought customized copies back: that is what this
+        // import added, so it ends like any import that added something.
+        if (res.restoredExport) {
+          _sfSelectedCommonUuid = res.uuid || _sfSelectedCommonUuid;
+          await _sfRefreshCommons();
+          const _esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const _n = res.restoredNames || [];
+          await promptConfirm({
+            title: 'Added to your library',
+            messageHtml: `This source is already in your library. Its customized ${_n.length === 1 ? 'copy' : 'copies'} came back: `
+              + `<strong>${_n.map(_esc).join('</strong>, <strong>')}</strong>.`,
+            confirmText: 'Done', confirmKind: 'primary', hideCancel: true,
+          });
+          return;
+        }
+        // ── THIS PACK IS ALREADY IN THE LIBRARY ──────────────────── [B-493, B-643, B-824]
+        // The same rule as a font. The same archive never comes in twice: Open existing, Add a copy you can
+        // customize (a fresh copy from the source already held), Cancel. A different download of the same
+        // sounds is a close match: Add as a version (the default), Open existing, Cancel.
+        // Nothing was created before this returned, so Cancel leaves the library untouched.
         if (res.isDuplicate) {
+          const _matched = res.existingCommons || [];
+          const _one = _matched.length === 1 ? _matched[0] : null;
+          // KEPT WHAT THEY HAVE: the name this pack came in under becomes an alias of the common it
+          // matched, so a config naming it that way finds it. One matched common only. [B-643]
+          const _recordAlias = () => {
+            const _in = String(res.incomingName || name || '').trim();
+            if (_one && _one.uuid && _in && _in.toLowerCase() !== String(_one.name || '').toLowerCase()) {
+              try { window.electronAPI.addCommonAlias({ uuid: _one.uuid, alias: _in }); } catch {}
+            }
+          };
+          // The file already picked, not a second trip through the picker.
+          const _again = givenPath || pick.filePath;
+          if (res.sameContent && _one) {
+            await new Promise((resolve) => {
+              const modal = document.getElementById('modal-sf-version-offer');
+              const title = document.getElementById('sf-verof-title');
+              const body = document.getElementById('sf-verof-body');
+              const addBtn = document.getElementById('sf-verof-add');
+              const newBtn = document.getElementById('sf-verof-new');
+              const openBtn = document.getElementById('sf-verof-open');
+              const cancelBtn = document.getElementById('sf-verof-cancel');
+              if (!modal || !addBtn || !newBtn || !openBtn || !cancelBtn) { resolve(); return; }
+              const _esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              const _fontTitle = title ? title.textContent : '';
+              if (title) title.textContent = 'A version of a common folder you have';
+              if (body) body.innerHTML = `<strong>${_esc(res.incomingName || name)}</strong> has nearly the same sounds as <strong>${_esc(_one.name)}</strong>.`;
+              addBtn.textContent = `Add as a version of ${_one.name}`;
+              addBtn.className = 'modal-btn-primary';
+              newBtn.style.display = 'none';
+              modal.classList.add('active');
+              const cleanup = () => {
+                modal.classList.remove('active');
+                if (title) title.textContent = _fontTitle;
+                newBtn.style.display = '';
+                addBtn.removeEventListener('click', onAdd);
+                openBtn.removeEventListener('click', onOpenCommon);
+                cancelBtn.removeEventListener('click', onCancel);
+              };
+              // A version beside the one it matched, on that common's source. [B-643]
+              const onAdd = async () => { cleanup(); await _sfImportCommon(mode, false, _again, linkUrl, _one.uuid, false, presetName); resolve(); };
+              const onOpenCommon = async () => {
+                cleanup(); _recordAlias();
+                _sfSelectedCommonUuid = _one.uuid;
+                if (res.sourceUuid) await _sfOpenSourceDetail(res.sourceUuid);
+                else await _sfRefreshCommons();
+                resolve();
+              };
+              const onCancel = () => { cleanup(); _recordAlias(); resolve(); };
+              addBtn.addEventListener('click', onAdd);
+              openBtn.addEventListener('click', onOpenCommon);
+              cancelBtn.addEventListener('click', onCancel);
+            });
+            return;
+          }
           await new Promise((resolve) => {
             const els = _sfDupEls;
             if (!els.modal) { resolve(); return; }
-            const _names = (res.existingCommons || []).map((c) => c.name).filter(Boolean);
             // Name what they already HAVE, which is the fact that decides this. Falling back
             // to the archive's own name keeps the sentence true when the source is on file
             // with no common folder built from it yet.
-            if (els.name) els.name.textContent = _names.join(', ') || name;
-            // The shared button says what Import anyway will do here: one matched common = a version
-            // of it on its source; otherwise a new source. [B-643]
             {
-              const _oneC = (res.existingCommons || []).length === 1 ? res.existingCommons[0] : null;
-              if (els.reimportBtn) els.reimportBtn.textContent = _oneC ? `Add as a version of ${_oneC.name}` : 'Re-import as a new source';
+              const _esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              window._sfAlreadyText({ title: 'Source already in your library',
+                bodyHtml: `You've already imported this exact source. The contents match a source you have on file as <strong>${_esc(_matched.map((c) => c.name).filter(Boolean).join(', ') || name)}</strong>.` });
             }
             els.modal.classList.add('active');
             const cleanup = () => {
@@ -34917,17 +35056,7 @@ require(['vs/editor/editor.main'], function () {
               els.reimportBtn?.removeEventListener('click', onReimport);
               els.cancelBtn?.removeEventListener('click', onCancel);
             };
-            // KEPT WHAT THEY HAVE: the name this pack came in under becomes an alias of the common it
-            // matched, so a config naming it that way finds it. One matched common only: with
-            // several there is no one to give the name to. [B-643]
-            const _recordAlias = () => {
-              const _one = (res.existingCommons || []).length === 1 ? res.existingCommons[0] : null;
-              const _in = String(res.incomingName || name || '').trim();
-              if (_one && _one.uuid && _in && _in.toLowerCase() !== String(_one.name || '').toLowerCase()) {
-                try { window.electronAPI.addCommonAlias({ uuid: _one.uuid, alias: _in }); } catch {}
-              }
-            };
-            // Opens the SOURCE, which now lists every common folder built from it, so this
+            // Opens the SOURCE, which lists every common folder built from it, so this
             // answers "which one do I already have" without the dialog picking one.
             const onKeep = async () => {
               cleanup();
@@ -34935,17 +35064,14 @@ require(['vs/editor/editor.main'], function () {
               if (res.sourceUuid) await _sfOpenSourceDetail(res.sourceUuid);
               resolve();
             };
-            // IMPORT ANYWAY: one matched common means the pack comes in BESIDE it, as a version on
-            // that common's source. With none or several there is nothing single to attach to, so
-            // it imports as before, as its own source (which also brings a customized copy back:
-            // the reuse path cannot, importSource returns before the payload is read). [B-643]
-            // The file already picked, not a second trip through the picker.
-            const _again = givenPath || pick.filePath;
+            // A COPY FROM THE SOURCE ALREADY HELD, never a second source. One common folder: Duplicate from
+            // source. Several: the source opens, listing each with its own Duplicate from source. None built
+            // from it yet: one is built from the held source. [B-824]
             const onReimport = async () => {
               cleanup();
-              const _one = (res.existingCommons || []).length === 1 ? res.existingCommons[0] : null;
-              if (_one && _one.uuid) await _sfImportCommon(mode, false, _again, linkUrl, _one.uuid);
-              else await _sfImportCommon(mode, true, _again, linkUrl);
+              if (_one && _one.uuid) await _sfDuplicateCommon(_one.uuid, 'source');
+              else if (_matched.length > 1 && res.sourceUuid) await _sfOpenSourceDetail(res.sourceUuid);
+              else await _sfImportCommon(mode, false, _again, linkUrl, null, true, presetName);
               resolve();
             };
             const onCancel = () => { cleanup(); _recordAlias(); resolve(); };
@@ -35386,24 +35512,24 @@ require(['vs/editor/editor.main'], function () {
         _sfVpSetStatus('Importing voicepack…');
         _sfVpHideFallback();
         _sfVpSetProgress(true);
+        // [B-824] Downloaded here, imported through the common-folder door: a pack already in the library
+        // gets the same question as any other (Open existing, Add a copy you can customize, Cancel) and
+        // the same summary, never a silent second copy.
         let res;
-        try { res = await window.electronAPI.voicepackInstall({ id: entryId }); }
+        try { res = await window.electronAPI.voicepackDownload({ id: entryId }); }
         catch (err) { res = { ok: false, error: String(err && err.message || err) }; }
         _sfVpSetProgress(false);
         _sfVpInstallInFlight = false;
         if (installBtn) { installBtn.disabled = false; _btnIdle(installBtn, 'Import'); }
         if (cancelBtn) cancelBtn.disabled = false;
-        if (!res || !res.ok) {
+        if (!res || !res.ok || !res.filePath) {
           _sfVpSetStatus(`Import failed: ${(res && res.error) || 'unknown error'}`, 'error');
           _sfVpShowFallback(_sfVpSelectedVersion);
           return;
         }
-        _sfVpSetStatus(`Imported as "${res.name}".`, 'success');
-        _sfSelectedCommonUuid = res.uuid;
-        await _sfRefreshCommons();
-        // Small delay so the user sees the success status before the
-        // modal closes; matches the natural feel of other install flows.
-        setTimeout(() => _sfCloseVoicepackPicker(), 800);
+        _sfCloseVoicepackPicker();
+        try { await _sfImportCommon('zip', false, res.filePath, res.zipUrl || null, null, false, res.name || null); }
+        finally { try { await window.electronAPI.voicepackRemoveDownload({ filePath: res.filePath }); } catch {} }
       };
 
       const _sfCloseVoicepackPicker = () => {
@@ -37801,15 +37927,49 @@ require(['vs/editor/editor.main'], function () {
         cancelBtn:   document.getElementById('sf-import-cancel-btn'),
         confirmBtn:  document.getElementById('sf-import-confirm-btn'),
       };
+      // [B-824] ONE DIALOG: a source already in the library uses the same window, buttons and wording pattern as a
+      // font or a common folder already there. Open existing / Add a copy you can customize / Cancel.
       const _sfDupEls = {
-        modal:       document.getElementById('modal-sf-duplicate-source'),
-        name:        document.getElementById('sf-dup-source-name'),
-        keepBtn:     document.getElementById('sf-dup-keep'),
-        reimportBtn: document.getElementById('sf-dup-reimport'),
-        cancelBtn:   document.getElementById('sf-dup-cancel'),
+        modal:       document.getElementById('modal-sf-duplicate-font'),
+        title:       document.getElementById('sf-dupfont-title'),
+        body:        document.getElementById('sf-dupfont-body'),
+        keepBtn:     document.getElementById('sf-dupfont-open'),
+        reimportBtn: document.getElementById('sf-dupfont-import'),
+        cancelBtn:   document.getElementById('sf-dupfont-cancel'),
       };
-      // [B-363] The font-level twin of the dialog above. The source is NEW
-      // (different bytes, different download) but its fonts are not.
+      // Fills the one dialog: what is already here, and the words on its first two buttons.
+      const _sfAlreadyText = ({ title, bodyHtml, openText = 'Open existing', copyText = 'Add a copy you can customize' }) => {
+        if (_sfDupEls.title) _sfDupEls.title.textContent = title;
+        if (_sfDupEls.body) _sfDupEls.body.innerHTML = bodyHtml;
+        if (_sfDupEls.keepBtn) _sfDupEls.keepBtn.textContent = openText;
+        // copyText null: no copy to offer (loose sounds are not a font you can customize).
+        if (_sfDupEls.reimportBtn) { _sfDupEls.reimportBtn.textContent = copyText || ''; _sfDupEls.reimportBtn.hidden = copyText === null; }
+      };
+      window._sfAlreadyText = _sfAlreadyText;
+      // The one dialog, asked: resolves 'open', 'copy' or 'cancel'. The import window is set aside while it is up.
+      const _sfAskAlready = (text) => new Promise((resolve) => {
+        const els = _sfDupEls;
+        if (!els.modal) { resolve('cancel'); return; }
+        _sfAlreadyText(text);
+        const importModal = _sfImportEls.modal;
+        const importWasActive = !!importModal?.classList.contains('active');
+        if (importWasActive) importModal.classList.remove('active');
+        els.modal.classList.add('active');
+        const done = (a) => () => {
+          els.modal.classList.remove('active');
+          if (importWasActive) importModal.classList.add('active');
+          els.keepBtn?.removeEventListener('click', onOpen);
+          els.reimportBtn?.removeEventListener('click', onCopy);
+          els.cancelBtn?.removeEventListener('click', onCancel);
+          resolve(a);
+        };
+        const onOpen = done('open'), onCopy = done('copy'), onCancel = done('cancel');
+        els.keepBtn?.addEventListener('click', onOpen);
+        els.reimportBtn?.addEventListener('click', onCopy);
+        els.cancelBtn?.addEventListener('click', onCancel);
+      });
+      // [B-363] The same dialog, named for the font case: the source is NEW (different bytes, different download)
+      // but its fonts are not.
       const _sfDupFontEls = {
         modal:      document.getElementById('modal-sf-duplicate-font'),
         title:      document.getElementById('sf-dupfont-title'),
@@ -37867,6 +38027,161 @@ require(['vs/editor/editor.main'], function () {
         return matchRes.results;
       }
 
+      // A STAGED JOIN. [B-824] What this import stored (its own source, already screened) is shown as part of
+      // the source it joins: that source's fonts, plus this piece's under the folder name it will go in as.
+      // Nothing is written until Add to Library, which applies the join (sources:commitJoin) before adding
+      // fonts; a cancel removes only this import's own copy, so the joined source is never touched.
+      async function _sfStageJoin({ uuid, as, top = null, replaces = [], pieceName, name, covers = null }) {
+        if (!_sfImport || !uuid || !as) return;
+        const fromUuid = _sfImport.uuid;
+        // A piece holding one top folder goes in as that folder (Red/Single, not Red_Single/Red/Single).
+        const pre = (p) => {
+          if (top && (p === top || String(p).startsWith(`${top}/`))) return `${as}${String(p).slice(top.length)}`;
+          return p ? `${as}/${p}` : as;
+        };
+        // A font of this piece already in your library by content starts unticked, as everywhere else.
+        const _owned = new Map((((_sfImport._matchRes && _sfImport._matchRes.results) || []).filter((x) => x && x.fullyOwned && x.matchName).map((x) => [x.path || '', x.matchName])));
+        const piece = (_sfImport.candidates || []).map((c) => ({ ...c, path: pre(c.path || ''), _owned: _owned.has(c.path || ''), _ownedAs: _owned.get(c.path || '') || '' }));
+        _sfImport.stagedJoin = { kind: 'join', uuid, fromUuid, as, name: pieceName || '', pieceFonts: piece.length, replaces: replaces || [] };
+        // What this import brought starts ticked: its own fonts, and any of the source's it covers.
+        _sfImport.tickOnly = new Set([...(covers || []), ...piece.filter((c) => !c._owned).map((c) => c.path)]);
+        _sfImport.uuid = uuid;
+        _sfImport.joinedBundle = name || '';
+        _sfImport.isExistingReview = true;
+        // The library match was made against this piece: its rows keep their notes under the staged paths.
+        const mr = _sfImport._matchRes;
+        if (mr && Array.isArray(mr.results)) _sfImport._matchRes = { ...mr, results: mr.results.map((x) => (x ? { ...x, path: pre(x.path || '') } : x)) };
+        let held = [];
+        try { _sfSourceCandidatesCache.delete(uuid); held = (await _sfFetchSourceCandidatesCached(uuid)) || []; } catch {}
+        // Rows are what is in this import: its own fonts, and the source's only where this download holds them.
+        const inImport = new Set(covers || []);
+        // A folder of your source this piece replaces: its fonts move into the piece, so they are listed once, there.
+        const under = (p) => (replaces || []).some((f) => p === f || String(p).startsWith(`${f}/`));
+        if (_sfImport) _sfImport.candidates = [...held.filter((c) => inImport.has(c.path || '') && !under(c.path || '')), ...piece];
+      }
+
+      // THE COMMON FOLDERS IN WHAT ARRIVED, as rows beside the fonts. [B-824, rule 1] Read from the copy this
+      // import stored (or, with nothing to store, from the source you hold); built at Add to Library.
+      async function _sfLoadCommonPacks() {
+        if (!_sfImport || _sfImport.isDuplicateMode) { if (_sfImport) _sfImport.commonPacks = []; return; }
+        const sj = _sfImport.stagedJoin;
+        const from = sj ? (sj.kind === 'review' ? sj.uuid : sj.fromUuid) : _sfImport.uuid;
+        let r = null;
+        try { r = await window.electronAPI.commonPacksInSource({ uuid: from }); } catch {}
+        if (_sfImport) _sfImport.commonPacks = (r && r.ok && Array.isArray(r.packs)) ? r.packs : [];
+      }
+
+      // SOURCE DETAILS ON A MERGE. [B-824, rule 11] What you entered on the source you hold wins; a blank there is
+      // filled from this download; where both have a value and they differ, the review shows both on that field
+      // and you choose. Dates and the paid default come from the file, not from a person, so they only fill.
+      const _SF_MERGE_FIELDS = [
+        ['vendor', 'Creator'], ['vendorWebsite', 'Website'], ['linkUrl', 'Link'], ['downloadUrl', 'Download (private)'],
+        ['userNotes', 'Notes'], ['purchaseDate', 'Acquired', 'fill'], ['purchased', 'Free content', 'fill'],
+      ];
+      async function _sfLoadDetailsMerge() {
+        if (!_sfImport) return;
+        _sfImport.detailsMerge = null;
+        const sj = _sfImport.stagedJoin;
+        if (!sj) return;
+        let list = null;
+        try { list = await window.electronAPI.listSources(); } catch {}
+        const metaOf = (u) => (((list && list.sources) || []).find((s) => s.uuid === u) || {}).meta || {};
+        const heldMetas = (sj.kind === 'replace' ? (sj.targets || []) : [sj.uuid]).map(metaOf);
+        const im = metaOf(sj.kind === 'replace' ? sj.uuid : sj.fromUuid);
+        const det = (_sfImport && _sfImport.vendor) || {};
+        const incoming = {
+          vendor: im.vendor || det.vendor || '', vendorWebsite: im.vendorWebsite || det.vendorWebsite || '',
+          linkUrl: im.linkUrl || _sfImport.linkUrl || '', downloadUrl: im.downloadUrl || _sfImport.downloadUrl || '',
+          userNotes: im.userNotes || '', purchaseDate: im.purchaseDate || '', purchased: im.purchased,
+        };
+        const blank = (v) => v == null || v === '';
+        const fields = [];
+        for (const [key, label, only] of _SF_MERGE_FIELDS) {
+          const yours = heldMetas.map((m) => m[key]).find((v) => !blank(v));
+          const inc = incoming[key];
+          if (blank(inc)) continue;
+          if (blank(yours)) fields.push({ key, label, kind: 'fill', incoming: inc });
+          else if (only !== 'fill' && String(yours).trim() !== String(inc).trim()) fields.push({ key, label, kind: 'choose', yours, incoming: inc });
+        }
+        _sfImport.detailsMerge = fields;
+      }
+      // The updates the review's choices make to the source details, read off the form.
+      function _sfDetailsMergeUpdates() {
+        const out = {};
+        for (const f of ((_sfImport && _sfImport.detailsMerge) || [])) {
+          if (f.kind === 'fill') { out[f.key] = f.incoming; continue; }
+          const pick = document.querySelector(`#sf-review-details-merge input[name="sfm-${f.key}"]:checked`);
+          if (pick && pick.value === 'incoming') out[f.key] = f.incoming;
+          else if (_sfImport.stagedJoin && _sfImport.stagedJoin.kind === 'replace') out[f.key] = f.yours;
+        }
+        return out;
+      }
+
+      // NOTHING TO STORE: the review of the source you hold, only what this import brought ticked. This import's
+      // own copy is removed when the review closes, whichever way it closes. [B-824]
+      async function _sfStageOnHeld({ uuid, covers, versions = [] }) {
+        if (!_sfImport || !uuid) return;
+        const fromUuid = _sfImport.uuid;
+        _sfImport.stagedJoin = { kind: 'review', uuid, fromUuid };
+        // Close versions this import brought: rows that add each as a version of the font it matches, read from
+        // this import's own copy at Add to Library.
+        _sfImport.versionRows = (versions || []).map((v) => ({ ...v, fromUuid }));
+        _sfImport.uuid = uuid;
+        _sfImport.isExistingReview = true;
+        _sfImport.tickOnly = new Set(covers || []);
+        const src = _sfAllSourcesByUuid[uuid];
+        _sfImport.heldName = (src && src.meta && (src.meta.bundleName || src.meta.originalName)) || '';
+        // The library match was made against this import's own paths, not the source's: its notes do not apply.
+        _sfImport._matchRes = null;
+        let held = [];
+        try { _sfSourceCandidatesCache.delete(uuid); held = (await _sfFetchSourceCandidatesCached(uuid)) || []; } catch {}
+        // Rows are what is in this import: the source's fonts this download holds, not the rest of the source.
+        const inImport = new Set(covers || []);
+        if (_sfImport) _sfImport.candidates = held.filter((c) => inImport.has(c.path || ''));
+      }
+      // IT HOLDS ALL OF YOUR SOURCE(S), AND MORE: at Add to Library it becomes that source, your fonts point to it
+      // and keep everything they have, and the old source goes. Until then nothing changes; a cancel removes only
+      // this import's copy. The review is of this download, with your details (rule 11). [B-824, rule 10]
+      function _sfStageReplace({ targets, plan, title }) {
+        if (!_sfImport || !Array.isArray(targets) || !targets.length) return;
+        _sfImport.stagedJoin = { kind: 'replace', uuid: _sfImport.uuid, fromUuid: _sfImport.uuid, targets };
+        _sfImport.isExistingReview = true;
+        // Your fonts, at the place in this download they will point to: those rows show as already yours.
+        _sfImport.repointed = new Map(((plan && plan.moved && plan.moved.fonts) || []).map((f) => [f.to, f.name]));
+        _sfImport.titleName = title || '';
+        _sfImport.heldName = targets.map((t) => {
+          const s = _sfAllSourcesByUuid[t];
+          return (s && s.meta && (s.meta.bundleName || s.meta.originalName)) || '';
+        }).filter(Boolean).join(', ');
+      }
+      // A TIE: this import matches two of your sources equally. You say which it belongs to. [B-824]
+      async function _sfPickHeldSource(targets) {
+        const opts = (targets || []).map((t) => {
+          const s = _sfAllSourcesByUuid[t];
+          return { value: t, label: (s && s.meta && (s.meta.bundleName || s.meta.originalName)) || t };
+        });
+        if (!opts.length) return null;
+        const r = await promptConfirm({
+          title: 'Which source does this belong to?',
+          message: 'This matches more than one source in your library equally. Choose the one it belongs to.',
+          dropdown: { options: opts, value: opts[0].value },
+          confirmText: 'Use this source',
+          confirmKind: 'primary',
+        });
+        return r && r.confirmed ? r.value : null;
+      }
+      // The line at the top of the review that says which source this is going into, and how. [B-824]
+      window._sfReviewLead = () => {
+        const sj = _sfImport && _sfImport.stagedJoin;
+        if (sj && sj.kind === 'review') return `This is already in your library, in ${_sfImport.heldName || 'one of your sources'}.`;
+        if (sj && sj.kind === 'replace') return `This holds everything in ${_sfImport.heldName || 'your source'}, already in your library, and more. When you add to library it becomes that source, and your fonts keep everything they have.`;
+        if (sj && sj.kind === 'join' && !sj.pieceFonts) return `${sj.name || 'This download'} has no fonts. Its files belong to ${_sfImport.joinedBundle || 'your source'}, already in your library, and go into that source when you add to library.`;
+        if (_sfImport && _sfImport.joinedBundle) return `This is part of ${_sfImport.joinedBundle}, already in your library, so it goes into that source when you add to library.`;
+        if (_sfImport && _sfImport.restoringExport) return 'This source is already in your library. The customized fonts it carries that are not in your library yet are listed below.';
+        return '';
+      };
+
+
       // The answer that replaces the import review when nothing can be
       // imported. Resolves once the user has picked a door; `true` means they
       // chose to go to the review anyway, `false` means the import is over.
@@ -37876,68 +38191,6 @@ require(['vs/editor/editor.main'], function () {
       // download of the same font, or the same one renamed. Saying only "you
       // have this" invites the reply "no I don't, mine is called something
       // else". So: what arrived, and what it matched.
-      // [BUG-030] A near match from one folder of one font is offered as a version of the font it matched,
-      // as an identical folder is on the duplicate-source dialog. However many other fonts share that
-      // font's source, a bundle included: the match names which font it is. [B-759]
-      // Null when it does not apply: a zip (a full source), several fonts, an owned copy (the dialog below).
-      async function _sfVersionOfferFor(matchRes, sourcePath) {
-        const cands = (_sfImport && _sfImport.candidates) || [];
-        if (cands.length !== 1 || /\.zip$/i.test(String(sourcePath || ''))) return null;
-        if (!matchRes || !matchRes.ok || !Array.isArray(matchRes.results) || matchRes.results.length !== 1) return null;
-        const x = matchRes.results[0];
-        if (!x || x.identical || !x.matchName || (x.verdict !== 'have_it' && x.verdict !== 'version')) return null;
-        const entry = (_sfAllEntries || []).find((e) => e && e.name === x.matchName);
-        const srcUuid = entry && entry.meta && entry.meta.sourceUuid;
-        if (!srcUuid) return null;
-        try {
-          const ins = await window.electronAPI.inspectFontFolder({ folderPath: sourcePath });
-          if (!ins || !ins.ok || ins.verdict === 'contains' || ins.verdict === 'not-a-font') return null;
-        } catch { return null; }
-        return { name: String(x.name || cands[0].name || ''), matchName: x.matchName, label: x.label || '', srcUuid };
-      }
-      // Resolves true to carry on to the review (Import as a new source), false when the import is over.
-      function _sfShowVersionOffer(vo, sourcePath) {
-        return new Promise((resolve) => {
-          const modal = document.getElementById('modal-sf-version-offer');
-          const body = document.getElementById('sf-verof-body');
-          const addBtn = document.getElementById('sf-verof-add');
-          const newBtn = document.getElementById('sf-verof-new');
-          const cancelBtn = document.getElementById('sf-verof-cancel');
-          if (!modal || !addBtn || !newBtn || !cancelBtn) { resolve(true); return; }
-          const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          if (body) body.innerHTML = `<strong>${esc(vo.name)}</strong>: ${esc(String(vo.label).replace(/\.\s*$/, ''))}.`;
-          addBtn.textContent = `Add as a version of ${vo.matchName}`;
-          const importModal = _sfImportEls.modal;
-          const importWasActive = !!importModal?.classList.contains('active');
-          if (importWasActive) importModal.classList.remove('active');
-          modal.classList.add('active');
-          const cleanup = () => {
-            modal.classList.remove('active');
-            if (importWasActive) importModal.classList.add('active');
-            addBtn.removeEventListener('click', onAdd);
-            newBtn.removeEventListener('click', onNew);
-            cancelBtn.removeEventListener('click', onCancel);
-          };
-          const onAdd = async () => {
-            cleanup();
-            window._sfReturnToSdBrowser = false;
-            // It goes in as a version, so its name is the version's own, never another name for the
-            // font it matched: the close records no alias for it. [B-705]
-            if (_sfImport) _sfImport._addedAsVersion = true;
-            _sfCloseImport();   // discards the source this import stored
-            await window.refreshSoundFontsView();
-            await _sfOpenSourceDetail(vo.srcUuid);
-            if (window._sfAddFontFromFolder) await window._sfAddFontFromFolder(vo.matchName, sourcePath);
-            resolve(false);
-          };
-          const onNew = () => { cleanup(); resolve(true); };
-          const onCancel = () => { cleanup(); _sfCloseImport(); resolve(false); };
-          addBtn.addEventListener('click', onAdd);
-          newBtn.addEventListener('click', onNew);
-          cancelBtn.addEventListener('click', onCancel);
-        });
-      }
-
       function _sfShowDuplicateFont(matched) {
         return new Promise((resolve) => {
           const els = _sfDupFontEls;
@@ -37990,10 +38243,9 @@ require(['vs/editor/editor.main'], function () {
             `<li><strong>${esc(lib)}</strong>`
             + (alts.size ? ` (matching ${Array.from(alts).map(a => `<strong>${esc(a)}</strong>`).join(', ')})` : '')
             + `</li>`;
-          if (els.title) els.title.textContent = one ? 'Font already in your library' : 'These fonts are already in your library';
-          if (els.body) {
+          {
             const n = one ? names(matched[0]) : null;
-            els.body.innerHTML = one
+            const _bodyHtml = one
               ? (renamed(n)
                   ? `The sounds in <strong>${esc(n.from)}</strong> match a font you already have, <strong>${esc(n.to)}</strong>.`
                   : `The sounds in <strong>${esc(n.from)}</strong> match a font you already have.`)
@@ -38015,6 +38267,8 @@ require(['vs/editor/editor.main'], function () {
                   ? `The ${matched.length} fonts you picked match <strong>${ownedUnique.length}</strong> already in your library:`
                   : `${_allOf(ownedUnique.length, { cap: true })} of these fonts match sounds you already have:`)
                 + `<ul class="sf-dupfont-list">${Array.from(groups, ([lib, alts]) => groupLi(lib, alts)).join('')}</ul>`;
+            _sfAlreadyText({ title: one ? 'Font already in your library' : 'These fonts are already in your library', bodyHtml: _bodyHtml,
+              openText: one ? 'Open existing' : 'Show in library' });
           }
           // ── [B-390] THE PRIMARY BUTTON IS A DESTINATION, NOT A LABEL ───────
           // It used to read "Back to my library" when there were several matches,
@@ -38030,7 +38284,6 @@ require(['vs/editor/editor.main'], function () {
           //
           // The single-match case keeps "Open existing" - opening the one font you
           // already have is more specific than filtering to a set of one.
-          if (els.openBtn) els.openBtn.textContent = one ? 'Open existing' : 'Show in library';
           // Stash the import modal rather than stacking on its 100% progress
           // phase — same handling as the source-duplicate prompt above.
           const importModal = _sfImportEls.modal;
@@ -38077,7 +38330,27 @@ require(['vs/editor/editor.main'], function () {
           // potentially need a new name but that's ok." The review's rows
           // arrive unchecked with their green have-it notes, so checking one
           // is a deliberate act and the name field is right there.
-          const onImport = () => { cleanup(); resolve(true); };
+          // [B-824] Not a second source: a copy of the fonts you have, from the source that holds them,
+          // which you can then customize. The source holding most of the matched fonts is the one opened.
+          const onImport = async () => {
+            const counts = new Map();
+            for (const m of matched) {
+              const e = (_sfAllEntries || []).find((x) => x && x.name === String(m.matchName || '').trim());
+              const u = e && e.meta && e.meta.sourceUuid;
+              if (u) counts.set(u, (counts.get(u) || 0) + 1);
+            }
+            const target = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+            cleanup();
+            if (target && window._sfDuplicateFromSource) {
+              window._sfReturnToSdBrowser = false;
+              _sfCloseImport();
+              await window.refreshSoundFontsView();
+              await window._sfDuplicateFromSource(target[0]);
+              resolve(false);
+              return;
+            }
+            resolve(true);
+          };
           els.openBtn?.addEventListener('click', onOpen);
           els.importBtn?.addEventListener('click', onImport);
           els.cancelBtn?.addEventListener('click', onCancel);
@@ -39078,14 +39351,17 @@ require(['vs/editor/editor.main'], function () {
         // orphan. Clean it up. The confirm path clears _sfImport.uuid first
         // so the just-committed source isn't deleted. Existing-source reviews
         // never clean up (the source predates this modal).
-        const uuidToClean = _sfImport && _sfImport.uuid && !_sfImport.isExistingReview ? _sfImport.uuid : null;
+        const uuidToClean = _sfImport && _sfImport.uuid && !_sfImport.isExistingReview ? _sfImport.uuid
+          // A staged join never applied: only this import's own copy goes; the source it would join is untouched. [B-824]
+          : (_sfImport && _sfImport.stagedJoin && _sfImport.stagedJoin.fromUuid) || null;
         // A deferred customized payload dies with the cancel ([B-311] rescope,
         // 2026-09-08): nothing was restored yet — the review's rows were the
         // only place it existed — so there are no entries to delete, only the
         // strip's temp dir to drop. Gated on uuidToClean like the source
         // cleanup: the confirm path clears _sfImport.uuid first and settles
         // the payload itself (restore or discard).
-        const _payloadToDiscard = (uuidToClean && _sfImport && _sfImport.customizedPayload
+        // A review on a source already held can carry one too (an export of it, brought back) [B-824].
+        const _payloadToDiscard = (_sfImport && _sfImport.customizedPayload
           && _sfImport.customizedPayload.curationTmp) || null;
         if (_sfImportEls.modal) _sfImportEls.modal.classList.remove('active');
         try { window.electronAPI.linkCaptureClose(); } catch {}
@@ -39546,7 +39822,9 @@ require(['vs/editor/editor.main'], function () {
           // of a known total is a real statement. The denominator is what separates the two, and
           // it needs no cooperation from a stage added later.
           const hasPct = typeof data.percent === 'number';
-          const measured = hasPct && typeof data.totalBytes === 'number' && data.totalBytes > 0;
+          // A count of files is a denominator too: matching against the library reports files, not bytes. [B-824]
+          const measured = hasPct && ((typeof data.totalBytes === 'number' && data.totalBytes > 0)
+            || (typeof data.totalFiles === 'number' && data.totalFiles > 0));
           if (measured) _sfSetImportBar(data.percent);
           if (_sfImportEls.progDetail) {
             let detail = '';
@@ -39559,6 +39837,9 @@ require(['vs/editor/editor.main'], function () {
               // line down with it, throwing on every tick. (2026-10-05, caught in the console.)
               const shownPct = hasPct ? data.percent : (data.bytes / data.totalBytes) * 100;
               detail = `${_sfFormatBytes(data.bytes)} / ${_sfFormatBytes(data.totalBytes)} (${Math.floor(shownPct)}%)`;
+            } else if (data.totalFiles && data.fileCount != null) {
+              const shownPct = hasPct ? data.percent : (data.fileCount / data.totalFiles) * 100;
+              detail = `${data.fileCount.toLocaleString()} / ${data.totalFiles.toLocaleString()} files (${Math.floor(shownPct)}%)`;
             } else if (data.currentFile) detail = data.currentFile;
             _sfImportEls.progDetail.textContent = detail;
           }
@@ -39596,11 +39877,11 @@ require(['vs/editor/editor.main'], function () {
           endProgressPhase();
           if (importRes && importRes.ok && importRes.uuid && !importRes.isDuplicate) {
             _sfDiscardSource(importRes.uuid, 'a cancel while the import was still in flight');
-            // A deferred customized payload from that run goes with it
-            // ([B-311]): a run the user abandoned must not leave a temp dir.
-            if (importRes.curationTmp) {
-              window.electronAPI.discardCustomized({ curationTmp: importRes.curationTmp }).catch(() => {});
-            }
+          }
+          // A deferred customized payload from that run goes with it ([B-311]): a run the user
+          // abandoned must not leave a temp dir. A duplicate can carry one too. [B-824]
+          if (importRes && importRes.curationTmp) {
+            window.electronAPI.discardCustomized({ curationTmp: importRes.curationTmp }).catch(() => {});
           }
           return;
         }
@@ -39622,6 +39903,37 @@ require(['vs/editor/editor.main'], function () {
           // Clear our local uuid before handing off so the dup modal's close
           // doesn't try to delete the pre-existing source.
           endProgressPhase();
+          // [B-824] The source is already held, and the file carries customized fonts that source does
+          // not have yet: the review opens on the source you have, with them as ticked rows. Nothing
+          // new is stored; the folder route's staged copy goes.
+          if (Array.isArray(importRes.customizedPending) && importRes.customizedPending.length
+              && importRes.curationTmp && importRes.curationPayloadDir) {
+            if (importRes.staged && importRes.staged.uuid) {
+              try { window.electronAPI.bulkImportDiscardPrepared({ uuids: [importRes.staged.uuid] }); } catch {}
+            }
+            _sfImport.uuid = importRes.uuid;
+            _sfImport.isExistingReview = true;
+            _sfImport.restoringExport = true;
+            _sfImport.customizedPending = importRes.customizedPending;
+            _sfImport.customizedPayload = { curationTmp: importRes.curationTmp, curationPayloadDir: importRes.curationPayloadDir };
+            const [vendorRes, candidates] = await Promise.all([
+              window.electronAPI.detectSourceVendor({ uuid: importRes.uuid }),
+              _sfFetchSourceCandidatesCached(importRes.uuid),
+            ]);
+            if (!_sfImport || _sfImport.runId !== myRun) {
+              window.electronAPI.discardCustomized({ curationTmp: importRes.curationTmp }).catch(() => {});
+              return;
+            }
+            _sfImport.vendor = (vendorRes && vendorRes.ok) ? vendorRes : null;
+            _sfImport.candidates = candidates;
+            await _sfLoadCommonPacks();
+            if (!_sfImport || _sfImport.runId !== myRun) return;
+            _sfPopulateReview(sourcePath);
+            _sfShowPhase('review');
+            return;
+          }
+          // Customized common folders it carried that were missing came back on arrival; the source and
+          // the rest are already here, so it is the ordinary duplicate question.
           _sfImport.uuid = null;
           await _sfHandleDuplicate(importRes.uuid, sourcePath, importRes.hash, importRes.staged);
           return;
@@ -39678,6 +39990,9 @@ require(['vs/editor/editor.main'], function () {
         _sfSetImportBar(0);
         if (_sfImportEls.progDetail) _sfImportEls.progDetail.textContent = '';
         try { await window.electronAPI.ensureSourceManifest({ uuid: importRes.uuid }); } catch {}
+        // Part of a bundle already in the library: it goes into that bundle's source, and the review
+        // continues on the bundle, the fonts already there shown as added. [B-824]
+        _sfImport.joinedBundle = null;
         endProgressPhase();
         if (!_sfImport || _sfImport.runId !== myRun) return; // canceled during the check
         if (_sfImportEls.progLabel) _sfImportEls.progLabel.textContent = 'Finding fonts…';
@@ -39728,19 +40043,58 @@ require(['vs/editor/editor.main'], function () {
         // same cached answer. Only the interception is skipped.
         const _preMatch = await _sfMatchCandidatesOnce();
         if (!_sfImport || _sfImport.runId !== myRun) return;
+        // ── THE IMPORT DECISION ─────────────────────────────────────────────── [B-824]
+        // One answer for every door (importPlan.js): do you already have any of this, and if so which of your
+        // sources it belongs to and what it adds. new / own: the review of this new source. review: the review
+        // of your source, only what arrived ticked. join: staged into your source. replace: this becomes your
+        // source at Add to Library. ask: a tie between two of your sources, which you settle.
+        let _dec = null;
+        if (!forceNewSource) {
+          const _cands = (_sfImport.candidates || []).map((c) => ({ name: c.name, path: c.path || '' }));
+          try { _dec = await window.electronAPI.decideImport({ uuid: _sfImport.uuid, candidates: _cands }); } catch {}
+          if (!_sfImport || _sfImport.runId !== myRun) return;
+          if (_dec && _dec.ok && _dec.action === 'ask') {
+            const _pick = await _sfPickHeldSource(_dec.targets || []);
+            if (!_sfImport || _sfImport.runId !== myRun) return;
+            if (!_pick) { _sfCloseImport(); return; }
+            try { _dec = await window.electronAPI.decideImport({ uuid: _sfImport.uuid, candidates: _cands, target: _pick }); } catch {}
+            if (!_sfImport || _sfImport.runId !== myRun) return;
+          }
+        }
+        // No font in this download and nothing in it new to your source: no review to show; the endings below say
+        // so. One the catalog or a package places goes on as a join, merged like a missing piece. [B-824, step 8]
+        const _noFonts = !(_sfImport.candidates || []).length;
+        // A join stays a join: it merges into your source like a missing piece of it, with no font rows.
+        const _act = _noFonts && _dec && _dec.ok && _dec.action === 'review' ? 'new' : ((_dec && _dec.ok && _dec.action) || 'new');
         const _allOwned = forceNewSource ? null : _sfNothingLeftToImport(_preMatch);
-        if (_allOwned) {
+        if (_allOwned && (_act === 'review' || _act === 'new' || _act === 'own')) {
+          // Nothing new in the rows and nothing to store: the short "already in your library" question.
           const goAnyway = await _sfShowDuplicateFont(_allOwned);
           if (!goAnyway) return;                       // closed by the dialog
           if (!_sfImport || _sfImport.runId !== myRun) return;
-        } else if (!forceNewSource) {
-          const _vo = await _sfVersionOfferFor(_preMatch, sourcePath);
+        } else if (_act === 'review') {
+          await _sfStageOnHeld({ kind: 'review', uuid: _dec.target, covers: _dec.covers });
           if (!_sfImport || _sfImport.runId !== myRun) return;
-          if (_vo) {
-            const goOn = await _sfShowVersionOffer(_vo, sourcePath);
-            if (!goOn) return;                         // added as a version, or canceled
+        } else if (_act === 'join' && _dec.explainedBy === 'close') {
+          // Close versions of your fonts: the review of your source, each one a row that adds it as a version of
+          // the font it matches. The source itself is not changed. [B-824]
+          const _byPath = new Map((_sfImport.candidates || []).map((c) => [c.path || '', c]));
+          await _sfStageOnHeld({ uuid: _dec.target, covers: _dec.covers,
+            versions: (_dec.close || []).map((v) => ({ path: v.path || '', matchName: v.matchName, name: ((_byPath.get(v.path || '') || {}).name) || v.matchName })) });
+          if (!_sfImport || _sfImport.runId !== myRun) return;
+        } else if (_act === 'join') {
+          {
+            const _piece = String(sourcePath || '').split(/[\\/]/).filter(Boolean).pop() || '';
+            let _plan = null;
+            try { _plan = await window.electronAPI.planJoin({ uuid: _dec.target, pieceName: _piece, fromUuid: _sfImport.uuid }); } catch {}
             if (!_sfImport || _sfImport.runId !== myRun) return;
+            if (_plan && _plan.ok) {
+              await _sfStageJoin({ uuid: _dec.target, as: _plan.as, top: _plan.top || null, replaces: _plan.replaces || [], pieceName: _piece, name: _plan.name, covers: _dec.covers });
+              if (!_sfImport || _sfImport.runId !== myRun) return;
+            }
           }
+        } else if (_act === 'replace') {
+          _sfStageReplace({ targets: _dec.targets || [_dec.target], plan: _dec.plan, title: String(sourcePath || '').split(/[\\/]/).filter(Boolean).pop() || '' });
         }
         // A THROW IN THE REVIEW RENDER MUST NOT LOOK LIKE A HANG (2026-09-10).
         // The progress modal is still up at this point, and its elapsed ticker has
@@ -39753,7 +40107,97 @@ require(['vs/editor/editor.main'], function () {
         const _pickProof = _sfImport && _sfImport.picks && _sfImport.picks.proof;
         if (_pickProof && !_sfImport.picks.proofAttached && _sfImport.uuid) {
           _sfImport.picks.proofAttached = true;
-          try { await window.electronAPI.addAttachmentToSources({ filePath: _pickProof.filePath, label: '', uuids: [_sfImport.uuid] }); } catch {}
+          // [B-824] On this import's own copy while it is staged; it follows the merge at Add to Library.
+          const _proofTo = (_sfImport.stagedJoin && _sfImport.stagedJoin.fromUuid) || _sfImport.uuid;
+          try { await window.electronAPI.addAttachmentToSources({ filePath: _pickProof.filePath, label: '', uuids: [_proofTo] }); } catch {}
+        }
+        await _sfLoadDetailsMerge();
+        if (!_sfImport || _sfImport.runId !== myRun) return;
+        await _sfLoadCommonPacks();
+        if (!_sfImport || _sfImport.runId !== myRun) return;
+        // ONLY COMMON FOLDERS HERE, AND EVERY ONE IS YOURS: the short "already in your library" question, as for a
+        // font you own. This import's own copy goes whichever way it is answered. [B-824]
+        {
+          const _pk = _sfImport.commonPacks || [];
+          if (!(_sfImport.candidates || []).length && _pk.length && _pk.every((p) => p.owned)
+              && !(_sfImport.customizedPending || []).length && !_sfImport.stagedJoin) {
+            const _own = _pk[0].owned;
+            const _esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const _ans = await _sfAskAlready({
+              title: _pk.length === 1 ? 'Common folder already in your library' : 'Common folders already in your library',
+              bodyHtml: `The sounds in this download match ${_pk.length === 1 ? 'a common folder' : 'common folders'} you already have, <strong>${_pk.map((p) => _esc(p.owned.name)).join('</strong>, <strong>')}</strong>.`,
+            });
+            _sfCloseImport();
+            if (_ans === 'open') { _sfSelectedCommonUuid = _own.uuid; await _sfRefreshCommons(); }
+            else if (_ans === 'copy') await _sfDuplicateCommon(_own.uuid, 'source');
+            return;
+          }
+        }
+        // NO FONT AND NO COMMON FOLDER: no sounds at all says so; sounds you already have say where; anything
+        // new joins one of your sources, since a source cannot stand without a font. [B-824, step 7]
+        if (!(_sfImport.candidates || []).length && !(_sfImport.commonPacks || []).length
+            && !(_sfImport.customizedPending || []).length && !_sfImport.stagedJoin && !_sfImport.addMore) {
+          let _ls = null;
+          try { _ls = await window.electronAPI.looseSounds({ uuid: _sfImport.uuid }); } catch {}
+          if (!_sfImport || _sfImport.runId !== myRun) return;
+          const _esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const _what = String(sourcePath || '').split(/[\\/]/).filter(Boolean).pop() || 'this download';
+          if (_ls && _ls.ok && !_ls.audio) {
+            _sfCloseImport();
+            await promptConfirm({ title: 'Nothing to import', message: `No sound files were found in ${_what}.`,
+              confirmText: 'OK', confirmKind: 'primary', hideCancel: true });
+            return;
+          }
+          if (_ls && _ls.ok && _ls.allIn) {
+            const _ans = await _sfAskAlready({ title: 'These sounds are already in your library',
+              bodyHtml: `Every file here is already in <strong>${_esc(_ls.allIn.name)}</strong>.`,
+              openText: 'Show in library', copyText: null });
+            _sfCloseImport();
+            if (_ans === 'open') await _sfOpenSourceDetail(_ls.allIn.uuid);
+            return;
+          }
+          if (_ls && _ls.ok && _ls.audio) {
+            const _reloadSources = async () => {
+              try {
+                const sr = await window.electronAPI.listSources();
+                if (sr && sr.ok && Array.isArray(sr.sources)) { _sfAllSourcesByUuid = {}; for (const s of sr.sources) _sfAllSourcesByUuid[s.uuid] = s; }
+              } catch {}
+            };
+            await _reloadSources();
+            if (!_sfImport || _sfImport.runId !== myRun) return;
+            const _all = Object.values(_sfAllSourcesByUuid || {}).filter((s) => s && s.uuid && s.uuid !== _sfImport.uuid);
+            const _label = (s) => (s.meta && (s.meta.bundleName || s.meta.originalName)) || s.uuid;
+            const _opts = _all.map((s) => ({ value: s.uuid, label: _label(s) })).sort((a, b) => a.label.localeCompare(b.label));
+            // The catalog first: a package or bundle names the download. Sounds a source shares are weaker evidence.
+            const _pre = (_ls.catalog && _ls.catalog.uuid) || (_ls.held[0] && _ls.held[0].uuid) || '';
+            if (_opts.length) {
+              const r = await promptConfirm({
+                title: "These sounds aren't a sound font",
+                message: `${_what} has sound files and no sound font. Add them to one of your sources?`,
+                dropdown: { options: [{ value: '', label: 'Choose a source' }, ..._opts], value: _pre },
+                confirmText: 'Add', confirmKind: 'primary',
+              });
+              if (!_sfImport || _sfImport.runId !== myRun) return;
+              const _to = r && r.confirmed ? r.value : '';
+              if (!_to) { _sfCloseImport(); return; }
+              let _plan = null, _res = null;
+              try { _plan = await window.electronAPI.planJoin({ uuid: _to, pieceName: _what, fromUuid: _sfImport.uuid }); } catch {}
+              if (_plan && _plan.ok) {
+                try { _res = await window.electronAPI.commitJoin({ uuid: _to, fromUuid: _sfImport.uuid, as: _plan.as, name: _plan.name }); } catch {}
+              }
+              const _toName = _label(_sfAllSourcesByUuid[_to] || { uuid: _to });
+              _sfImport.uuid = null;   // moved into your source by the join; nothing of this import's own is left
+              _sfCloseImport();
+              if (_res && _res.ok) {
+                showToast(`Added ${_what} to ${_toName}`, 'success');
+                await _reloadSources();
+                await _sfOpenSourceDetail(_to);
+              } else {
+                promptError('Could not add the sounds', (_res && _res.error) || (_plan && _plan.error) || 'unknown error');
+              }
+              return;
+            }
+          }
         }
         try {
           _sfPopulateReview(sourcePath);
@@ -39778,7 +40222,11 @@ require(['vs/editor/editor.main'], function () {
           const r = await window.electronAPI.listSources();
           const match = r && r.ok && r.sources && r.sources.find(s => s.uuid === existingUuid);
           const displayName = (match && match.meta && match.meta.originalName) || existingUuid;
-          if (_sfDupEls.name) _sfDupEls.name.textContent = displayName;
+          {
+            const _esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            _sfAlreadyText({ title: 'Source already in your library',
+              bodyHtml: `You've already imported this exact source. The contents match a source you have on file as <strong>${_esc(displayName)}</strong>.` });
+          }
           // WHAT "IMPORT AGAIN" WILL DO, DECIDED BEFORE THE DIALOG SHOWS, so the button says it: a
           // folder that IS one font, of a source holding one font, comes in as a version of that font;
           // anything else (a zip, a bundle, a release-shaped folder) as a new source. One decision
@@ -39793,7 +40241,8 @@ require(['vs/editor/editor.main'], function () {
               } catch {}
             }
           }
-          if (_sfDupEls.reimportBtn) _sfDupEls.reimportBtn.textContent = _versionOf ? `Add as a version of ${_versionOf}` : 'Re-import as a new source';
+          // [B-824] An identical source never comes in twice: the way in is a copy of the font you have,
+          // made from the source you already hold, which you can then customize.
           // Stash the import modal so the dup prompt isn't stacked on top
           // of the 100%-progress import modal. Restored in cleanup; the
           // keep/cancel paths then close it via _sfCloseImport, and the
@@ -39849,8 +40298,15 @@ require(['vs/editor/editor.main'], function () {
           // a new source as before. [B-643]
           const onReimport = async () => {
             cleanup();
-            // Decided above, with the label: a release-shaped folder (Proffie/, CFX/, Xeno3/ wrappers)
-            // or a zip takes the ordinary route; Add from folder would refuse a folder of variants.
+            if (window._sfDuplicateFromSource) {
+              recordAlias(); discardStaged();
+              window._sfReturnToSdBrowser = false;
+              _sfCloseImport();
+              await window.refreshSoundFontsView();
+              await window._sfDuplicateFromSource(existingUuid);
+              resolve();
+              return;
+            }
             if (_versionOf && window._sfAddFontFromFolder) {
               discardStaged();
               window._sfReturnToSdBrowser = false;
@@ -39884,9 +40340,14 @@ require(['vs/editor/editor.main'], function () {
         if (_sfImportEls.title) {
           const src = _sfImport && _sfImport.uuid ? _sfAllSourcesByUuid[_sfImport.uuid] : null;
           const sm = (src && src.meta) || {};
-          const sourceLabel = sm.bundleName || sm.originalName || '';
+          const sourceLabel = sm.bundleName || sm.originalName || (_sfImport && _sfImport.titleName) || '';
           const word = isSingleCand ? 'font' : 'fonts';
-          _sfImportEls.title.textContent = isDuplicate
+          // Extras with no font joining your source: files go in, no fonts come out. [B-824]
+          const _sjT = _sfImport && _sfImport.stagedJoin;
+          const _filesOnly = !!(_sjT && _sjT.kind === 'join' && !_sjT.pieceFonts && !(_sfImport.candidates || []).length);
+          _sfImportEls.title.textContent = _filesOnly
+            ? (sourceLabel ? `Add more files to ${sourceLabel}` : 'Add more files to source')
+            : isDuplicate
             ? (sourceLabel ? `Duplicate ${word} from ${sourceLabel}` : `Duplicate ${word} from source`)
             : isAddMore
               ? (sourceLabel
@@ -40133,6 +40594,26 @@ require(['vs/editor/editor.main'], function () {
         // Reset the duplicate-recognition summary from any prior review.
         const _dupHintEl = document.getElementById('sf-review-dup-hint');
         if (_dupHintEl) { _dupHintEl.style.display = 'none'; _dupHintEl.textContent = ''; }
+        // Joined a bundle already in the library: say so first. [B-824]
+        const _joinMsg = window._sfReviewLead ? window._sfReviewLead() : '';
+        if (_dupHintEl && _joinMsg) { _dupHintEl.textContent = _joinMsg; _dupHintEl.style.display = ''; }
+        // [B-824] Source details on a merge: blanks this download fills, and a choice where yours and it differ.
+        {
+          const box = document.getElementById('sf-review-details-merge');
+          const f = (_sfImport && _sfImport.detailsMerge) || [];
+          if (box) {
+            const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const show = (k, v) => (k === 'purchased' ? (v === false ? 'Free' : 'Paid') : String(v));
+            const fills = f.filter((x) => x.kind === 'fill');
+            const chooses = f.filter((x) => x.kind === 'choose');
+            box.style.display = f.length ? '' : 'none';
+            box.innerHTML = !f.length ? '' : '<h4>Source details</h4>'
+              + (fills.length ? `<p class="sf-import-hint" style="margin:0 0 6px 0">From this download, where yours was blank: ${fills.map((x) => `${esc(x.label)}: <strong>${esc(show(x.key, x.incoming))}</strong>`).join('; ')}.</p>` : '')
+              + chooses.map((x) => `<div class="sf-merge-row" data-key="${esc(x.key)}"><span class="sf-merge-label">${esc(x.label)}</span>`
+                + `<label><input type="radio" name="sfm-${esc(x.key)}" value="yours" checked> Yours: <strong>${esc(show(x.key, x.yours))}</strong></label>`
+                + `<label><input type="radio" name="sfm-${esc(x.key)}" value="incoming"> This download: <strong>${esc(show(x.key, x.incoming))}</strong></label></div>`).join('');
+          }
+        }
         // SAY WHAT WAS REFUSED ([B-214]). Reset first: this panel is reused across
         // reviews, and a stale finding here would accuse a clean source.
         const _refEl = document.getElementById('sf-review-refused');
@@ -40295,6 +40776,23 @@ require(['vs/editor/editor.main'], function () {
         const _libNames = _sfAllEntries.map(e => e.name);
         const _seedTaken = new Set(_libNames.map(n => String(n).toLowerCase()));
         const _custRowsHtml = _pendingCust.map((pc, ci) => {
+          // A customized COMMON FOLDER is a row too, ticked, under its own name (taken names get _2 when it comes
+          // back); it is not a font, so its name is shown, not edited, and font names do not apply. [B-824]
+          if (pc.kind === 'common') {
+            return `<div class="sf-review-candidate-row" data-idx="${cands.length + ci}" data-kind="customized" data-ckind="common" data-cidx="${pc.index}" data-already="0">
+            <div class="cand-row-main">
+              <input type="checkbox" class="cand-check" ${pc.present ? '' : 'checked'}>
+              <div class="cand-main">
+                <input type="text" class="cand-name" value="${_sfEscape(pc.name || 'Customized common folder')}" maxlength="64" autocomplete="off" readonly>
+                <div class="cand-path">${_sfEscape(pc.candidatePath || '(source root)')}</div>
+                <div class="cand-status">${pc.present ? `Already in your library as ${_sfEscape(pc.present)}. Tick it to add a copy.` : ''}</div>
+              </div>
+              <div class="cand-meta">
+                <div class="cand-badges"><span class="cand-badge customized" title="This common folder was customized after import. The export carried the customized copy, and checking this row brings it back exactly as it was.">Customized common folder</span></div>
+              </div>
+            </div>
+          </div>`;
+          }
           const _base = pc.name || 'Customized font';
           // Seeded names accumulate, so two restored fonts that share a name do not both seed
           // the same value and collide the moment the user presses Add to Library.
@@ -40302,13 +40800,13 @@ require(['vs/editor/editor.main'], function () {
             ? _jmtNumberedName(_base, [..._seedTaken])
             : _base;
           _seedTaken.add(seedName.toLowerCase());
-          return `<div class="sf-review-candidate-row" data-idx="${cands.length + ci}" data-kind="customized" data-cidx="${ci}" data-already="0">
+          return `<div class="sf-review-candidate-row" data-idx="${cands.length + ci}" data-kind="customized" data-cidx="${pc.index}" data-already="0">
             <div class="cand-row-main">
-              <input type="checkbox" class="cand-check" checked>
+              <input type="checkbox" class="cand-check" ${pc.present ? '' : 'checked'}>
               <div class="cand-main">
                 <input type="text" class="cand-name" value="${_sfEscape(seedName)}" maxlength="64" autocomplete="off">
                 <div class="cand-path">${_sfEscape(pc.candidatePath || '(source root)')}</div>
-                <div class="cand-status"></div>
+                <div class="cand-status">${pc.present ? `Already in your library as ${_sfEscape(pc.present)}. Tick it to add a copy.` : ''}</div>
                 <div class="cand-dup-note cand-cust-note"></div>
               </div>
               <div class="cand-meta">
@@ -40317,12 +40815,72 @@ require(['vs/editor/editor.main'], function () {
             </div>
           </div>`;
         }).join('');
+        // COMMON FOLDERS FOUND HERE are rows too, under the folder that holds them. One you have (built from this
+        // source, or by its sounds) is locked as yours; a new one is ticked and built at Add to Library. [B-824]
+        const _packs = (_sfImport && !_sfImport.isDuplicateMode && _sfImport.commonPacks) || [];
+        const _packRowsHtml = _packs.map((pk, pi) => {
+          const own = pk.owned;
+          return `<div class="sf-review-candidate-row${own ? ' already-imported' : ''}" data-idx="${cands.length + _pendingCust.length + pi}" data-kind="commonpack" data-ckind="common" data-subpath="${_sfEscape(pk.subPath || '')}" data-already="${own ? '1' : '0'}">
+            <div class="cand-row-main">
+              <input type="checkbox" class="cand-check" ${own ? 'disabled' : 'checked'}>
+              <div class="cand-main">
+                <input type="text" class="cand-name" value="${_sfEscape(own ? own.name : (pk.name || 'common'))}" maxlength="64" autocomplete="off" readonly>
+                <div class="cand-path">${_sfEscape(pk.subPath || '(source root)')}</div>
+                <div class="cand-status">${own ? `Already in your library as ${_sfEscape(own.name)}` : ''}</div>
+              </div>
+              <div class="cand-meta">
+                <div class="cand-badges"><span class="cand-badge" title="A common folder: voice prompts and menu sounds the saber shares across fonts.">Common folder</span></div>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+        // CLOSE VERSIONS OF YOUR FONTS this import brought, on the review of your source: ticked, each added as a
+        // version of the font it matches (its own files, that font's source and place). [B-824]
+        const _versions = (_sfImport && _sfImport.versionRows) || [];
+        const _versionRowsHtml = _versions.map((v, vi) => {
+          const _nm = _sfAllEntries.some((e) => String(e.name).toLowerCase() === String(_sfSanitizeName(v.name) || '').toLowerCase())
+            ? _jmtNumberedName(_sfSanitizeName(v.name) || 'font', _sfAllEntries.map((e) => e.name)) : (_sfSanitizeName(v.name) || 'font');
+          return `<div class="sf-review-candidate-row" data-idx="${cands.length + _pendingCust.length + _packs.length + vi}" data-kind="version" data-versionof="${_sfEscape(v.matchName)}" data-fromuuid="${_sfEscape(v.fromUuid)}" data-frompath="${_sfEscape(v.path)}" data-already="0" data-note="${_sfEscape(`A close version of ${v.matchName}. It is added as a version of that font.`)}">
+            <div class="cand-row-main">
+              <input type="checkbox" class="cand-check" checked>
+              <div class="cand-main">
+                <input type="text" class="cand-name" value="${_sfEscape(_nm)}" maxlength="64" autocomplete="off">
+                <div class="cand-path">${_sfEscape(v.path || '(source root)')}</div>
+                <div class="cand-status">A close version of ${_sfEscape(v.matchName)}. It is added as a version of that font.</div>
+              </div>
+              <div class="cand-meta">
+                <div class="cand-badges"><span class="cand-badge" title="Some sounds differ from your font: it comes in beside it, on the same source, with its own files.">Version of ${_sfEscape(v.matchName)}</span></div>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+        // Fonts, common folders, or both: the heading names what is here.
+        {
+          const _h = _sfImportEls.candCount && _sfImportEls.candCount.parentElement;
+          const _fontsHere = cands.length + _pendingCust.filter((p) => p.kind !== 'common').length + _versions.length;
+          const _commonsHere = _packs.length + _pendingCust.filter((p) => p.kind === 'common').length;
+          if (_h && _h.firstChild) _h.firstChild.textContent = (_fontsHere && _commonsHere) ? 'Fonts and common folders found '
+            : _commonsHere ? 'Common folders found ' : 'Sound fonts found ';
+          const _hint = document.getElementById('sf-review-cand-hint');
+          if (_hint) _hint.textContent = !_fontsHere && _commonsHere ? 'Pick which common folders to add to your library.'
+            : 'Pick which fonts to add to your library. Names must use letters, numbers, underscores, or hyphens.';
+          if (_sfImportEls.candCount) {
+            const _total = _fontsHere + _commonsHere;
+            _sfImportEls.candCount.textContent = _total === 0 ? '(none)' : `(${_total})`;
+          }
+          // Extras with no font joining your source: no fonts section at all; the lead line says what happens. [B-824]
+          const _sj = _sfImport && _sfImport.stagedJoin;
+          const _joinNoFonts = !!(_sj && _sj.kind === 'join' && !_sj.pieceFonts) && (_fontsHere + _commonsHere) === 0;
+          if (_h) _h.style.display = _joinNoFonts ? 'none' : '';
+          if (_hint) _hint.style.display = _joinNoFonts ? 'none' : '';
+          _sfImport._joinNoFonts = _joinNoFonts;
+        }
         if (_sfImportEls.candList) {
           if (cands.length === 0) {
             // The hint would sit above real rows and argue with them, so it
             // only renders when there is truly nothing to show.
-            _sfImportEls.candList.innerHTML = _custRowsHtml
-              || '<div class="sf-import-hint">No Proffie-shaped fonts detected inside this source.</div>';
+            _sfImportEls.candList.innerHTML = (_custRowsHtml + _packRowsHtml + _versionRowsHtml)
+              || (_sfImport._joinNoFonts ? '' : '<div class="sf-import-hint">Nothing JMT Studio can import was found inside this source.</div>');
           } else {
             // When reviewing an existing source ("Add more fonts from this
             // source"), mark candidates that already have a library entry
@@ -40335,6 +40893,8 @@ require(['vs/editor/editor.main'], function () {
                   existingByPath.set(m.candidatePath, e.name);
                 }
               }
+              // [B-824] A download becoming your source: your fonts are the rows they will point to.
+              if (_sfImport.repointed) for (const [p, n] of _sfImport.repointed) existingByPath.set(p, n);
             }
             // For duplicate mode: seed names with a non-colliding _N suffix
             // (the app-wide numbering convention) so the import doesn't
@@ -40396,7 +40956,8 @@ require(['vs/editor/editor.main'], function () {
               const _catNameHtml = _catMatch && _catMatch.tier === 'name' && !_curName
                 ? `<div class="cand-cat-note">Suggested name: ${_sfEscape(_catMatch.font.name)}, ${_catMatch.matched} of ${_catMatch.total} sounds match. <a href="#" class="sf-vendor-suggest-apply" data-cat-name="${_sfEscape(_catMatch.font.name)}" data-cat-demo="${_sfEscape(_catMatch.font.demo || '')}" data-cat-store="${_sfEscape(_catMatch.font.store || '')}">Use this name</a></div>`
                 : '';
-              const alreadyName = existingByPath.get(c.path || '');
+              // A font of a joining piece you already have by content is yours too, under its library name. [B-824]
+              const alreadyName = existingByPath.get(c.path || '') || c._ownedAs || '';
               const isAlready = !!alreadyName;
               const badges = [];
               if (c.multiBoard) {
@@ -40423,8 +40984,19 @@ require(['vs/editor/editor.main'], function () {
               // is locked, nothing is checked by default, and already-
               // imported items seed with a _copy suffix so the user can
               // commit immediately without renaming.
-              let checkAttrs, nameAttrs, nameVal, statusHtml, rowAlreadyData, rowAlreadyClass;
-              if (isDuplicate) {
+              let checkAttrs, nameAttrs, nameVal, statusHtml, rowAlreadyData, rowAlreadyClass, rowNote = '', rowCopyName = '';
+              if (isAlready && !isDuplicate) {
+                // A FONT YOU ALREADY HAVE FROM THIS SOURCE: unticked under its own name; ticking it adds a copy, and
+                // only then does it take a copy name. [B-824, the review's rows]
+                checkAttrs = '';
+                nameAttrs = '';
+                nameVal = alreadyName;
+                rowCopyName = _suggestCopyName(alreadyName);
+                statusHtml = `Already in your library as ${_sfEscape(alreadyName)}. Tick it to add a copy.`;
+                rowNote = `Already in your library as ${alreadyName}. Tick it to add a copy.`;
+                rowAlreadyData = '0';
+                rowAlreadyClass = ' already-imported';
+              } else if (isDuplicate) {
                 checkAttrs = _autoCheckDup ? 'checked' : '';
                 nameAttrs = '';
                 nameVal = isAlready ? _suggestCopyName(alreadyName) : initialName;
@@ -40448,7 +41020,11 @@ require(['vs/editor/editor.main'], function () {
                 // It wins over the alternate-version default too: if the user took an
                 // alternate version once, that was a decision, not noise.
                 const _impPaths = (_cur && Array.isArray(_cur.importedPaths)) ? _cur.importedPaths : null;
-                const defaultChecked = _impPaths
+                // [B-824] On the review of a source you hold, only the fonts this import brought start ticked.
+                const _tickOnly = _sfImport && _sfImport.tickOnly;
+                const defaultChecked = _tickOnly
+                  ? _tickOnly.has(c.path || '')
+                  : _impPaths
                   ? _impPaths.includes(c.path || '')
                   : !c.alternateVersion;
                 // Damage overrules a sidecar's recorded choice too: the sidecar says which
@@ -40470,7 +41046,7 @@ require(['vs/editor/editor.main'], function () {
               // data-demourl carries the sidecar's demo link so the commit path
               // sends it instead of the '' it was sending. Empty when there is no
               // sidecar, which is the old behavior exactly.
-              return `<div class="sf-review-candidate-row${rowAlreadyClass}" data-idx="${i}" data-already="${rowAlreadyData}" data-demourl="${_sfEscape(_curDemo)}">
+              return `<div class="sf-review-candidate-row${rowAlreadyClass}" data-idx="${i}" data-already="${rowAlreadyData}" data-note="${_sfEscape(rowNote)}" data-demourl="${_sfEscape(_curDemo)}"${rowCopyName ? ` data-ownname="${_sfEscape(alreadyName)}" data-copyname="${_sfEscape(rowCopyName)}"` : ''}>
                 <div class="cand-row-main">
                   <input type="checkbox" class="cand-check" ${checkAttrs}>
                   <div class="cand-main">
@@ -40497,7 +41073,7 @@ require(['vs/editor/editor.main'], function () {
                   <button class="cand-demo-clear" title="Clear demo link" data-cand-demo-clear="${i}">&#10005;</button>
                 </div>
               </div>`;
-            }).join('') + _custRowsHtml;
+            }).join('') + _custRowsHtml + _packRowsHtml + _versionRowsHtml;
           }
         }
         // The customized row's note is state, not decoration: green while the
@@ -40538,6 +41114,14 @@ require(['vs/editor/editor.main'], function () {
           const name  = row.querySelector('.cand-name');
           row.dataset.edited = 'false';
           row.dataset.suggested = name?.value || '';
+          // A font you have: its own name until ticked, the copy name while ticked, back when unticked. [B-824]
+          if (row.dataset.copyname && check && name) {
+            check.addEventListener('change', () => {
+              if (check.checked && name.value === row.dataset.ownname) name.value = row.dataset.copyname;
+              else if (!check.checked && name.value === row.dataset.copyname) name.value = row.dataset.ownname;
+              name.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+          }
           row.querySelector('[data-cat-name]')?.addEventListener('click', (e) => {
             e.preventDefault();
             const { catName, catDemo, catStore } = e.currentTarget.dataset;
@@ -40694,7 +41278,8 @@ require(['vs/editor/editor.main'], function () {
             const flagged = r.results.length - haveIts;
             const dupHint = document.getElementById('sf-review-dup-hint');
             if (dupHint && (haveIts > 0 || flagged > 0)) {
-              dupHint.textContent = window._sfDupSummaryText(haveIts, flagged, _sfImport.candidates.length);
+              dupHint.textContent = [(window._sfReviewLead ? window._sfReviewLead() : ''),
+                window._sfDupSummaryText(haveIts, flagged, _sfImport.candidates.length)].filter(Boolean).join(' ');
               dupHint.style.display = '';
             }
             if (changedAny) _sfRevalidateCandidates();
@@ -40714,7 +41299,7 @@ require(['vs/editor/editor.main'], function () {
             if (row.dataset.edited === 'true') return;
             // Customized rows keep their sidecar name — the bundle prefix
             // describes the vendor's tree, and these rows don't come from it.
-            if (row.dataset.kind === 'customized') return;
+            if (row.dataset.kind) return;   // customized and common folder rows keep their own names
             const idx = parseInt(row.dataset.idx, 10);
             const c = _sfImport.candidates[idx];
             const newName = _sfSuggestName(c, idx, currentPrefix, prepend);
@@ -40750,6 +41335,8 @@ require(['vs/editor/editor.main'], function () {
           const statusEl = row.querySelector('.cand-status');
           const sanitized = _sfSanitizeName(nameEl?.value || '');
           let err = '';
+          // A customized common folder keeps its own name; font names and their checks do not apply. [B-824]
+          if (row.dataset.ckind === 'common') { if (check?.checked) anyChecked = true; continue; }
           if (check?.checked) {
             anyChecked = true;
             if (!sanitized) err = 'Name is required';
@@ -40760,7 +41347,8 @@ require(['vs/editor/editor.main'], function () {
           }
           nameEl?.classList.toggle('invalid', !!err);
           if (statusEl) {
-            statusEl.textContent = err;
+            // A row's own standing note (a copy row says whose copy it is) shows whenever there is no error.
+            statusEl.textContent = err || row.dataset.note || '';
             statusEl.classList.toggle('error', !!err);
           }
           if (err) anyError = true;
@@ -40777,7 +41365,9 @@ require(['vs/editor/editor.main'], function () {
           _sfImportEls.vendor.classList.toggle('invalid', vendorMissing && anyChecked);
         }
         if (_sfImportEls.confirmBtn) {
-          _sfImportEls.confirmBtn.disabled = !anyChecked || anyError || vendorMissing;
+          // A staged join is a change by itself: extras with no font still go into your source. [B-824]
+          const _joinOnly = !!(_sfImport && _sfImport.stagedJoin && _sfImport.stagedJoin.kind === 'join');
+          _sfImportEls.confirmBtn.disabled = (!anyChecked && !_joinOnly) || anyError || vendorMissing;
         }
       };
 
@@ -40789,11 +41379,22 @@ require(['vs/editor/editor.main'], function () {
         // restore from the deferred payload, unchecked ones simply never
         // land — the row's amber note already said so.
         const custPicks = [];
+        // Common folders found in this import, ticked: built from the stored source at Add to Library. [B-824]
+        const packPicks = [];
         for (const row of rows) {
           if (row.dataset.already === '1') continue;
           const check = row.querySelector('.cand-check');
           const nameEl = row.querySelector('.cand-name');
           if (!check?.checked) continue;
+          if (row.dataset.kind === 'commonpack') {
+            packPicks.push({ subPath: row.dataset.subpath || '', name: (nameEl?.value || '').trim() || 'common' });
+            continue;
+          }
+          if (row.dataset.kind === 'version') {
+            picks.push({ candidate: { name: nameEl?.value || '', path: row.dataset.frompath || '' }, name: _sfSanitizeName(nameEl?.value || ''),
+              versionOf: row.dataset.versionof, fromUuid: row.dataset.fromuuid, demoUrl: '', image: '' });
+            continue;
+          }
           if (row.dataset.kind === 'customized') {
             custPicks.push({
               index: parseInt(row.dataset.cidx, 10),
@@ -40818,6 +41419,19 @@ require(['vs/editor/editor.main'], function () {
             image: row.dataset.image || '',
           });
         }
+        // [B-824] ON A NEW DOWNLOAD, a font you own ticked here is a copy from the source you hold, and a close
+        // version of yours is added as a version of it, never a second copy of the same font from this download.
+        if (!_sfImport.isExistingReview) {
+          const _mres = (_sfImport._matchRes && Array.isArray(_sfImport._matchRes.results)) ? _sfImport._matchRes.results : [];
+          const _byP = new Map(_mres.filter((x) => x && x.matchName && !x.ownedElsewhere).map((x) => [String(x.path || ''), x]));
+          for (const p of picks) {
+            if (p.versionOf || p.copyOf) continue;
+            const x = _byP.get(String((p.candidate && p.candidate.path) || ''));
+            if (!x) continue;
+            if (x.fullyOwned) p.copyOf = x.matchName;
+            else { p.versionOf = x.matchName; p.fromUuid = _sfImport.uuid; }   // a close version of that font
+          }
+        }
         // [B-641] What is going in, by candidate path, so _sfCloseImport records the incoming name
         // only on matched fonts that were NOT imported. Set before the early return: pressing
         // Import with nothing ticked imports nothing, and every match is then a kept recommendation.
@@ -40825,7 +41439,12 @@ require(['vs/editor/editor.main'], function () {
         // A customized-only commit is a legitimate import — it is exactly the
         // customize-in-place round trip, where the stock row stays unchecked
         // by the user's own record.
-        if (picks.length === 0 && custPicks.length === 0) return;
+        const _joinOnly = !!(_sfImport.stagedJoin && _sfImport.stagedJoin.kind === 'join');   // extras with no font [B-824]
+        if (picks.length === 0 && custPicks.length === 0 && packPicks.length === 0 && !_joinOnly) return;
+        // Where the common folders found here will be built from: a joined piece lands under its folder name
+        // in the source it joins; otherwise the source this review is of.
+        const _packBase = (_sfImport.stagedJoin && _sfImport.stagedJoin.kind === 'join')
+          ? { uuid: _sfImport.stagedJoin.uuid, pre: `${_sfImport.stagedJoin.as}/` } : { uuid: null, pre: '' };
         const isAddMore = !!_sfImport.isExistingReview;
         // Use the existing source's saved meta for author/date/purchased
         // when we're in the add-more flow (the source-metadata form was
@@ -40870,6 +41489,76 @@ require(['vs/editor/editor.main'], function () {
         }
         _sfShowPhase('creating');
         if (_sfImportEls.createBar) _sfImportEls.createBar.style.width = '0%';
+        // [B-824] A STAGED JOIN IS APPLIED NOW, the first write of the commit: the piece goes into the source it
+        // joins, then each pick is read back from that source's fonts by the path the review showed it under.
+        let _discardAfter = null;
+        let _stagedDone = null;   // what a merge into your source did, for the closing summary [B-824]
+        const _detailUpdates = _sfDetailsMergeUpdates();
+        if (_sfImport && _sfImport.stagedJoin) {
+          const sj = _sfImport.stagedJoin;
+          const _into = _sfImport.joinedBundle || _sfImport.heldName || 'the source';
+          if (_sfImportEls.createLabel) _sfImportEls.createLabel.textContent = `Adding to ${_into}…`;
+          // The merge's own progress: bytes moved and time spent, as an import shows them. [B-824]
+          const _jStart = Date.now();
+          const _fmtB = (n) => (window._sfFormatBytes ? window._sfFormatBytes(n) : `${n} B`);
+          const _jDur = (sec) => (window._sfFormatDuration ? window._sfFormatDuration(sec) : `${Math.round(sec)}s`);
+          const _jTick = () => { if (_sfImportEls.createElapsed) _sfImportEls.createElapsed.textContent = `${_jDur((Date.now() - _jStart) / 1000)} elapsed`; };
+          _jTick();
+          const _jTicker = setInterval(_jTick, 1000);
+          let _jUnsub = null;
+          try {
+            _jUnsub = window.electronAPI.onSourceImportProgress((d) => {
+              if (!d) return;
+              if (d.stage === 'copying' && d.totalBytes) {
+                const pct = Math.min(100, Math.floor((d.bytes / d.totalBytes) * 100));
+                if (_sfImportEls.createBar) _sfImportEls.createBar.style.width = `${pct}%`;
+                if (_sfImportEls.createDetail) _sfImportEls.createDetail.textContent = `${_fmtB(d.bytes)} / ${_fmtB(d.totalBytes)} (${pct}%)`;
+              } else if (d.stage === 'deduping' && d.totalFiles) {
+                const pct = Math.min(100, Math.floor(((d.fileCount || 0) / d.totalFiles) * 100));
+                if (_sfImportEls.createBar) _sfImportEls.createBar.style.width = `${pct}%`;
+                if (_sfImportEls.createDetail) _sfImportEls.createDetail.textContent = `Matching against your library: ${(d.fileCount || 0).toLocaleString()} / ${d.totalFiles.toLocaleString()} files (${pct}%)`;
+              } else if (d.stage === 'expanding' || d.stage === 'deduping') {
+                if (_sfImportEls.createDetail) _sfImportEls.createDetail.textContent = d.stage === 'expanding' ? 'Unpacking…' : 'Matching against your library…';
+              }
+            });
+          } catch {}
+          let jr = null;
+          try {
+            jr = sj.kind === 'review'
+              // Nothing to store: this import's own copy goes once the fonts are built (a version reads its files
+              // from it); the fonts come from the source you hold.
+              ? (_discardAfter = sj.fromUuid, { ok: true })
+              : sj.kind === 'replace'
+              ? await window.electronAPI.replaceWithSource({ uuid: sj.uuid, targets: sj.targets })
+              : await window.electronAPI.commitJoin({ uuid: sj.uuid, fromUuid: sj.fromUuid, as: sj.as, name: sj.name, replaces: sj.replaces || [] });
+          } catch (e) { jr = { ok: false, error: String(e && e.message || e) }; }
+          clearInterval(_jTicker);
+          if (_jUnsub) { try { _jUnsub(); } catch {} }
+          if (_sfImportEls.createDetail) _sfImportEls.createDetail.textContent = '';
+          if (!jr || !jr.ok) {
+            promptError('Could not add it to that source', (jr && jr.error) || 'unknown error');
+            _sfShowPhase('review');
+            return;
+          }
+          _sfImport.stagedJoin = null;   // applied: a close from here never removes anything
+          _stagedDone = { kind: sj.kind, into: _into, uuid: sj.uuid, piece: sj.name || '',
+            moved: (jr.moved && Array.isArray(jr.moved.fonts)) ? jr.moved.fonts.length : 0,
+            replacedFolders: Array.isArray(jr.replacedFolders) ? jr.replacedFolders : [],
+            movedNames: (jr.moved && Array.isArray(jr.moved.fonts)) ? jr.moved.fonts.map((f) => f.name).filter(Boolean) : [],
+            keptOwn: jr.keptOwn | 0 };
+          // [B-824, rule 11] What this import brought to the source: its receipts (a review keeps them before its own
+          // copy goes) and the details chosen in the review.
+          if (sj.kind === 'review') { try { await window.electronAPI.carryReceipts({ fromUuid: sj.fromUuid, toUuid: sj.uuid }); } catch {} }
+          if (Object.keys(_detailUpdates).length) { try { await window.electronAPI.updateSourceMeta({ uuid: sj.uuid, updates: _detailUpdates }); } catch {} }
+          let fresh = [];
+          try { _sfSourceCandidatesCache.delete(sj.uuid); fresh = (await _sfFetchSourceCandidatesCached(sj.uuid)) || []; } catch {}
+          for (const p of picks) {
+            const at = p.candidate && (p.candidate.path || '');
+            const hit = fresh.find((c) => (c.path || '') === at);
+            if (hit) p.candidate = hit;
+          }
+          _sfImport.candidates = fresh.length ? fresh : _sfImport.candidates;
+        }
         // Elapsed clock for the whole post-review stretch (Adding + Optimizing),
         // starting at Save so it measures machine work, not review think-time.
         // Same independent 1s tick convention as the copy phase and bulk import.
@@ -41043,6 +41732,19 @@ require(['vs/editor/editor.main'], function () {
             window.electronAPI.discardCustomized({ curationTmp: _pl.curationTmp }).catch(() => {});
           }
         }
+        // THE COMMON FOLDERS TICKED IN THIS REVIEW are built now, each from its subtree of the source. [B-824]
+        const builtCommons = [];
+        for (const pk of packPicks) {
+          if (_sfImportEls.createLabel) _sfImportEls.createLabel.textContent = `Adding common folder ${pk.name}…`;
+          let br = null;
+          try {
+            br = await window.electronAPI.buildCommonFromSource({ uuid: _packBase.uuid || _sfImport.uuid, subPath: `${_packBase.pre}${pk.subPath}`,
+              name: pk.name, importedFrom: String(_sfImport.sourcePath || '').split(/[\\/]/).filter(Boolean).pop() || '' });
+          } catch (e) { br = { ok: false, error: String(e && e.message || e) }; }
+          if (br && br.ok) builtCommons.push(br.name);
+          else await _sfShowPartialFailures('Some common folders could not be added', [{ name: pk.name, error: (br && br.error) || 'unknown error' }]);
+        }
+        if (builtCommons.length) { try { if (typeof _sfRefreshCommons === 'function') await _sfRefreshCommons(); } catch {} }
         if (_sfCreateProgressUnsub) { try { _sfCreateProgressUnsub(); } catch {} }
         _sfCreateProgressUnsub = window.electronAPI.onEntryCreateProgress((data) => {
           if (!data) return;
@@ -41072,10 +41774,28 @@ require(['vs/editor/editor.main'], function () {
           // value means the user left it alone, and the font's own carried creator stands.
           const _curSrcVendor = (_sfImport.curation && _sfImport.curation.source && _sfImport.curation.source.vendor) || null;
           const pickAuthor = (_curPick.author && entryAuthor === _curSrcVendor) ? _curPick.author : entryAuthor;
+          // A copy or a version lives on the source of the font it comes from, at that font's place; a version
+          // brings its own files from this import's copy. [B-824]
+          let _entrySrc = _sfImport.uuid, _entryCand = pick.candidate, _folderSrc = null;
+          const _anchorName = pick.copyOf || pick.versionOf;
+          if (_anchorName) {
+            const _am = ((_sfAllEntries || []).find((en) => en.name === _anchorName) || {}).meta;
+            if (_am && _am.sourceUuid && _am.candidatePath != null) {
+              _entrySrc = _am.sourceUuid;
+              _entryCand = { ...(pick.candidate || {}), path: _am.candidatePath || '', nested: !!_am.nested };
+              if (pick.versionOf) {
+                let _cf = null;
+                try { _cf = await window.electronAPI.candidateFolder({ uuid: pick.fromUuid || _sfImport.uuid, path: (pick.candidate && pick.candidate.path) || '' }); } catch {}
+                if (_cf && _cf.ok) _folderSrc = { folderPath: _cf.folderPath };
+                else { failures.push({ name: pick.name, error: (_cf && _cf.error) || 'Could not read the version\'s files' }); continue; }
+              }
+            }
+          }
           const res = await window.electronAPI.createEntry({
-            sourceUuid: _sfImport.uuid,
-            candidate: pick.candidate,
+            sourceUuid: _entrySrc,
+            candidate: _entryCand,
             name: pick.name,
+            ...(_folderSrc ? { folderSource: _folderSrc } : {}),
             metadata: {
               author: pickAuthor,
               purchased,
@@ -41099,6 +41819,7 @@ require(['vs/editor/editor.main'], function () {
           }
         }
         if (_sfCreateProgressUnsub) { try { _sfCreateProgressUnsub(); } catch {} _sfCreateProgressUnsub = null; }
+        if (_discardAfter) { try { await _sfDiscardSource(_discardAfter, 'a review of a source already held'); } catch {} }
         if (_sfImportEls.createBar) _sfImportEls.createBar.style.width = '100%';
         if (failures.length) {
           await _sfShowPartialFailures('Some entries failed', failures);
@@ -41112,7 +41833,7 @@ require(['vs/editor/editor.main'], function () {
         // A customized-only commit added no stock rows but still changed the
         // library — the close-out is owed either way.
         const showCloseout = !!(_sfImport && !_sfImport.isExistingReview
-          && (successCount > 0 || restoredNames.length > 0));
+          && (successCount > 0 || restoredNames.length > 0 || builtCommons.length > 0));
         const closeoutSrc = _sfImport
           ? { fromLink: !!_sfImport.fromLink, sourcePath: _sfImport.sourcePath || '',
               // Duplicate from source and a review of a stored source read the LIBRARY: sourcePath is
@@ -41201,6 +41922,12 @@ require(['vs/editor/editor.main'], function () {
               ? `This zip${_alsoWord} carried the customized font <strong>${esc(closeoutRestored[0])}</strong>. JMT Studio restored it to your library.`
               : `This zip${_alsoWord} carried ${closeoutRestored.length} customized fonts. JMT Studio restored them to your library: ${closeoutRestored.map(esc).join(', ')}.`);
           }
+          // Common folders found in the import and built from it. [B-824]
+          if (builtCommons.length) {
+            parts.push(builtCommons.length === 1
+              ? `The common folder <strong>${esc(builtCommons[0])}</strong> was added.`
+              : `${builtCommons.length} common folders were added: ${builtCommons.map(esc).join(', ')}.`);
+          }
           // Damaged sounds that were dropped. Stripping them is correct and already happened;
           // staying silent about it was the defect - the font arrives one file lighter and
           // nothing says which, so a missing effect later reads as the app losing a file.
@@ -41277,6 +42004,29 @@ require(['vs/editor/editor.main'], function () {
           _sfCloseImport();
           await window.refreshSoundFontsView();
           await closeoutDone;
+        } else if (_stagedDone) {
+          // A MERGE INTO A SOURCE YOU HOLD ENDS ON WHAT IT DID, not on a closed window. [B-824]
+          const sd = _stagedDone;
+          const lines = [];
+          if (sd.kind === 'join') lines.push(`${sd.piece || 'This download'} went into ${sd.into}.`);
+          // It took the place of a folder it holds all of; the fonts on that folder moved into it, unchanged.
+          // Sounds a moved font kept that are in no source now live in the pool; the font is then Customized.
+          if (sd.kind === 'join' && sd.replacedFolders.length) {
+            const _who = sd.movedNames.join(', ');
+            const _uses = sd.movedNames.length === 1 ? 'uses' : 'use';
+            lines.push(`It replaced ${sd.replacedFolders.join(', ')}${sd.movedNames.length
+              ? (sd.keptOwn ? `; ${_who} now ${_uses} its files and ${sd.movedNames.length === 1 ? 'keeps' : 'keep'} ${sd.keptOwn} sound${sd.keptOwn === 1 ? '' : 's'} of ${sd.movedNames.length === 1 ? 'its' : 'their'} own, so ${sd.movedNames.length === 1 ? 'it is' : 'they are'} Customized`
+                : `; ${_who} now ${_uses} its files, unchanged`) : ''}.`);
+          }
+          if (sd.kind === 'replace') lines.push(`This download is now ${sd.into}'s source${sd.moved ? `; ${sd.moved} of your font${sd.moved === 1 ? '' : 's'} moved to it, unchanged` : ''}.`);
+          if (successCount > 0) lines.push(successCount === 1 ? `${picks[0].name} was added to your library.` : `${successCount} fonts were added to your library.`);
+          if (restoredNames.length) lines.push(`Brought back: ${restoredNames.join(', ')}.`);
+          if (builtCommons.length) lines.push(`Common folder${builtCommons.length === 1 ? '' : 's'} added: ${builtCommons.join(', ')}.`);
+          if (!lines.length) lines.push(`Nothing new was added to ${sd.into}.`);
+          _sfCloseImport();
+          await window.refreshSoundFontsView();
+          const r = await promptConfirm({ title: `Added to ${sd.into}`, message: lines.join(' '), confirmText: 'Show in library', cancelText: 'Done', confirmKind: 'primary' });
+          if (r && (r === true || r.confirmed)) await _sfOpenSourceDetail(sd.uuid);
         } else {
           _sfCloseImport();
           await window.refreshSoundFontsView();
@@ -46582,6 +47332,7 @@ require(['vs/editor/editor.main'], function () {
         }
       };
       window._sfAddFontFromFolder = (...a) => _sfAddFontFromFolder(...a);   // [B-643] the re-import door
+      window._sfDuplicateFromSource = (...a) => _sfDuplicateFromSource(...a);   // [B-824] the exact-match door
       _sfSourceDetailEls.addMoreBtn?.addEventListener('click', async () => {
         if (!_sfSourceOriginalUuid) return;
         await _sfSourceCommitChain;
@@ -51199,6 +51950,8 @@ require(['vs/editor/editor.main'], function () {
         if (_sfImport?.runId !== myRun) return;
         _sfImport.vendor = (vendorRes && vendorRes.ok) ? vendorRes : null;
         _sfImport.candidates = candidates;
+        await _sfLoadCommonPacks();
+        if (_sfImport?.runId !== myRun) return;
         _sfPopulateReview(sourcePath);
         _sfShowPhase('review');
       };

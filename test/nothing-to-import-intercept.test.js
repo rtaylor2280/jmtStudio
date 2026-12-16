@@ -195,8 +195,13 @@ const cands   = (...names)        => names.map(n => ({ name: n, path: `/p/${n}` 
   const sites = [];
   const re = /_sfPopulateReview\(sourcePath\)/g;
   let m; while ((m = re.exec(html))) sites.push(m.index);
-  ok('all three _sfPopulateReview(sourcePath) call sites still exist', sites.length === 3,
+  // [B-824] The first is the duplicate branch's own review (an export of a source already held, its
+  // missing customized fonts as rows), which returns before the interception is reached.
+  ok('all four _sfPopulateReview(sourcePath) call sites still exist', sites.length === 4,
      `${sites.length} found`);
+  ok('the first is the restored-export review, inside the duplicate branch',
+     /_sfImport\.restoringExport = true;/.test(html.slice(sites[0] - 1500, sites[0])));
+  sites.shift();
 
   const showAt = html.indexOf('_sfShowDuplicateFont(_allOwned');
   ok('the interception is wired at exactly one place', showAt > 0
@@ -253,11 +258,13 @@ const cands   = (...names)        => names.map(n => ({ name: n, path: `/p/${n}` 
   const dlg = lift('_sfShowDuplicateFont');
   // NOT A BLOCK. Rejected the disabled checkbox on 2026-09-13 for the
   // same reason: the app may say "you already have this", never "you may not".
-  ok('import-anyway resolves TRUE, so the review still opens',
-     /const onImport = \(\) => \{[^}]*resolve\(true\)/.test(dlg),
-     dlg.slice(dlg.indexOf('const onImport'), dlg.indexOf('const onImport') + 120));
-  ok('open-existing and cancel resolve FALSE',
-     /resolve\(false\)/.test(dlg) && (dlg.match(/resolve\(false\)/g) || []).length === 2);
+  // [B-824] The middle door now opens Duplicate font from source on the source holding the matched
+  // fonts (a copy, not a second source); only with no such source does it fall through to the review.
+  ok('the copy door opens the duplicate screen, and falls through to the review only without a source',
+     /const onImport = async \(\) => \{[\s\S]*?_sfDuplicateFromSource\(target\[0\]\)[\s\S]*?resolve\(false\)[\s\S]*?resolve\(true\);\s*\};/.test(dlg),
+     dlg.slice(dlg.indexOf('const onImport'), dlg.indexOf('const onImport') + 200));
+  ok('open-existing, cancel and the copy door resolve FALSE',
+     /resolve\(false\)/.test(dlg) && (dlg.match(/resolve\(false\)/g) || []).length === 3);
   ok('missing markup never traps the import',
      /if \(!els\.modal\) \{ resolve\(true\)/.test(dlg),
      'a dialog that failed to load must fall through to the review, not deadlock');
@@ -318,7 +325,7 @@ const cands   = (...names)        => names.map(n => ({ name: n, path: `/p/${n}` 
   ok('and with several matches it offers the library instead of guessing one',
      /Back to my library/.test(dlg) && /const one = matched\.length === 1/.test(dlg));
   ok('choosing not to import drops the orphan source',
-     (dlg.match(/_sfCloseImport\(\)/g) || []).length === 2,
+     (dlg.match(/_sfCloseImport\(\)/g) || []).length === 3,
      'the source is on disk by this point; open-existing and cancel both owe its removal');
   ok('the list styling exists for the multi-font case',
      html.includes('.sf-dupfont-list {'));
