@@ -213,7 +213,7 @@ function ok(name, cond, extra) {
   ok('the headline says how many are being skipped',
      /archive\$\{_emptyCount === 1 \? '' : 's'\} with no sound font in/.test(html));
   ok('the breakdown agrees with the headline',
-     /rows\.push\(\['New sound fonts', Math\.max\(0, st\.new - _emptyCount\)\]\)/.test(html),
+     /rows\.push\(\['New sound fonts', _shown\]\)/.test(html) && /\$\{_shown\}<\/strong> new sound font/.test(html),
      'two numbers on one screen that contradict each other is worse than one wrong number');
   ok('the breakdown names the no-font bucket, and the summary says Review can add them to a source',
      /'No sound font inside', _emptyCount/.test(html) && /Review Import can add \$\{_emptyCount === 1 \? 'it' : 'them'\} to one of your sources/.test(html));

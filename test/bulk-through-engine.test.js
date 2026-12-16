@@ -120,7 +120,7 @@ async function scenario(build) {
     check('the review sentence says what happens to a font you have, only when the run holds one', html.includes('New fonts become sources of their own; a font you already have comes in beside it.') && html.includes('_guidedSources.some(x => x._match || x._duplicate || x._owned || x._joinSource'));
     check('a row that replaces a source carries it to the run and says so',
       html.includes("if (r.replaces) { s._replaces = r.replaces.map(x => x.uuid); s._replacesNames = r.replaces.map(x => x.name); }")
-      && /Merges with your source \$\{[\s\S]{0,120}your fonts carry over unchanged\./.test(html));
+      && /Merges with your source \$\{[\s\S]{0,120}your fonts move onto it and keep any sounds of their own\./.test(html));
     check('a zip gets the Replace / Add as version pick, Add as version first', /sel\.value = \/\\\.zip\$\/i\.test\(src\.absPath\) \? 'version' : 'replace';/.test(html)
       && !/src\.absPath && !\/\\\.zip\$\/i\.test\(src\.absPath\)\) \{/.test(html));
     check('the summary counts a replaced source', /merged with your source \(\$\{moved\} of your font/.test(html));
