@@ -1027,6 +1027,14 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
     if (!cands.length) return;
     let d = null;
     try { d = await require('./importPlan').decideImport({ userData, uuid: r.prepared.uuid, candidates: cands, catalog }); } catch {}
+    // A source of yours that is the folder of a font this download brings (a card's font folder, customized or
+    // not) is replaced by it too: your font moves onto the download and keeps any sounds of its own. [B-824]
+    if (d && d.action !== 'replace' && d.target) {
+      try {
+        const w = await soundFontSources.joinReplaces(userData, d.target, r.prepared.uuid);
+        if (w.length === 1 && w[0] === '') d = { ...d, action: 'replace', targets: [d.target] };
+      } catch {}
+    }
     if (d && d.action === 'replace' && Array.isArray(d.targets) && d.targets.length) {
       r.replaces = d.targets.map(u => ({ uuid: u, name: soundFontSources.sourceDisplayName(userData, u) }));
       if (r.owned) {

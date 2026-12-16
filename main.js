@@ -7600,6 +7600,11 @@ ipcMain.handle('sources:planJoin', async (_, { uuid, pieceName, fromUuid } = {})
     const m = soundFontSources.readSourceMeta(require('path').join(soundFontSources.sourcesRoot(userData), uuid));
     if (!m) return { ok: false, error: 'That source is not in the library' };
     const replaces = await soundFontSources.joinReplaces(userData, uuid, fromUuid || null);
+    // The whole source is the folder of a font this piece is: the piece replaces the source instead of joining it.
+    if (replaces.length === 1 && replaces[0] === '' && fromUuid) {
+      const plan = soundFontSources.planReplace({ userData, uuid: fromUuid, targets: [uuid] });
+      if (plan && plan.ok) return { ok: true, uuid, wholeSource: true, plan, name: m.originalName || '' };
+    }
     return { ok: true, uuid, as: soundFontSources.planJoinName(userData, uuid, pieceName, fromUuid || null, replaces),
       top: soundFontSources.pieceTopFolder(userData, fromUuid || null), replaces, name: m.originalName || '' };
   } catch (err) { return { ok: false, error: String(err && err.message || err) }; }

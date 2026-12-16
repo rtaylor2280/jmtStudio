@@ -3694,7 +3694,23 @@ async function joinReplaces(userData, uuid, fromUuid) {
   // Who wins: the catalog, when it names a font of this folder and a font of the piece as the same font; otherwise
   // the piece is that folder when it brings at least half of it, not a file or two it happens to share.
   const sameFont = await _catalogSameFont(userData, uuid, fromUuid, mine, arriving);
-  return [...byTop].filter(([t, hs]) => hs.length && hs.every(h => safe(h, t))
+  // The folders weighed are the ones your fonts are in. A font at the top of the source (a card's font folder
+  // imported on its own) makes the whole source its folder: '' stands for that, and the caller replaces the
+  // source, with that font's own sounds kept for it.
+  const fontTops = new Set();
+  for (const e of require('./soundFontEntries').listEntriesBySourceUuid(userData, uuid)) {
+    const cp = String((e.meta && e.meta.candidatePath) || '').replace(/\\/g, '/');
+    fontTops.add(cp ? cp.split('/')[0] : '');
+  }
+  if (fontTops.has('')) {
+    const all = mine.filter(r => r && r.fileHash && r.fileHash !== '<empty>').map(r => r.fileHash);
+    const inFont = new Set();
+    try { for (const [h, w] of require('./soundFontContentIndex').libraryHashes(userData, { excludeSourceUuids: [fromUuid, uuid] })) if ([...w].length) inFont.add(h); } catch {}
+    const ok = all.length && all.every(h => arrH.has(h) || inFont.has(h))
+      && (sameFont.has('') || all.filter(h => arrH.has(h)).length * 2 >= all.length);
+    return ok ? [''] : [];
+  }
+  return [...byTop].filter(([t, hs]) => hs.length && fontTops.has(t) && hs.every(h => safe(h, t))
     && (sameFont.has(t) || hs.filter(h => arrH.has(h)).length * 2 >= hs.length)).map(([t]) => t).sort();
 }
 
@@ -3713,9 +3729,9 @@ async function _catalogSameFont(userData, uuid, fromUuid, mine, arriving) {
   if (!inPiece.size) return out;
   for (const e of require('./soundFontEntries').listEntriesBySourceUuid(userData, uuid)) {
     const cp = String((e.meta && e.meta.candidatePath) || '');
-    if (!cp.includes('/') && !cp) continue;
     const n = named(mine, cp);
-    if (n && inPiece.has(n)) out.add(cp.split('/')[0]);
+    // '' is a font at the top of the source: the whole source is its folder.
+    if (n && inPiece.has(n)) out.add(cp ? cp.split('/')[0] : '');
   }
   return out;
 }
@@ -3796,7 +3812,7 @@ async function commitStagedJoin({ userData, uuid, fromUuid, as, name, replaces =
       res.moved = { fonts: moves };
       // A file a moved font keeps that the library now holds nowhere else goes to the pool, and the font links to it
       // there: nothing is lost, and it has a home that is not the folder that went. [B-824]
-      try { const pr = _poolMovedFonts(userData, uuid, moves, candSets); res.pooled = pr.pooled; res.keptOwn = pr.kept; } catch {}
+      try { const pr = _poolMovedFonts(userData, uuid, moves, candSets); res.pooled = pr.pooled; res.keptOwn = pr.kept; res.keptBy = pr.keptBy; } catch {}
     }
   }
   try {
@@ -3899,7 +3915,11 @@ function _replace({ userData, uuid, targets, candidatePaths, write }) {
     if (require('./soundFontEntries').listEntriesBySourceUuid(userData, t).length) continue;
     try { deleteSource(userData, t); removed.push(t); } catch {}
   }
-  return { ok: true, moved, removed };
+  // Sounds a moved font has that its new place does not: given a home in the pool when nothing else holds them.
+  // After the old source goes, so it does not count as their home. The font is then Customized by exactly those.
+  let pooled = 0, keptOwn = 0, keptBy = {};
+  try { if (moved.fonts.length) { const pr = _poolMovedFonts(userData, uuid, moved.fonts, candSets); pooled = pr.pooled; keptOwn = pr.kept; keptBy = pr.keptBy; } } catch {}
+  return { ok: true, moved, removed, pooled, keptOwn, keptBy };
 }
 
 function _poolMovedFonts(userData, uuid, moves, candSets) {
@@ -3907,6 +3927,7 @@ function _poolMovedFonts(userData, uuid, moves, candSets) {
   const E = require('./soundFontEntries');
   const fh = require('./soundFontFileHash');
   let pooled = 0, kept = 0;   // kept: sounds a moved font has beyond its new place; pooled: those given a pool home
+  const keptBy = {};          // the same, per font
   let lib = null, index = null;
   for (const m of moves) {
     const dir = path.join(E.entriesRoot(userData), m.name);
@@ -3915,7 +3936,7 @@ function _poolMovedFonts(userData, uuid, moves, candSets) {
     for (const f of walk(dir)) {
       let h = null; try { h = fh.hashFile(f); } catch { continue; }
       if (!h || inPlace.has(h)) continue;
-      kept++;
+      kept++; keptBy[m.name] = (keptBy[m.name] || 0) + 1;
       if (!lib) lib = CI.libraryHashes(userData);
       // Held anywhere but this font (another source, another font, the pool): it already has a home.
       if (!index) index = CI.buildIndex(userData);
@@ -3926,7 +3947,7 @@ function _poolMovedFonts(userData, uuid, moves, candSets) {
       }
     }
   }
-  return { pooled, kept };
+  return { pooled, kept, keptBy };
 }
 
 // The receipts linked to one source, linked to another too: a review of a source you hold keeps what this
