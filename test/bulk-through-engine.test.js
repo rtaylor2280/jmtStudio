@@ -112,7 +112,7 @@ async function scenario(build) {
     check('a download that replaces a source is not joined to it as a bundle piece', mj.length > 0 && /!r\.replaces && r\.catalogBundle/.test(mj));
     check('nor grouped into a new bundle', gb.length > 0 && /r\.joinSource \|\| r\.replaces \|\|/.test(gb));
     check('the replace decision is made before the catalog joins', bulk.indexOf('A FULLER COPY OF A SOURCE YOU HAVE REPLACES IT') > 0
-      && bulk.indexOf('A FULLER COPY OF A SOURCE YOU HAVE REPLACES IT') < bulk.indexOf('await _markJoins({ userData, sources, results })'));
+      && bulk.indexOf('A FULLER COPY OF A SOURCE YOU HAVE REPLACES IT') < bulk.indexOf('await _markJoins({ userData, sources, results'));
   }
   console.log('the review');
   {
@@ -120,7 +120,7 @@ async function scenario(build) {
     check('the review sentence says what happens to a font you have, only when the run holds one', html.includes('New fonts become sources of their own; a font you already have comes in beside it.') && html.includes('_guidedSources.some(x => x._match || x._duplicate || x._owned || x._joinSource'));
     check('a row that replaces a source carries it to the run and says so',
       html.includes("if (r.replaces) { s._replaces = r.replaces.map(x => x.uuid); s._replacesNames = r.replaces.map(x => x.name); }")
-      && /Merges with your source \$\{[\s\S]{0,120}your fonts move onto it and keep any sounds of their own\./.test(html));
+      && /Merges with your source \$\{[\s\S]{0,120}your fonts move onto it and keep any files of their own\./.test(html));
     check('a zip gets the Replace / Add as version pick, Add as version first', /sel\.value = \/\\\.zip\$\/i\.test\(src\.absPath\) \? 'version' : 'replace';/.test(html)
       && !/src\.absPath && !\/\\\.zip\$\/i\.test\(src\.absPath\)\) \{/.test(html));
     check('the summary counts a replaced source', /merged with your source \(\$\{moved\} of your font/.test(html));

@@ -225,6 +225,37 @@ async function decide(ud, uuid, catalog = null) {
       JSON.stringify({ r, sub: cm.sourceSubPath }));
   }
 
+  console.log('a close version the catalog names as another font: a new source, not yours [B-822]');
+  {
+    const FC = require('../fontCatalogue');
+    const fh = require('../soundFontFileHash');
+    const ud = path.join(root, 'u12');
+    // Alpha sold alone; a bundle whose AlphaPrime shares most of Alpha's sounds and is its own product.
+    const h = await store(ud, root, pack({ Alpha: A }), 'Single');
+    await own(ud, h, 'Alpha', 'Alpha');
+    const x = await store(ud, root, pack({ AlphaPrime: font('ALPHA', { clsh1: '-v2', swng1: '-v2' }), Bravo: B }), 'Bundle');
+    const recs = (u, dir) => fh.readFileHashManifest(fh.fileHashManifestPath(ud, 'sources', u)).records
+      .filter((r) => r.relPath.startsWith(`${dir}/`)).map((r) => [r.relPath, r.fileHash.slice(0, 16)]);
+    const catalog = (fonts) => ({ creators: [{ id: 'maker', name: 'Maker', website: '', fonts }] });
+    const asFont = (name, sounds) => ({ id: `maker--${name.toLowerCase()}`, name, demo: '', store: '', sounds });
+    try {
+      FC.setData(null);
+      const plain = await decide(ud, x);
+      check('without the catalog: the close version makes it yours', plain.action !== 'new', JSON.stringify(plain));
+      FC.setData(catalog([asFont('Alpha', recs(h, 'Alpha')), asFont('AlphaPrime', recs(x, 'AlphaPrime'))]));
+      const named = await decide(ud, x);
+      check('the catalog names them apart: a new source', named.action === 'new', JSON.stringify(named));
+      const meta = S.readSourceMeta(path.join(S.sourcesRoot(ud), x)) || {};
+      const rows = await P.matchCandidates(ud, x, (meta.candidates || []).map((c) => ({ name: c.name, path: c.path || '' })));
+      check('and its row is not called a version of yours', !rows.some((r) => r.path === 'AlphaPrime'), JSON.stringify(rows));
+      FC.setData(catalog([asFont('Alpha', recs(h, 'Alpha'))]));
+      const same = await decide(ud, x);
+      check('the catalog knows only one of them: still yours', same.action !== 'new', JSON.stringify(same));
+    } finally {
+      FC.useFile(path.join(__dirname, '..', 'fontCatalogueData.json'));
+    }
+  }
+
   console.log(failures ? `\n${failures} failed` : '\nall passed');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

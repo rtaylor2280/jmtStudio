@@ -25,10 +25,11 @@ class FontCatalogue {
     this.byHash = new Map();
     // The locked form: boxes opened by the sounds themselves (catalogueLock.js).
     if (data && data.schema === lock.SCHEMA) {
-      this.locked = { salt: Buffer.from(data.salt, 'base64'), boxes: data.boxes || {}, fonts: data.fonts || [], packages: data.packages || {} };
+      this.locked = { salt: Buffer.from(data.salt, 'base64'), boxes: data.boxes || {}, fonts: data.fonts || [], packages: data.packages || {}, recipes: data.recipes || {} };
       return;
     }
     this.pkgByHash = data && Array.isArray(data.creators) ? lock.packageFiles(data) : new Map();
+    this.rcpByHash = data && Array.isArray(data.creators) ? lock.recipeMarkers(data) : new Map();
     for (const creator of (data && data.creators) || []) {
       for (const font of creator.fonts || []) {
         const entry = { font, creator, total: font.sounds.length };
@@ -120,6 +121,22 @@ class FontCatalogue {
       if (!info || typeof info.p !== 'number') continue;
       const had = out.get(info.p);
       if (had) had.count++; else out.set(info.p, { p: info.p, name: info.name, maker: info.maker, count: 1 });
+    }
+    return out;
+  }
+
+  // The recipes whose base font is marked by one of these sounds: assembly instructions for a bundle shipped
+  // collapsed. Locked, a recipe opens only with its marker sound. [B-822]
+  recipesFor(hashes) {
+    const out = [];
+    for (const h of new Set([...hashes].map(x => String(x).slice(0, HASH_CHARS).toLowerCase()))) {
+      let list = null;
+      if (this.locked) {
+        const { salt, recipes } = this.locked;
+        const sealed = recipes && recipes[lock.rcpBoxIndex(salt, h)];
+        list = sealed ? lock.open(lock.rcpBoxKey(salt, h), sealed) : null;
+      } else list = (this.rcpByHash && this.rcpByHash.get(h)) || null;
+      if (Array.isArray(list)) out.push(...list);
     }
     return out;
   }

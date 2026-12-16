@@ -39,7 +39,7 @@ function ok(name, cond, extra) {
 // ── the analyze answers the question ───────────────────────────────────────
 {
   const enrich = bulk.slice(bulk.indexOf('async function enrichSourceForGuided'),
-                            bulk.indexOf('async function enrichSourceForGuided') + 3000);
+                            bulk.indexOf('async function enrichSourceForGuided') + 4000);
   ok('the enrich result carries a font count', /fontCount: null,/.test(enrich),
      'null is the default, so "not asked" is the starting state');
   ok('it is answered during the enrich pass', /detectCandidates\(source\)/.test(enrich));
@@ -54,7 +54,7 @@ function ok(name, cond, extra) {
      'the review must preview the same decision the import will make');
 
   ok('alternate versions are filtered the same way the commit filters them',
-     /filter\(c => !c\.alternateVersion\)\.length/.test(enrich),
+     /filter\(c => !c\.alternateVersion\)\.(length|reduce\()/.test(enrich),
      'a source holding only an older V1 would otherwise read as importable and then refuse');
 
   ok('a detection failure leaves it NULL, not zero',

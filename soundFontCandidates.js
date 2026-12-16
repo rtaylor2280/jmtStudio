@@ -1027,14 +1027,18 @@ async function detectCandidates(source) {
     if (cleaned) c.name = cleaned;
   }
   nameClashingCandidates(candidates, sourceFallbackName);
+  // A source a recipe expanded (BK Survivor2): the pieces it used are not fonts, and the base's copies for other
+  // boards ride it. [B-822]
+  let found = candidates;
+  try { found = require('./fontRecipes').applyExpanded(source && source.meta, candidates); } catch {}
   // The "bundle" concept only applies when a source produces multiple
   // candidate fonts. For a single-font source, the source name and the
   // font name are the same thing, so tagging the entry with the source
   // name would be redundant (and arguably wrong). Only stamp the bundle
   // name on candidates when count >= 2. The source's own friendly name is
   // a separate concern handled by the renderer when saving source meta.
-  let bundleName = candidates.length >= 2 ? detectBundleName(candidates) : null;
-  if (!bundleName && candidates.length >= 2) bundleName = sourceFallbackName;
+  let bundleName = found.length >= 2 ? detectBundleName(found) : null;
+  if (!bundleName && found.length >= 2) bundleName = sourceFallbackName;
   let bundlePrefix = null;
   if (bundleName) {
     const cleanedBundle = cleanSuggestedName(bundleName);
@@ -1043,12 +1047,12 @@ async function detectCandidates(source) {
     // additionally stripped — those belong in the source's display name
     // but not on every per-font prefix.
     bundlePrefix = deriveBundlePrefix(bundleName) || bundleName;
-    for (const c of candidates) {
+    for (const c of found) {
       c.bundleName = bundleName;
       c.bundlePrefix = bundlePrefix;
     }
   }
-  return { candidates, bundleName, bundlePrefix };
+  return { candidates: found, bundleName, bundlePrefix };
 }
 
 // ── "IS THIS A FONT?" FOR A FOLDER ON DISK ─────────────────────────────────
