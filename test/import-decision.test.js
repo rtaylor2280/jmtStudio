@@ -210,6 +210,37 @@ async function decide(ud, uuid, catalog = null) {
     check('your details carried over to the bundle', nm.vendor === 'Kyberphonic' && nm.userNotes === 'from my saber card', JSON.stringify({ v: nm.vendor, n: nm.userNotes }));
   }
 
+  console.log('replace: a font you had alone takes the bundle\'s name tag, and keeps its own tags');
+  {
+    const ud = path.join(root, 'u10b');
+    const one = await store(ud, root, pack({ Alpha: A }), 'Alpha');
+    await own(ud, one, 'Alpha', 'Alpha');
+    const am = E.findEntryByName(ud, 'Alpha');
+    const amp = path.join(E.entriesRoot(ud), 'Alpha', 'meta.json');
+    fs.writeFileSync(amp, JSON.stringify({ ...JSON.parse(fs.readFileSync(amp, 'utf8')), tags: ['Alpha', 'Hero'] }, null, 2));
+    const x = await store(ud, root, pack({ Alpha: A, Bravo: B }), 'The_Bundle');
+    S.updateSourceMeta(ud, x, { bundleName: 'The_Bundle' });
+    const r = S.replaceWithSource({ userData: ud, uuid: x, targets: [one] });
+    const tags = E.findEntryByName(ud, 'Alpha').meta.tags;
+    check('the moved font has the bundle\'s tag and its own', r && r.ok && JSON.stringify(tags) === JSON.stringify(['The_Bundle', 'Alpha', 'Hero']), JSON.stringify({ ok: r && r.ok, tags }));
+    check('the source is named for the download', S.readSourceMeta(path.join(S.sourcesRoot(ud), x)).bundleName === 'The_Bundle');
+  }
+
+  console.log('replace: a font from an older bundle trades that bundle\'s tag for the new one');
+  {
+    const ud = path.join(root, 'u10c');
+    const old = await store(ud, root, pack({ Alpha: A, Bravo: B }), 'Old_Pack');
+    S.updateSourceMeta(ud, old, { bundleName: 'Old_Pack' });
+    await own(ud, old, 'Alpha', 'Alpha');
+    const amp = path.join(E.entriesRoot(ud), 'Alpha', 'meta.json');
+    fs.writeFileSync(amp, JSON.stringify({ ...JSON.parse(fs.readFileSync(amp, 'utf8')), tags: ['Old_Pack', 'Hero'] }, null, 2));
+    const x = await store(ud, root, pack({ Alpha: A, Bravo: B, Charlie: C }), 'New_Pack');
+    S.updateSourceMeta(ud, x, { bundleName: 'New_Pack' });
+    const r = S.replaceWithSource({ userData: ud, uuid: x, targets: [old] });
+    const tags = E.findEntryByName(ud, 'Alpha').meta.tags;
+    check('the old bundle\'s tag is gone, the new one is there', r && r.ok && JSON.stringify(tags) === JSON.stringify(['New_Pack', 'Hero']), JSON.stringify({ ok: r && r.ok, tags }));
+  }
+
   console.log('replace: a common folder re-points too');
   {
     const ud = path.join(root, 'u11');

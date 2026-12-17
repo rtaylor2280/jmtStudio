@@ -3875,10 +3875,13 @@ function _replace({ userData, uuid, targets, candidatePaths, write }) {
   const KEEP = ['vendor', 'vendorWebsite', 'linkUrl', 'downloadUrl', 'purchaseDate', 'acquisitionDate', 'purchased', 'userNotes', 'picture'];
   const fill = {};
   const attachments = new Set(Array.isArray(newMeta.attachments) ? newMeta.attachments : []);
+  // A bundle's fonts carry its name as a tag; a font moved onto one gets it too, in place of its old bundle's.
+  const bundleTag = cands.length >= 2 ? String(newMeta.bundleName || newMeta.candidatesBundleName || '').trim() : '';
   for (const t of targets || []) {
     if (!t || t === uuid) continue;
     const tm = readSourceMeta(path.join(sourcesRoot(userData), t)) || {};
     const trecs = recsOf(t);
+    const oldTag = Array.isArray(tm.candidates) && tm.candidates.length >= 2 ? String(tm.bundleName || tm.candidatesBundleName || '').trim().toLowerCase() : '';
     for (const k of KEEP) if (tm[k] != null && tm[k] !== '' && fill[k] == null) fill[k] = tm[k];
     for (const id of (Array.isArray(tm.attachments) ? tm.attachments : [])) attachments.add(id);
     for (const e of E.listEntriesBySourceUuid(userData, t)) {
@@ -3889,6 +3892,11 @@ function _replace({ userData, uuid, targets, candidatePaths, write }) {
         const mp = path.join(E.entriesRoot(userData), e.name, 'meta.json');
         const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
         m.sourceUuid = uuid; m.candidatePath = p;
+        if (bundleTag) {
+          const tags = (Array.isArray(m.tags) ? m.tags : []).filter((x) => !oldTag || String(x).toLowerCase() !== oldTag);
+          if (!tags.some((x) => String(x).toLowerCase() === bundleTag.toLowerCase())) tags.unshift(bundleTag);
+          m.tags = tags;
+        }
         delete m.customization;   // re-pointed: Customized is worked out again against the new place
         fs.writeFileSync(mp, JSON.stringify(m, null, 2));
       }

@@ -47,6 +47,10 @@ function catalog(extra = {}) {
     const got = [...lc.packagesOf([sh('BREATH'), sh('MARCH')]).values()];
     check('locked names the same package as plain, counting the files', JSON.stringify(got) === JSON.stringify(want) && got.length === 1 && got[0].name === 'Father' && got[0].maker === 'Kyber' && got[0].count === 2, JSON.stringify({ got, want }));
     check('nothing for a file it does not hold', lc.packagesOf([sh('NOPE')]).size === 0);
+    check('the one product these files name is the source name, locked and plain',
+      lc.packageNameOf([sh('BREATH'), sh('F-0')]) === 'Father' && pc.packageNameOf([sh('BREATH'), sh('F-0')]) === 'Father');
+    check('no product name when the files name none (a font\'s own sounds only)', lc.packageNameOf([sh('F-0'), sh('F-1')]) === null);
+    check('no product name when they name two', lc.packageNameOf([sh('BREATH'), sh('CHOKE')]) === null);
     check('no package path or name sits in the locked file in the clear', !JSON.stringify(locked).includes('_Extras') && !JSON.stringify(locked).includes('"Father"'));
     const broken = JSON.parse(JSON.stringify(locked)); broken.packages = { 'not a key!': 'x' };
     check('a bad package box is refused', R.lockedProblem(broken) === 'package box');
