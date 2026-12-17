@@ -125,6 +125,12 @@ class FontCatalogue {
     return out;
   }
 
+  // The name of the one product these sounds ship in, or null when they name none or more than one.
+  packageNameOf(hashes) {
+    const found = this.packagesOf(hashes);
+    return found.size === 1 ? ([...found.values()][0].name || null) : null;
+  }
+
   // The recipes whose base font is marked by one of these sounds: assembly instructions for a bundle shipped
   // collapsed. Locked, a recipe opens only with its marker sound. [B-822]
   recipesFor(hashes) {

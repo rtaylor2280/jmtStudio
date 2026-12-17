@@ -3494,9 +3494,9 @@
      the guided bulk-import rows. They live in DIFFERENT modals (#modal-sf-import
      vs #modal-sf-bulk-import), so scope by the ROW classes, not the modal id —
      and self-style the input so it doesn't depend on either modal's base rules. */
-  .sf-review-candidate-row .cand-link-toggle, .sf-guided-row .cand-link-toggle { background: transparent; border: 1px solid var(--c-border-faint); color: var(--c-text-sub); border-radius: 3px; width: 26px; height: 26px; cursor: pointer; font-size: 0.85rem; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; align-self: center; }
-  .sf-review-candidate-row .cand-link-toggle:hover, .sf-guided-row .cand-link-toggle:hover { color: var(--c-text); border-color: var(--c-border-strong); }
-  .sf-review-candidate-row .cand-link-toggle.has-url, .sf-guided-row .cand-link-toggle.has-url { color: var(--jmt-blue); border-color: var(--jmt-blue); }
+  .sf-review-candidate-row .cand-link-toggle, .sf-guided-row .cand-link-toggle { background: transparent; border: none; color: var(--c-text-sub); border-radius: 3px; width: 16px; height: 19px; cursor: pointer; font-size: 0.72rem; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; align-self: start; }
+  .sf-review-candidate-row .cand-link-toggle:hover, .sf-guided-row .cand-link-toggle:hover { color: var(--c-text); background: var(--c-bg-hover); }
+  .sf-review-candidate-row .cand-link-toggle.has-url, .sf-guided-row .cand-link-toggle.has-url { color: var(--jmt-blue); }
   .sf-review-candidate-row .cand-demo-row, .sf-guided-row .cand-demo-row { display: flex; align-items: center; gap: 6px; padding-left: 30px; margin-top: 7px; }
   .sf-review-candidate-row .cand-demo-label, .sf-guided-row .cand-demo-label { font-size: 0.78rem; color: var(--c-text-sub); width: 50px; flex-shrink: 0; }
   .sf-review-candidate-row .cand-demo-input, .sf-guided-row .cand-demo-input, .sf-guided-row .cand-link-input { flex: 1; background: var(--c-bg-raised); border: 1px solid var(--c-border-input); border-radius: 3px; color: var(--c-text); padding: 4px 7px; font-size: 0.82rem; outline: none; box-sizing: border-box; font-family: inherit; }
@@ -3507,8 +3507,6 @@
   .sf-guided-row .g-url-open.g-open-off { visibility: hidden; }
   .g-group-website-open { font-size: 0.78rem; white-space: nowrap; }
   .g-group-website-open.g-open-off { display: none; }
-  .sf-review-candidate-row .cand-demo-clear, .sf-guided-row .cand-demo-clear { background: transparent; border: none; color: var(--c-text-sub); cursor: pointer; padding: 4px 6px; opacity: 0.45; font-size: 0.85rem; }
-  .sf-review-candidate-row .cand-demo-clear:hover, .sf-guided-row .cand-demo-clear:hover { opacity: 1; color: var(--c-text); }
   /* A font image saved from the browser, held until Import [B-563]: a thumbnail the size of the Demo toggle, and its ×. */
   .sf-review-candidate-row .cand-image { display: flex; align-items: center; gap: 0; align-self: center; flex-shrink: 0; }
   .sf-review-candidate-row .cand-image-thumb { width: 26px; height: 26px; object-fit: cover; border-radius: 3px; border: 1px solid var(--c-border-faint); display: block; }
@@ -3524,13 +3522,32 @@
   .sf-review-candidate-row input[type="text"]:focus,
   .sf-review-candidate-row input[type="url"]:focus { border-color: var(--jmt-blue); }
   .sf-review-candidate-row input[type="text"].invalid { border-color: #e44; }
+  /* A font row's Tags line is the app's tag bar, so its Add tag box keeps the tag bar's look. */
+  .sf-review-candidate-row .cand-tags-row .sf-tags-edit { flex: 1; min-width: 0; min-height: 26px; }
+  #modal-sf-import input.sf-tag-add-input { width: 90px; background: transparent; border: none; border-bottom: 1px dashed var(--c-border-strong); border-radius: 0; padding: 0 4px; font-size: 0.72rem; margin-left: auto; }
+  #modal-sf-import input.sf-tag-add-input:focus { border-color: transparent; border-bottom-color: var(--jmt-blue); }
   .sf-review-candidate-row .cand-path { font-size: 0.68rem; color: var(--c-text-dim); font-family: monospace; word-break: break-all; }
+  /* The font card: name, play and link on the first line; folder and sound count on the second. */
+  .sf-review-candidate-row .cand-card { grid-template-columns: 32px 1fr auto auto auto; gap: 0; }
+  .sf-review-candidate-row .cand-card > .cand-meta, .sf-review-candidate-row .cand-card > .cand-image, .sf-review-candidate-row .cand-card > .cand-link-toggle { margin-left: 8px; }
+  .sf-review-candidate-row .cand-card > .cand-check { grid-column: 1; grid-row: 1; margin-top: 7px; }
+  .sf-review-candidate-row .cand-card > .cand-main { display: contents; }
+  .sf-review-candidate-row .cand-card > .cand-main > .cand-name { grid-column: 2; grid-row: 1; }
+  .sf-review-candidate-row .cand-card > .cand-main > :not(.cand-name) { grid-column: 2 / -1; }
+  .sf-review-candidate-row .cand-card > .cand-meta { grid-column: 3; grid-row: 1; align-self: center; }
+  .sf-review-candidate-row .cand-card > .cand-image { grid-column: 4; grid-row: 1; }
+  .sf-review-candidate-row .cand-card > .cand-link-toggle { grid-column: 5; grid-row: 1; align-self: center; }
+  .sf-review-candidate-row .cand-path-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 3px; }
+  .sf-review-candidate-row .cand-count { font-size: 0.7rem; color: var(--c-text-dim); white-space: nowrap; }
+  .sf-review-candidate-row .cand-card .cand-status:empty { display: none; }
+  .sf-review-candidate-row:has(> .cand-card) > .cand-demo-row { margin-top: 0; }
   .sf-review-candidate-row .cand-status { font-size: 0.68rem; min-height: 1em; }
   .sf-review-candidate-row .cand-status.error { color: #e44; }
   .sf-review-candidate-row .cand-preview { display: flex; gap: 4px; justify-content: flex-end; }
   .sf-review-candidate-row .cand-preview:empty { display: none; }
   .sf-review-candidate-row .cand-meta { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; font-size: 0.7rem; color: var(--c-text-dim); white-space: nowrap; }
   .sf-review-candidate-row .cand-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+  .sf-review-candidate-row .cand-badges:empty { display: none; }
   .sf-review-candidate-row .cand-badge { font-size: 0.62rem; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--c-border-faint); color: var(--c-text-dim); background: var(--c-bg-raised); white-space: nowrap; }
   .sf-review-candidate-row .cand-badge.multi-board { color: var(--jmt-blue); border-color: rgba(0,130,255,0.35); background: rgba(0,130,255,0.08); }
   .sf-review-candidate-row .cand-badge.nested { color: #cb6; border-color: rgba(204,180,100,0.35); background: rgba(204,180,100,0.08); }
@@ -3615,6 +3632,17 @@
      section is the drop target (so each vendor is reachable). */
   .g-group.g-drop-over > .g-group-header { outline: 2px dashed var(--jmt-blue); outline-offset: 2px; border-radius: 4px; }
   .sf-guided-row .g-main { display: grid; grid-template-columns: 16px 22px minmax(0,1fr) auto auto; gap: 10px; align-items: start; }
+  /* The font card: name, play and link centered on the first line; folder and sound count on the second. */
+  .sf-guided-row .g-main { row-gap: 0; }
+  .sf-guided-row .g-main > .g-grip { grid-column: 1; grid-row: 1; align-self: center; }
+  .sf-guided-row .g-main > .g-check { grid-column: 2; grid-row: 1; align-self: center; }
+  .sf-guided-row .g-main > .g-name-wrap, .sf-guided-row .g-main > .g-meta { display: contents; }
+  .sf-guided-row .g-main .g-name-shell { grid-column: 3; grid-row: 1; align-self: center; }
+  .sf-guided-row .g-main .g-path { grid-column: 3; grid-row: 2; align-self: center; margin-top: 3px; }
+  .sf-guided-row .g-main > .g-name-wrap > :not(.g-name-shell):not(.g-path) { grid-column: 3 / -1; }
+  .sf-guided-row .g-main .g-preview { grid-column: 4; grid-row: 1; align-self: center; margin-left: -2px; }
+  .sf-guided-row .g-main .g-wavcount { grid-column: 4 / -1; grid-row: 2; justify-self: end; align-self: center; margin-top: 3px; }
+  .sf-guided-row .g-main > .cand-link-toggle { grid-column: 5; grid-row: 1; align-self: center; margin-left: -2px; }
   .sf-guided-row .g-grip { cursor: grab; color: var(--c-text-dim); font-size: 1.05rem; line-height: 1; align-self: center; user-select: none; text-align: center; }
   .sf-guided-row .g-grip:hover { color: var(--c-text-sub); }
   .sf-guided-row .g-grip:active { cursor: grabbing; }
@@ -3772,6 +3800,15 @@
   .sf-guided-row.g-will-review { border-left: 2px solid var(--jmt-amber, #d49b3a); }
   /* Footer: Details expander + the source's text files (listed outright). */
   .sf-guided-row .g-sub { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 7px; padding-left: 32px; }
+  .sf-review-candidate-row .cand-details-toggle { background: none; border: none; color: var(--jmt-blue); font-size: 0.72rem; cursor: pointer; padding: 2px 0; display: inline-flex; align-items: center; gap: 4px; }
+  .sf-review-candidate-row .cand-details-toggle::before { content: '\25B8'; display: inline-block; transition: transform 0.1s; font-size: 0.6rem; }
+  .sf-review-candidate-row .cand-details-toggle.open::before { transform: rotate(90deg); }
+  .sf-review-candidate-row .cand-details-line { padding-left: 30px; display: flex; }
+  .sf-review-candidate-row .g-docs { display: flex; gap: 10px; flex-wrap: wrap; padding: 6px 0 0 30px; }
+  .sf-review-candidate-row .g-docs:empty { display: none; }
+  .sf-review-candidate-row .g-doc { font-size: 0.72rem; color: var(--c-text-sub); cursor: pointer; font-family: monospace; }
+  .sf-review-candidate-row .g-doc:hover { color: var(--jmt-blue); }
+  .sf-review-candidate-row .cand-details-toggle:hover { text-decoration: underline; }
   .sf-guided-row .g-details-toggle { background: none; border: none; color: var(--jmt-blue); font-size: 0.72rem; cursor: pointer; padding: 2px 0; display: inline-flex; align-items: center; gap: 4px; }
   .sf-guided-row .g-details-toggle::before { content: '\25B8'; display: inline-block; transition: transform 0.1s; font-size: 0.6rem; }
   .sf-guided-row .g-details-toggle.open::before { transform: rotate(90deg); }
@@ -3782,10 +3819,28 @@
   /* Condensed, collapsed-by-default source metadata. */
   .sf-guided-row .g-details { display: none; margin-top: 8px; padding: 8px 10px 4px 32px; flex-direction: column; gap: 7px; border-top: 1px dashed var(--c-border-faint); }
   .sf-guided-row .g-details.open { display: flex; }
+  /* A bundle's per-font Demo and Tags lines open with the row's Details. */
+  /* A bundle: one dark card, its own row on top, then the prefix choice and a standard font card per font. */
+  .g-group-body .sf-guided-row.g-bundle-row { background: var(--c-bg-deep); }
+  .sf-guided-row.g-bundle-row > .g-main .g-preview { display: none; }
+  .sf-guided-row .g-bundle-fonts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .sf-guided-row .g-bundle-prefix-row { display: flex; align-items: center; gap: 8px; margin: 0 0 2px 32px; flex-wrap: wrap; row-gap: 6px; }
+  .sf-guided-row .g-bundle-prefix-row label { margin: 0; cursor: pointer; font-size: 0.82rem; }
+  .sf-guided-row .g-bundle-prefix { flex: 1; min-width: 140px; max-width: 280px; }
+  .sf-guided-row .g-font-card { background: var(--c-bg-inset); border: 1px solid var(--c-border-faint); border-radius: 4px; padding: 8px 10px; }
+  .sf-guided-row .g-font-card.excluded { opacity: 0.5; }
+  .sf-guided-row .g-font-card .cand-demo-row { margin-top: 8px; padding-left: 32px; }
+  .sf-guided-row .g-grip-blank { visibility: hidden; }
+  .sf-guided-row .g-bundle-extras { display: flex; align-items: center; gap: 8px; margin-left: 32px; font-size: 0.82rem; }
+  .sf-guided-row .g-bundle-extras-label { opacity: 0.75; min-width: 40px; }
   .sf-guided-row .g-fld { display: flex; flex-direction: column; gap: 2px; }
   .sf-guided-row .g-fld > span { font-size: 0.66rem; color: var(--c-text-sub); font-weight: 500; }
   .sf-guided-row .g-fld input, .sf-guided-row .g-fld textarea { width: 100%; background: var(--c-bg-raised); border: 1px solid var(--c-border-input); border-radius: 3px; color: var(--c-text); padding: 4px 7px; font-size: 0.8rem; outline: none; box-sizing: border-box; font-family: inherit; }
   .sf-guided-row .g-fld input:focus, .sf-guided-row .g-fld textarea:focus { border-color: var(--jmt-blue); }
+  /* The per-font Tags field is the app's tag bar, so its Add tag box keeps the tag bar's look. */
+  .sf-guided-row .g-fld input.sf-tag-add-input { width: 90px; background: transparent; border: none; border-bottom: 1px dashed var(--c-border-strong); border-radius: 0; padding: 0 4px; font-size: 0.72rem; margin-left: auto; }
+  .sf-guided-row .g-fld input.sf-tag-add-input:focus { border-color: transparent; border-bottom-color: var(--jmt-blue); }
+  .sf-guided-row .g-fld .sf-tags-edit { min-height: 24px; }
   .sf-guided-row .g-fld textarea { resize: vertical; min-height: 40px; }
   .sf-guided-row .g-free-row { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--c-text-sub); }
   .sf-guided-row .g-fld-inline { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; }
@@ -6711,6 +6766,13 @@
           <label title="The name of the download these fonts came in">Source Name</label>
           <input type="text" id="sf-review-bundle-name" placeholder="Friendly name for this source" maxlength="64" autocomplete="off">
           <div class="sf-import-field-hint">Auto-detected from the file you picked. Becomes a tag on every font imported from this source, so you can find them together later. When the source is a bundle of several fonts, this is the bundle name.</div>
+        </div>
+        <div class="import-field" id="sf-review-bundle-tags-field" style="display:none">
+          <label title="Tags every font in this import gets">Tag all fonts</label>
+          <div class="sf-tags-edit">
+            <div class="sf-tags-chips" id="sf-review-bundle-tags-chips"></div>
+            <input type="text" id="sf-review-bundle-tags" class="sf-tag-add-input" list="sf-all-tags-datalist" placeholder="Add tag…" maxlength="40" autocomplete="off">
+          </div>
         </div>
         <div class="import-field">
           <label title="Anything you want to remember about this source">Notes</label>
@@ -18232,8 +18294,8 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     row.el.classList.remove('enriching');
     if (e && e.catalogueDemo && !row.el.dataset.demourl) _guidedSetDemo(row, e.catalogueDemo);
     if (e && e.catalogueStore && !row.linkInput.value.trim()) _guidedSetLink(row, e.catalogueStore);
-    if (e && e.catalogueName && row.srcNameInput && row.srcNameInput.value === row.srcNameInput.defaultValue) row.srcNameInput.value = e.catalogueName;
-    if (e && e.catalogueTags && e.catalogueTags.length && !row.tagsInput.value) row.tagsInput.value = e.catalogueTags.join(', ');
+    if (e && (e.catalogPackage || e.catalogueName) && row.srcNameInput && row.srcNameInput.value === row.srcNameInput.defaultValue) row.srcNameInput.value = e.catalogPackage || e.catalogueName;
+    if (e && e.catalogueTags && e.catalogueTags.length && !row.tagsBar.count()) row.tagsBar.set(e.catalogueTags);
     if (e && e.catalogueFree) { row.freeInput.checked = true; row.freeInput.dataset.set = '1'; }
     // Late docx naming: the async pass cracked a Word readme the sync scan couldn't,
     // and recovered a real name for what fell back to a generic folder name. Apply it
@@ -18268,8 +18330,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
         prev.appendChild(none);
       }
     }
-    // Text files: listed outright in the footer (no show/hide toggle — there's
-    // room), each a clickable chip that opens in the shared doc-viewer modal.
+    // Text files: listed at the top of Details, each a clickable chip that opens in the shared doc-viewer modal.
     const docsWrap = row.el.querySelector('.g-docs');
     if (docsWrap) {
       docsWrap.innerHTML = '';
@@ -18434,11 +18495,12 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       // Footer: expand toggle for the per-font metadata + the source's text
       // files (listed outright, each opens in the doc viewer). Vendor, website
       // and free/paid live at the GROUP level, not per row.
-      + `<div class="g-sub"><button type="button" class="g-details-toggle">Details</button><button type="button" class="g-move-vendor" title="Move this font to another creator">Change creator</button><span class="g-docs"></span></div>`
+      + `<div class="g-sub"><button type="button" class="g-details-toggle">Details</button><button type="button" class="g-move-vendor" title="Move this font to another creator">Change creator</button></div>`
       + `<div class="g-details">`
+      +   `<div class="g-docs"></div>`
       +   `<label class="g-fld"><span>Source name</span><input type="text" class="g-srcname" maxlength="64" value="${srcName}" autocomplete="off"></label>`
       +   `<label class="g-fld g-fld-grow"><span>Acquired</span><input type="date" class="g-date"></label>`
-      +   `<label class="g-fld"><span>Tags</span><input type="text" class="g-tags" maxlength="300" placeholder="Separated by commas" autocomplete="off"></label>`
+      +   `<div class="g-fld"><span>Tags</span><div class="sf-tags-edit"><div class="sf-tags-chips g-tags-chips"></div><input type="text" class="sf-tag-add-input g-tags" list="sf-all-tags-datalist" placeholder="Add tag…" maxlength="40" autocomplete="off"></div></div>`
       +   `<label class="g-free-row" title="The creator offers this font free of charge, publicly, to anyone"><input type="checkbox" class="g-free"><span>Free content</span></label>`
       +   `<label class="g-fld"><span>Notes</span><textarea class="g-notes" rows="2" maxlength="500" placeholder="Anything to remember about this font (optional)"></textarea></label>`
       + `</div>`;
@@ -18470,6 +18532,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
     detailsToggle.addEventListener('click', () => {
       const open = details.classList.toggle('open');
       detailsToggle.classList.toggle('open', open);
+      row.classList.toggle('g-details-open', open);   // a bundle's per-font Demo and Tags open with it
     });
     // Default Acquired to today: SD-card folder dates are the copy date, not a
     // real acquisition date, so today (import day) is the sensible library date.
@@ -18524,44 +18587,94 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       const nw = row.querySelector('.g-name-wrap');
       if (nw) nw.appendChild(hint);
     }
-    // A bundle put back together lists its fonts under it, each with its own name, and the same
-    // prefix choice a single bundle import gives: the bundle's name, unticked. [B-824]
+    // A download that holds several fonts is one dark bundle card: the bundle's own row, then the same
+    // prefix choice a single bundle import gives (the bundle's name, unticked), then a font card for each
+    // font, laid out like a font on its own. [B-824]
     let bundleUi = null;
-    const _bf = src._bundle && src._enrich && Array.isArray(src._enrich.bundleFonts) ? src._enrich.bundleFonts : null;
+    const _bf = src._enrich && Array.isArray(src._enrich.bundleFonts) && (src._bundle || src._enrich.bundleFonts.length >= 2) ? src._enrich.bundleFonts : null;
     if (_bf && _bf.length) {
+      row.classList.add('g-bundle-row');
+      const _bundleName = String((src._bundle && src._bundle.name) || src._enrich.catalogPackage || src.cleanedName || src.rawName || '').trim();
       const box = document.createElement('div');
       box.className = 'g-bundle-fonts';
-      box.style.cssText = 'margin:8px 0 8px 28px;padding-left:12px;border-left:2px solid var(--jmt-blue, #025192);display:flex;flex-direction:column;gap:6px;font-size:13px';
-      const pre = String(src._bundle.name || '').trim().replace(/\s+/g, '_');
-      box.innerHTML = `<div class="sf-import-checkbox-row" style="margin:0;flex-wrap:wrap;row-gap:6px">`
+      const pre = _bundleName.replace(/\s+/g, '_');
+      box.innerHTML = `<div class="sf-import-checkbox-row g-bundle-prefix-row">`
         + `<input type="checkbox" class="g-bundle-prefix-cb">`
-        + `<label style="margin:0;cursor:pointer;font-size:13px">Prefix font names with:</label>`
-        + `<input type="text" class="sf-edit-input g-bundle-prefix" maxlength="80" style="flex:1;min-width:140px;max-width:280px" value="${escapeHtml(pre)}">`
+        + `<label>Prefix font names with:</label>`
+        + `<input type="text" class="sf-edit-input g-bundle-prefix" maxlength="80" value="${escapeHtml(pre)}">`
         + `</div>`
-        + _bf.map((f, j) => `<div class="g-bundle-font" style="display:flex;align-items:center;gap:8px">`
-          + `<input type="checkbox" class="g-bundle-font-cb" data-j="${j}" ${src._owned ? '' : 'checked'}>`
-          + `<input type="text" class="sf-edit-input g-bundle-font-name" data-j="${j}" maxlength="80" style="flex:1;max-width:340px" value="${escapeHtml(f.name)}">`
-          + `<span class="g-path" style="margin:0">${escapeHtml(f.path)}</span></div>`
-          + `<div class="g-bundle-font-demo" style="display:flex;align-items:center;gap:8px;margin:-2px 0 2px 26px">`
-          + `<span style="font-size:12px;opacity:.75;min-width:40px">Demo</span>`
-          + `<input type="url" class="sf-edit-input g-bundle-font-demo-input" data-j="${j}" style="flex:1;max-width:420px;font-size:12px" placeholder="Link to a demo of this font" value="${escapeHtml(f.demo || '')}"></div>`).join('');
+        + _bf.map((f, j) => `<div class="g-font-card" data-j="${j}">`
+          + `<div class="g-main">`
+          +   `<span class="g-grip g-grip-blank"></span>`
+          +   `<input type="checkbox" class="g-check g-bundle-font-cb" data-j="${j}" ${(src._owned || (f.status && f.status.haveIt)) ? '' : 'checked'}>`
+          +   `<div class="g-name-wrap">`
+          +     `<div class="sf-url-input-wrap g-name-shell"><input type="text" class="g-name g-bundle-font-name" data-j="${j}" maxlength="80" value="${escapeHtml(f.name)}"><button type="button" class="sf-url-input-clear g-bundle-font-name-clear" title="Clear name" tabindex="-1">&#10005;</button></div>`
+          +     `<div class="g-path" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</div>`
+          +     (f.status ? `<div class="g-dup-note${f.status.haveIt ? ' have-it' : ''}">${escapeHtml(f.status.label)}</div>` : '')
+          +   `</div>`
+          +   `<div class="g-meta"><div class="g-preview"></div><div class="g-wavcount">${f.wavCount ? `${f.wavCount} .wav` : ''}</div></div>`
+          +   `<button type="button" class="cand-link-toggle${f.demo ? ' has-url' : ''}" title="Add a Demo">&#128279;</button>`
+          + `</div>`
+          + `<div class="cand-demo-row" style="display:${f.demo ? '' : 'none'}"><div class="g-url-row">`
+          +   `<span class="cand-demo-label">Demo</span>`
+          +   `<span class="sf-url-input-wrap"><input type="url" class="cand-demo-input g-bundle-font-demo-input" data-j="${j}" placeholder="Link to a demo of this font" value="${escapeHtml(f.demo || '')}">${_guidedPasteBtn}<button type="button" class="sf-url-input-clear" title="Clear">&#10005;</button></span>`
+          +   `<span class="g-url-open"></span>`
+          + `</div></div>`
+          + `<div class="g-sub"><button type="button" class="g-details-toggle${(f.tags || []).length ? ' open' : ''}">Details</button></div>`
+          + `<div class="g-details${(f.tags || []).length ? ' open' : ''}">`
+          +   `<div class="g-fld"><span>Tags</span><div class="sf-tags-edit"><div class="sf-tags-chips g-bundle-font-tags-chips" data-j="${j}"></div><input type="text" class="sf-tag-add-input g-bundle-font-tags-input" data-j="${j}" list="sf-all-tags-datalist" placeholder="Add tag…" maxlength="40" autocomplete="off"></div></div>`
+          + `</div>`
+          + `</div>`).join('');
       // The bundle's extras (sounds that belong with it but are not a font), each on its own line under the fonts.
-      for (const x of (src._bundle.extras || [])) {
+      for (const x of ((src._bundle && src._bundle.extras) || [])) {
         const ex = document.createElement('div');
         ex.className = 'g-bundle-extras';
-        ex.style.cssText = 'display:flex;align-items:center;gap:8px;margin-left:26px;font-size:13px';
-        ex.innerHTML = `<span style="opacity:.75;min-width:40px">Extras</span><span>${escapeHtml(x.name)}${x.wavCount ? `, ${x.wavCount} sound${x.wavCount === 1 ? '' : 's'}` : ''}</span>`;
+        ex.innerHTML = `<span class="g-bundle-extras-label">Extras</span><span>${escapeHtml(x.name)}${x.wavCount ? `, ${x.wavCount} sound${x.wavCount === 1 ? '' : 's'}` : ''}</span>`;
         box.appendChild(ex);
       }
       const cb = box.querySelector('.g-bundle-prefix-cb');
-      box.querySelector('label').addEventListener('click', () => { cb.checked = !cb.checked; });
-      row.querySelector('.g-main').after(box);
-      // Each font has its own Demo above, so the row's single Demo box is not shown; its Link is shared and stays.
+      const prefixInput = box.querySelector('.g-bundle-prefix');
+      // The names show the prefix as it is set, the way the single import does; a name typed by hand keeps it.
+      const _applyPrefix = () => {
+        const pfx = prefixInput.value.trim();
+        for (const it of (bundleUi ? bundleUi.items : [])) {
+          if (it.input.dataset.edited === 'true') continue;
+          it.input.value = cb.checked && pfx ? `${pfx}_${it.base}` : it.base;
+        }
+        _updateGuidedCount();
+      };
+      box.querySelector('label').addEventListener('click', () => { cb.checked = !cb.checked; _applyPrefix(); });
+      cb.addEventListener('change', _applyPrefix);
+      prefixInput.addEventListener('input', _applyPrefix);
+      row.appendChild(box);
+      // The bundle's row: its name, its font count and its Link. Each font plays and has its Demo on its own card.
       { const _rd = row.querySelector('.cand-demo-input'); const _rr = _rd && _rd.closest('.g-url-row'); if (_rr) _rr.style.display = 'none'; }
+      const _bundleTag = _bundleName.toLowerCase();
       bundleUi = {
-        prefixCb: cb, prefixInput: box.querySelector('.g-bundle-prefix'),
-        items: _bf.map((f, j) => ({ path: f.path, cb: box.querySelector(`.g-bundle-font-cb[data-j="${j}"]`), input: box.querySelector(`.g-bundle-font-name[data-j="${j}"]`),
-          demo: box.querySelector(`.g-bundle-font-demo-input[data-j="${j}"]`) })),
+        prefixCb: cb, prefixInput,
+        items: _bf.map((f, j) => {
+          const card = box.querySelector(`.g-font-card[data-j="${j}"]`);
+          const item = { path: f.path, card, base: f.name,
+            cb: card.querySelector('.g-bundle-font-cb'), input: card.querySelector('.g-bundle-font-name'),
+            demo: card.querySelector('.g-bundle-font-demo-input'),
+            tagsBar: window._sfTagBar(card.querySelector('.g-bundle-font-tags-chips'), card.querySelector('.g-bundle-font-tags-input'),
+              (Array.isArray(f.tags) ? f.tags : []).filter((t) => String(t).toLowerCase() !== _bundleTag)) };
+          const prev = card.querySelector('.g-preview');
+          for (const [ref, label] of [[f.fontWav, 'font'], [f.humWav, 'hum']]) { const c = _guidedEffectChip({ src }, ref, label); if (c) prev.appendChild(c); }
+          item.cb.addEventListener('change', () => { card.classList.toggle('excluded', !item.cb.checked); _updateGuidedCount(); });
+          card.querySelector('.g-bundle-font-name-clear').addEventListener('click', () => { item.input.value = ''; item.input.focus(); });
+          _wireStyleNameSanitize(item.input, { hyphen: false });
+          item.input.addEventListener('input', () => { item.input.dataset.edited = 'true'; _updateGuidedCount(); });
+          const demoRow = card.querySelector('.cand-demo-row');
+          const toggle = card.querySelector('.cand-link-toggle');
+          const sync = () => toggle.classList.toggle('has-url', !!item.demo.value.trim());
+          toggle.addEventListener('click', () => { demoRow.style.display = demoRow.style.display === 'none' ? '' : 'none'; if (demoRow.style.display === '') item.demo.focus(); });
+          item.demo.addEventListener('input', sync);
+          _guidedWireUrlField(item.demo, null, null);
+          const dt = card.querySelector('.g-details-toggle'), dd = card.querySelector('.g-details');
+          dt.addEventListener('click', () => { const o = dd.classList.toggle('open'); dt.classList.toggle('open', o); });
+          return item;
+        }),
       };
     }
     const rowObj = {
@@ -18571,7 +18684,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       dateInput,
       srcNameInput: row.querySelector('.g-srcname'),
       notesInput: row.querySelector('.g-notes'),
-      tagsInput: row.querySelector('.g-tags'),
+      tagsBar: window._sfTagBar(row.querySelector('.g-tags-chips'), row.querySelector('.g-tags'), []),
       freeInput: row.querySelector('.g-free'),
     };
     // Marking a font free by hand is an attestation; the catalog's mark is already one.
@@ -21261,8 +21374,9 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       _attach: _attachFor.get(r.src) || undefined,
       guidedCandNames: r.bundleUi ? Object.fromEntries(r.bundleUi.items.map(x => [x.path, x.input.value.trim()])) : undefined,
       guidedCandDemos: r.bundleUi ? Object.fromEntries(r.bundleUi.items.filter(x => x.demo).map(x => [x.path, x.demo.value.trim()])) : undefined,
+      guidedCandTags: r.bundleUi ? Object.fromEntries(r.bundleUi.items.filter(x => x.tagsBar).map(x => [x.path, x.tagsBar.tags()])) : undefined,
       guidedCandSkip: r.bundleUi ? r.bundleUi.items.filter(x => !x.cb.checked).map(x => x.path) : undefined,
-      guidedPrefix: (r.bundleUi && r.bundleUi.prefixCb.checked && r.bundleUi.prefixInput.value.trim()) || undefined,
+      guidedPrefix: undefined,   // a bundle's names already carry the prefix the review shows
       guidedSharedTags: _sharedTags.length ? _sharedTags : undefined,
       guidedName: (r.nameInput.value || '').trim() || undefined,
       // Vendor / website / free come from the row's VENDOR GROUP (shared).
@@ -21278,7 +21392,7 @@ document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) =
       guidedAcquisitionDate: (r.dateInput && r.dateInput.value) || undefined,
       guidedSourceName: (r.srcNameInput && r.srcNameInput.value.trim()) || undefined,
       guidedNotes: (r.notesInput && r.notesInput.value.trim()) || undefined,
-      guidedTags: r.tagsInput.value.split(',').map(t => t.trim()).filter(Boolean),
+      guidedTags: r.tagsBar.tags(),
       guidedFree: r.freeInput.dataset.set ? r.freeInput.checked : undefined,
       // [B-728] The row's choice; no choice shown leaves it to the import's own rule.
       _replaceMatch: r.replaceSel ? r.replaceSel.value === 'replace' : undefined,
@@ -38494,6 +38608,7 @@ require(['vs/editor/editor.main'], function () {
       //                            only, by hand).
       //   getLast()   -> string    last demo URL committed this session.
       //   setLast(u)               record the last committed demo URL.
+      //   wirePaste                wire the paste button inside the Demo field.
       function _sfWireDemoLink(row, opts) {
         opts = opts || {};
         const _isHttpUrl = (s) => /^https?:\/\/\S+$/i.test(String(s || '').trim());
@@ -38524,6 +38639,14 @@ require(['vs/editor/editor.main'], function () {
         const demoRow = row.querySelector('.cand-demo-row');
         const demoInput = row.querySelector('.cand-demo-input');
         const demoClear = row.querySelector('.cand-demo-clear');
+        const tagsRow = row.querySelector('.cand-tags-row');
+        const tagsInput = row.querySelector('.cand-tags-input');
+        const tagsChips = row.querySelector('.cand-tags-chips');
+        if (tagsRow && tagsInput && tagsChips) {
+          let initial = [];
+          try { initial = JSON.parse(tagsRow.dataset.tags || '[]'); } catch {}
+          row._candTagBar = _sfTagBar(tagsChips, tagsInput, initial);
+        }
         toggleBtn?.addEventListener('click', async () => {
           if (!demoRow || !demoInput) return;
           const opening = demoRow.style.display === 'none';
@@ -38556,8 +38679,51 @@ require(['vs/editor/editor.main'], function () {
           else if (e.key === 'Escape') { e.preventDefault(); demoInput.value = row.dataset.demourl || ''; demoRow.style.display = 'none'; }
         });
         demoClear?.addEventListener('click', () => { demoInput.value = ''; _sync(''); demoInput.focus(); });
+        if (opts.wirePaste) demoInput?.closest('.sf-url-input-wrap')?.querySelector('.sf-url-input-paste')?.addEventListener('click', async () => {
+          let clip = '';
+          try { clip = await window.electronAPI.readClipboard(); }
+          catch { try { clip = await navigator.clipboard.readText(); } catch {} }
+          const t = (clip || '').trim();
+          if (_isHttpUrl(t)) { demoInput.value = t; _sync(t); demoInput.focus(); }
+        });
       }
       window._sfWireDemoLink = _sfWireDemoLink;
+      // The app's tag bar on an import row: chips, an Add tag box (Enter or a suggestion adds),
+      // x removes. tags() includes text still typed in the box. Shared by the single and bulk reviews.
+      function _sfTagBar(chipsEl, inputEl, initial, onChange) {
+        const list = (initial || []).map(String);
+        const render = () => {
+          chipsEl.innerHTML = list.map((t, i) => `<span class="sf-tag-chip">${_sfEscape(t)}<button type="button" class="sf-tag-chip-remove" data-tag-i="${i}" title="Remove">&times;</button></span>`).join('');
+          if (onChange) onChange();
+        };
+        const has = (arr, t) => arr.some((x) => x.toLowerCase() === t.toLowerCase());
+        inputEl.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const t = window._sfCanonicalTag ? window._sfCanonicalTag(inputEl.value) : inputEl.value.trim();
+          inputEl.value = '';
+          if (t && !has(list, t)) { list.push(t); render(); }
+        });
+        chipsEl.addEventListener('click', (e) => {
+          const b = e.target.closest('.sf-tag-chip-remove');
+          if (!b) return;
+          list.splice(+b.dataset.tagI, 1);
+          render();
+        });
+        render();
+        return {
+          count: () => list.length,
+          set: (tags) => { list.splice(0, list.length, ...(tags || []).map(String)); render(); },
+          tags: () => {
+            const out = list.slice();
+            const typed = inputEl.value.trim();
+            if (typed && !has(out, typed)) out.push(typed);
+            return out;
+          },
+        };
+      }
+      window._sfTagBar = _sfTagBar;
+      let _sfImportBundleTagBar = null;   // the single review's Tag all fonts bar
       let _sfImport = null; // { sourcePath, uuid, vendor, candidates }
       // Font images saved from the browser onto review rows, held as temp files until Import. Whatever
       // is still here when the review closes (imported, canceled, unchecked, replaced) is deleted. [B-563]
@@ -40709,6 +40875,7 @@ require(['vs/editor/editor.main'], function () {
             const a = document.createElement('a');
             a.href = '#';
             a.textContent = 'Watch how to build them';
+            a.className = 'sf-vendor-suggest-apply';
             a.style.marginLeft = '6px';
             a.addEventListener('click', (e) => { e.preventDefault(); window.electronAPI.openExternal(_nmUrl); });
             _dupHintEl.appendChild(a);
@@ -40828,6 +40995,17 @@ require(['vs/editor/editor.main'], function () {
         if (_sfImportEls.bundleField) {
           _sfImportEls.bundleField.style.display = cands.length >= 1 ? '' : 'none';
         }
+        // Tags for every font in the import, offered only when there is more than one font.
+        {
+          const _btField = document.getElementById('sf-review-bundle-tags-field');
+          const _btInput = document.getElementById('sf-review-bundle-tags');
+          if (_btField && _btInput) {
+            if (!_sfImportBundleTagBar) _sfImportBundleTagBar = _sfTagBar(document.getElementById('sf-review-bundle-tags-chips'), _btInput, []);
+            _btInput.value = '';
+            _sfImportBundleTagBar.set([]);
+            _btField.style.display = cands.length >= 2 ? '' : 'none';
+          }
+        }
         if (_sfImportEls.bundleNameInput) {
           // THE SIDECAR WINS, AND IT HAS TO BE DECIDED *HERE*. This assignment is
           // unconditional and runs late, so an earlier pre-fill is simply erased -
@@ -40839,7 +41017,8 @@ require(['vs/editor/editor.main'], function () {
           // then the detector's bundle name, then the picked filename.
           const _curBundle = (_cur && _curHas('bundleName') && String(_curSrc.bundleName).trim())
             || (_cur && _cur.originalName ? String(_cur.originalName).replace(/\.zip$/i, '') : '');
-          _sfImportEls.bundleNameInput.value = _curBundle || bundleName || sourceFallback;
+          // Then the product the font catalog places these sounds in.
+          _sfImportEls.bundleNameInput.value = _curBundle || (_sfImport?.vendor?.catalogue?.packageName || '') || bundleName || sourceFallback;
         }
         // Prepend-prefix checkbox only makes sense when 2+ candidates would
         // share the prefix; hide it for single-font sources.
@@ -40897,15 +41076,12 @@ require(['vs/editor/editor.main'], function () {
           // back); it is not a font, so its name is shown, not edited, and font names do not apply. [B-824]
           if (pc.kind === 'common') {
             return `<div class="sf-review-candidate-row" data-idx="${cands.length + ci}" data-kind="customized" data-ckind="common" data-cidx="${pc.index}" data-already="0">
-            <div class="cand-row-main">
+            <div class="cand-row-main cand-card">
               <input type="checkbox" class="cand-check" ${pc.present ? '' : 'checked'}>
               <div class="cand-main">
                 <input type="text" class="cand-name" value="${_sfEscape(pc.name || 'Customized common folder')}" maxlength="64" autocomplete="off" readonly>
-                <div class="cand-path">${_sfEscape(pc.candidatePath || '(source root)')}</div>
-                <div class="cand-status">${pc.present ? `Already in your library as ${_sfEscape(pc.present)}. Tick it to add a copy.` : ''}</div>
-              </div>
-              <div class="cand-meta">
-                <div class="cand-badges"><span class="cand-badge customized" title="This common folder was customized after import. The export carried the customized copy, and checking this row brings it back exactly as it was.">Customized common folder</span></div>
+                <div class="cand-path-line"><span class="cand-path">${_sfEscape(pc.candidatePath || '(source root)')}</span></div>
+                <div class="cand-status">${pc.present ? `Already in your library as ${_sfEscape(pc.present)}. Tick it to add a copy.` : 'Customized common folder, restored from this export.'}</div>
               </div>
             </div>
           </div>`;
@@ -40922,24 +41098,22 @@ require(['vs/editor/editor.main'], function () {
           const _cDemo = pc.demoUrl || (_cCat && _cCat.tier === 'fill' && _cCat.font ? (_cCat.font.demo || '') : '');
           const _ci = cands.length + ci;
           return `<div class="sf-review-candidate-row" data-idx="${_ci}" data-kind="customized" data-cidx="${pc.index}" data-already="0" data-demourl="${_sfEscape(_cDemo)}">
-            <div class="cand-row-main">
+            <div class="cand-row-main cand-card">
               <input type="checkbox" class="cand-check" ${pc.present ? '' : 'checked'}>
               <div class="cand-main">
                 <input type="text" class="cand-name" value="${_sfEscape(seedName)}" maxlength="64" autocomplete="off">
-                <div class="cand-path">${_sfEscape(pc.candidatePath || '(source root)')}</div>
+                <div class="cand-path-line"><span class="cand-path">${_sfEscape(pc.candidatePath || '(source root)')}</span></div>
                 <div class="cand-status">${pc.present ? `Already in your library as ${_sfEscape(pc.present)}. Tick it to add a copy.` : ''}</div>
                 <div class="cand-dup-note cand-cust-note"></div>
               </div>
               <div class="cand-meta">
-                <div class="cand-badges"><span class="cand-badge customized" title="This font was customized after import. The export carried the customized copy, and checking this row brings it back exactly as it was.">Customized</span></div>
                 <div class="cand-preview" data-cust-dir="${_sfEscape(pc.dir || '')}"></div>
               </div>
               <button class="cand-link-toggle" title="Add demo link" data-cand-link-toggle="${_ci}">&#128279;</button>
             </div>
             <div class="cand-demo-row" data-cand-demo-row="${_ci}" style="display:none">
               <span class="cand-demo-label">Demo</span>
-              <input type="url" class="cand-demo-input" placeholder="Link to a demo of this font" data-cand-demo-input="${_ci}">
-              <button class="cand-demo-clear" title="Clear demo link" data-cand-demo-clear="${_ci}">&#10005;</button>
+              <span class="sf-url-input-wrap"><input type="url" class="cand-demo-input" placeholder="Link to a demo of this font" data-cand-demo-input="${_ci}"><button type="button" class="sf-url-input-paste" title="Paste clipboard URL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="4" rx="1"/><path d="M16 6h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/></svg></button><button type="button" class="sf-url-input-clear cand-demo-clear" title="Clear">&#10005;</button></span>
             </div>
           </div>`;
         }).join('');
@@ -40949,15 +41123,12 @@ require(['vs/editor/editor.main'], function () {
         const _packRowsHtml = _packs.map((pk, pi) => {
           const own = pk.owned;
           return `<div class="sf-review-candidate-row${own ? ' already-imported' : ''}" data-idx="${cands.length + _pendingCust.length + pi}" data-kind="commonpack" data-ckind="common" data-subpath="${_sfEscape(pk.subPath || '')}" data-already="${own ? '1' : '0'}">
-            <div class="cand-row-main">
+            <div class="cand-row-main cand-card">
               <input type="checkbox" class="cand-check" ${own ? 'disabled' : 'checked'}>
               <div class="cand-main">
                 <input type="text" class="cand-name" value="${_sfEscape(own ? own.name : (pk.name || 'common'))}" maxlength="64" autocomplete="off" readonly>
-                <div class="cand-path">${_sfEscape(pk.subPath || '(source root)')}</div>
-                <div class="cand-status">${own ? `Already in your library as ${_sfEscape(own.name)}` : ''}</div>
-              </div>
-              <div class="cand-meta">
-                <div class="cand-badges"><span class="cand-badge" title="A common folder: voice prompts and menu sounds the saber shares across fonts.">Common folder</span></div>
+                <div class="cand-path-line"><span class="cand-path">${_sfEscape(pk.subPath || '(source root)')}</span></div>
+                <div class="cand-status">${own ? `Already in your library as ${_sfEscape(own.name)}` : 'A common folder: voice prompts and menu sounds your saber shares across fonts.'}</div>
               </div>
             </div>
           </div>`;
@@ -40969,15 +41140,12 @@ require(['vs/editor/editor.main'], function () {
           const _nm = _sfAllEntries.some((e) => String(e.name).toLowerCase() === String(_sfSanitizeName(v.name) || '').toLowerCase())
             ? _jmtNumberedName(_sfSanitizeName(v.name) || 'font', _sfAllEntries.map((e) => e.name)) : (_sfSanitizeName(v.name) || 'font');
           return `<div class="sf-review-candidate-row" data-idx="${cands.length + _pendingCust.length + _packs.length + vi}" data-kind="version" data-versionof="${_sfEscape(v.matchName)}" data-fromuuid="${_sfEscape(v.fromUuid)}" data-frompath="${_sfEscape(v.path)}" data-already="0" data-note="${_sfEscape(`A close version of ${v.matchName}. It is added as a version of that font.`)}">
-            <div class="cand-row-main">
+            <div class="cand-row-main cand-card">
               <input type="checkbox" class="cand-check" checked>
               <div class="cand-main">
                 <input type="text" class="cand-name" value="${_sfEscape(_nm)}" maxlength="64" autocomplete="off">
-                <div class="cand-path">${_sfEscape(v.path || '(source root)')}</div>
+                <div class="cand-path-line"><span class="cand-path">${_sfEscape(v.path || '(source root)')}</span></div>
                 <div class="cand-status">A close version of ${_sfEscape(v.matchName)}. It is added as a version of that font.</div>
-              </div>
-              <div class="cand-meta">
-                <div class="cand-badges"><span class="cand-badge" title="Some sounds differ from your font: it comes in beside it, on the same source, with its own files.">Version of ${_sfEscape(v.matchName)}</span></div>
               </div>
             </div>
           </div>`;
@@ -41091,12 +41259,6 @@ require(['vs/editor/editor.main'], function () {
               const alreadyName = existingByPath.get(c.path || '') || c._ownedAs || '';
               const isAlready = !!alreadyName;
               const badges = [];
-              if (c.multiBoard) {
-                const tip = (c.otherFlavors && c.otherFlavors.length)
-                  ? `This source ships for several soundboards. The Proffie variant will be imported. Other flavors in this source: ${c.otherFlavors.join(', ')}.`
-                  : 'This source ships for several soundboards. The Proffie variant will be imported.';
-                badges.push(`<span class="cand-badge multi-board" title="${_sfEscape(tip)}">Proffie variant</span>`);
-              }
               if (c.nested) {
                 badges.push('<span class="cand-badge nested" title="The Proffie content lives inside a nested zip. JMT Studio extracts it during import.">nested zip</span>');
               }
@@ -41178,11 +41340,11 @@ require(['vs/editor/editor.main'], function () {
               // sends it instead of the '' it was sending. Empty when there is no
               // sidecar, which is the old behavior exactly.
               return `<div class="sf-review-candidate-row${rowAlreadyClass}" data-idx="${i}" data-already="${rowAlreadyData}" data-note="${_sfEscape(rowNote)}" data-demourl="${_sfEscape(_curDemo)}" data-basename="${_sfEscape(_catFill ? _catFill.name : (c.name || ''))}"${rowCopyName ? ` data-ownname="${_sfEscape(alreadyName)}" data-copyname="${_sfEscape(rowCopyName)}"` : ''}>
-                <div class="cand-row-main">
+                <div class="cand-row-main cand-card">
                   <input type="checkbox" class="cand-check" ${checkAttrs}>
                   <div class="cand-main">
                     <input type="text" class="cand-name" value="${_sfEscape(nameVal)}" maxlength="64" autocomplete="off" ${nameAttrs}>
-                    <div class="cand-path">${_sfEscape(c.path || '(source root)')}</div>
+                    <div class="cand-path-line"><span class="cand-path">${_sfEscape(c.path || '(source root)')}</span><span class="cand-count">${_sfEscape(wavLine)}</span></div>
                     <div class="cand-status">${statusHtml}</div>
                     ${rowAlreadyData === '1' ? '' : _catNameHtml}
                     ${_damagedHere.length ? `<div class="g-corrupt-note">&#9888; Corrupted sound font. ${_damagedHere.length} damaged file${_damagedHere.length === 1 ? '' : 's'} won't play. Check the box to import this font without ${_damagedHere.length === 1 ? 'it' : 'them'}.${_sfDamagedNames(_damagedHere)}</div>` : ''}
@@ -41190,7 +41352,6 @@ require(['vs/editor/editor.main'], function () {
                   <div class="cand-meta">
                     <div class="cand-badges">${badges.join('')}</div>
                     <div class="cand-preview"></div>
-                    <div>${_sfEscape(wavLine)}</div>
                   </div>
                   <span class="cand-image" style="display:none" title="Font image, added when this font is imported">
                     <img class="cand-image-thumb" alt="">
@@ -41200,8 +41361,19 @@ require(['vs/editor/editor.main'], function () {
                 </div>
                 <div class="cand-demo-row" data-cand-demo-row="${i}" style="display:none">
                   <span class="cand-demo-label">Demo</span>
-                  <input type="url" class="cand-demo-input" placeholder="Link to a demo of this font" data-cand-demo-input="${i}">
-                  <button class="cand-demo-clear" title="Clear demo link" data-cand-demo-clear="${i}">&#10005;</button>
+                  <span class="sf-url-input-wrap"><input type="url" class="cand-demo-input" placeholder="Link to a demo of this font" data-cand-demo-input="${i}"><button type="button" class="sf-url-input-paste" title="Paste clipboard URL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="4" rx="1"/><path d="M16 6h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/></svg></button><button type="button" class="sf-url-input-clear cand-demo-clear" title="Clear">&#10005;</button></span>
+                </div>
+                <div class="cand-details-line"><button type="button" class="cand-details-toggle">Details</button></div>
+                <div class="cand-details" style="display:none">
+                <div class="g-docs cand-docs"></div>
+                <div class="cand-demo-row cand-tags-row" data-tags="${_sfEscape(JSON.stringify(((((_sfImport?.vendor?.catalogue?.byPath || {})[c.path || ''] || {}).font || {}).tags || [])
+                    .filter((t) => !(cands.length > 1 && String(t).toLowerCase() === String(_sfImportEls.bundleNameInput?.value || '').trim().toLowerCase()))))}">
+                  <span class="cand-demo-label">Tags</span>
+                  <div class="sf-tags-edit cand-tags-edit">
+                    <div class="sf-tags-chips cand-tags-chips"></div>
+                    <input type="text" class="sf-tag-add-input cand-tags-input" list="sf-all-tags-datalist" placeholder="Add tag…" maxlength="40" autocomplete="off">
+                  </div>
+                </div>
                 </div>
               </div>`;
             }).join('') + _custRowsHtml + _packRowsHtml + _versionRowsHtml;
@@ -41230,22 +41402,18 @@ require(['vs/editor/editor.main'], function () {
           const rows = Array.from(_sfImportEls.candList?.querySelectorAll('.sf-review-candidate-row[data-idx]') || [])
             .filter(r => !!run.candidates[parseInt(r.dataset.idx, 10)]);
           const pathOf = r => ((run.candidates[parseInt(r.dataset.idx, 10)] || {}).path || '');
-          const res = await window.electronAPI.candidatePreviews({ sourcePath, candidatePaths: rows.map(pathOf) });
+          // Every font plays from the stored copy: what is imported, with any zips inside the download unpacked.
+          const res = run.uuid
+            ? await window.electronAPI.candidatePreviews({ storedUuid: run.uuid, candidatePaths: rows.map(pathOf) })
+            : await window.electronAPI.candidatePreviews({ sourcePath, candidatePaths: rows.map(pathOf) });
           if (!res || !res.ok || _sfImport !== run) return;
-          // A version a recipe built exists only in the stored source, so its sounds are read and played there. [B-822]
-          const builtOf = r => !!((run.candidates[parseInt(r.dataset.idx, 10)] || {}).recipeBuilt);
-          const built = rows.filter(builtOf);
-          const stored = built.length && run.uuid
-            ? await window.electronAPI.candidatePreviews({ storedUuid: run.uuid, candidatePaths: built.map(pathOf) })
-            : null;
-          if (_sfImport !== run) return;
+          const playRoot = (run.uuid && res.root) || sourcePath;
           for (const r of rows) {
             const box = r.querySelector('.cand-preview');
-            const fromStored = builtOf(r) && stored && stored.ok && stored.root;
-            const refs = fromStored ? stored.refs[pathOf(r)] : res.refs[pathOf(r)];
+            const refs = res.refs[pathOf(r)];
             if (!box || !refs || !r.isConnected) continue;
             for (const [file, label] of [[refs.font, 'font'], [refs.hum, 'hum']]) {
-              if (file) box.appendChild(window._sfPlayChip('inplace', fromStored ? stored.root : sourcePath, file, label));
+              if (file) box.appendChild(window._sfPlayChip('inplace', playRoot, file, label));
             }
           }
           // A customized copy restored from an export plays from the copy the export carries, as it was.
@@ -41302,7 +41470,41 @@ require(['vs/editor/editor.main'], function () {
             const dRow = row.querySelector('.cand-demo-row');
             const dInput = row.querySelector('.cand-demo-input');
             if (dRow && dInput) { dInput.value = _preDemo; dRow.style.display = ''; }
+            row.querySelector('.cand-link-toggle')?.classList.add('has-url');
           }
+          // Details opens the font's Tags and its text files, as on the bulk card.
+          row.querySelector('.cand-details-toggle')?.addEventListener('click', async (e) => {
+            const det = row.querySelector('.cand-details');
+            if (!det) return;
+            const open = det.style.display === 'none';
+            det.style.display = open ? '' : 'none';
+            e.currentTarget.classList.toggle('open', open);
+            const docs = det.querySelector('.cand-docs');
+            if (!open || !docs || docs.dataset.loaded) return;
+            docs.dataset.loaded = '1';
+            const cand = _sfImport && _sfImport.candidates && _sfImport.candidates[+row.dataset.idx];
+            if (!cand) return;
+            let listing = null;
+            try {
+              const cf = await window.electronAPI.candidateFolder({ uuid: _sfImport.uuid, path: cand.path || '' });
+              if (cf && cf.ok) listing = await window.electronAPI.listSdDir(cf.folderPath);
+            } catch {}
+            for (const f of ((listing && listing.entries) || [])) {
+              if (f.isDir || !(/\.(txt|md|nfo|rtf)$/i.test(f.name) || /^read\s?me/i.test(f.name))) continue;
+              const chip = document.createElement('span');
+              chip.className = 'g-doc';
+              chip.textContent = '\u{1F4C4} ' + f.name;
+              chip.title = `View ${f.name}`;
+              chip.addEventListener('click', async () => {
+                let txt = null;
+                try { txt = await window.electronAPI.readSdText(f.path); } catch {}
+                if (window._sdShowDoc) window._sdShowDoc(f.name, { size: f.size, text: txt == null ? "Couldn't read this file." : txt });
+              });
+              docs.appendChild(chip);
+            }
+          });
+          // A font that comes in with tags opens its Details so they are seen.
+          if (!['', '[]'].includes(row.querySelector('.cand-tags-row')?.dataset.tags || '')) row.querySelector('.cand-details-toggle')?.click();
           const validate = () => _sfRevalidateCandidates();
           const isCustRow = row.dataset.kind === 'customized';
           if (isCustRow) _refreshCustNote(row);
@@ -41324,6 +41526,7 @@ require(['vs/editor/editor.main'], function () {
           // Customized rows carry no demo elements — their link lives on the
           // restored entry's own curation, which the payload already holds.
           if (!isCustRow || row.querySelector('.cand-link-toggle')) _sfWireDemoLink(row, {
+            wirePaste: true,
             dedupUrls: () => [_sfImportEls.website?.value, _sfImportEls.link?.value],
             getLast: () => (_sfImport && _sfImport._lastDemoUrl) || '',
             setLast: (u) => { if (_sfImport) _sfImport._lastDemoUrl = u; },
@@ -41572,11 +41775,13 @@ require(['vs/editor/editor.main'], function () {
             const liveInput = row.querySelector('.cand-demo-input');
             demoUrl = (liveInput?.value || '').trim();
           }
+          const _tagBar = row._candTagBar;
           picks.push({
             candidate: _sfImport.candidates[idx],
             name: _sfSanitizeName(nameEl?.value || ''),
             demoUrl,
             image: row.dataset.image || '',
+            ...(_tagBar ? { tags: _tagBar.tags() } : {}),
           });
         }
         // [B-824] ON A NEW DOWNLOAD, a font you own ticked here is a copy from the source you hold, and a close
@@ -41930,6 +42135,9 @@ require(['vs/editor/editor.main'], function () {
             ? (_sfImport.curation.entries[(pick.candidate && pick.candidate.path) || ''] || {}) : {};
           const _curPickTags = Array.isArray(_curPick.tags) && _curPick.tags.length ? _curPick.tags : null;
           const tags = _curPickTags ? _curPickTags.slice() : ((isBundle && userBundle) ? [userBundle] : []);
+          if (isBundle && _sfImportBundleTagBar) {
+            for (const t of _sfImportBundleTagBar.tags()) if (!tags.some((x) => String(x).toLowerCase() === t.toLowerCase())) tags.push(t);
+          }
           // The creator field is seeded from the carried source creator, so it still holding that
           // value means the user left it alone, and the font's own carried creator stands.
           const _curSrcVendor = (_sfImport.curation && _sfImport.curation.source && _sfImport.curation.source.vendor) || null;
@@ -41967,7 +42175,8 @@ require(['vs/editor/editor.main'], function () {
               purchased,
               acquisitionDate: purchaseDate,
               description: _curPick.description || '',
-              tags: [...tags, ...((((_sfImport?.vendor?.catalogue?.byPath || {})[pick.candidate?.path || ''] || {}).font || {}).tags || []).filter(t => !tags.includes(t))],
+              tags: [...tags, ...((Array.isArray(pick.tags) ? pick.tags : ((((_sfImport?.vendor?.catalogue?.byPath || {})[pick.candidate?.path || ''] || {}).font || {}).tags || []))
+                .filter((t) => !tags.some((x) => String(x).toLowerCase() === String(t).toLowerCase())))],
               demoUrl: pick.demoUrl || '',
             };
           const res = await window.electronAPI.createEntry({
@@ -46044,6 +46253,18 @@ require(['vs/editor/editor.main'], function () {
           if (addMoreBtnEl) addMoreBtnEl.textContent = _isSingleFont
             ? '+ Add font from source'
             : '+ Add more fonts from source';
+          // How many of the source's fonts are not in the library, from the font list kept when it was imported.
+          // A working folder left by an interrupted replace (.jmt-...) is not a font.
+          if (addMoreBtnEl) {
+            const _listed = Array.isArray(sm.candidates) ? sm.candidates : ((sm.candidates && sm.candidates.candidates) || []);
+            const _made = new Set(sourceEntries.map((e) => String(((e && e.meta) || e || {}).candidatePath || '')));
+            const _more = _listed.filter((c) => c && !c.alternateVersion && !_made.has(String(c.path || ''))
+              && !String(c.path || '').split('/').some((seg) => seg.startsWith('.jmt-'))).length;
+            if (_more > 0) addMoreBtnEl.textContent += ` (${_more})`;
+            addMoreBtnEl.title = _more > 0
+              ? `This source has ${_more} more font${_more === 1 ? '' : 's'} that ${_more === 1 ? 'is' : 'are'} not in your library. Pick which to add.`
+              : 'Every font in this source is already in your library.';
+          }
           if (dupBtnEl) dupBtnEl.textContent = _isSingleFont
             ? '+ Duplicate font from source'
             : '+ Duplicate fonts from source';

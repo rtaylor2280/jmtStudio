@@ -2495,7 +2495,13 @@ async function _withCatalogue(ud, uuid, detection) {
     const mf = await soundFontSources.ensureSourceManifest(ud, uuid);
     const found = await soundFontSources.getCachedCandidates(ud, uuid);
     const paths = ((found && found.candidates) || []).map(c => c.path || '');
-    return fontCatalogue.mergeDetection(detection, fontCatalogue.current().identifySource(mf && mf.records, paths.length ? paths : ['']));
+    const merged = fontCatalogue.mergeDetection(detection, fontCatalogue.current().identifySource(mf && mf.records, paths.length ? paths : ['']));
+    // The product the catalog places these sounds in names the source.
+    try {
+      const name = fontCatalogue.current().packageNameOf(((mf && mf.records) || []).map((r) => r && r.fileHash).filter((h) => h && h !== '<empty>'));
+      if (name && merged.catalogue) merged.catalogue.packageName = name;
+    } catch {}
+    return merged;
   } catch { return detection; }
 }
 

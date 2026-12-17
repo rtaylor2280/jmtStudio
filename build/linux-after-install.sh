@@ -41,7 +41,7 @@ cat > /usr/share/metainfo/com.jmt.proffieos-editor.metainfo.xml << 'EOF'
     <name>JMT</name>
   </developer>
   <releases>
-    <release version="1.8.1" date="2026-12-13"/>
+    <release version="1.8.2" date="2026-12-17"/>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>

@@ -59,7 +59,7 @@ check('a row holds its image (a new one drops one saved earlier this session, ke
   /if \(row\.dataset\.image && row\.dataset\.image !== before\.get\(key\)\.filePath\) _sfDropReviewImage\(row\.dataset\.image\);\s*_sfReviewImages\.add\(value\.filePath\);\s*_sfImportSetImage\(row, value\.filePath, value\.thumb\);/.test(html)
   && /<img class="cand-image-thumb" alt="">/.test(html) && /<button class="cand-image-clear" title="Remove this font image">/.test(html));
 check('the × drops it and deletes the file', /closest\('\.cand-image-clear'\)[\s\S]{0,200}_sfDropReviewImage\(row\.dataset\.image\);\s*delete row\.dataset\.image;/.test(html));
-check('Import carries it with the row', /demoUrl,\s*image: row\.dataset\.image \|\| '',\s*\}\);/.test(html));
+check('Import carries it with the row', /demoUrl,\s*image: row\.dataset\.image \|\| '',[^;]{0,200}\}\);/.test(html));
 check('once the font is created, its image goes in keeping its own name, then the file goes',
   /if \(res && res\.ok && pick\.image\) \{[\s\S]{0,600}_sfReplaceItemImage\(\{ kind: 'entry', id: fontName, oldSubPath: own && own\.subPath, filePath: pick\.image, keepName: true \}\)[\s\S]{0,60}_sfDropReviewImage\(pick\.image\);/.test(html));
 check('closing the review, imported or not, deletes every image still held',

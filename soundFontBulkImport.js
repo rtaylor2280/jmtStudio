@@ -197,7 +197,11 @@ function walkForSources(absDir, relPath, depth, ctx) {
   // doesn't try to merge multiple tracks folders into one bucket — the
   // shared-tracks dest is global, so addFiles handles dedup-by-name
   // across all sources automatically.
-  for (const t of tracksChildren) {
+  // A folder that is one font for several boards is imported whole, so a tracks folder beside those boards stays
+  // in it, as it does when the same download comes zipped.
+  const _oneFontHere = proffieChildren.length > 0 && proffieChildren.every(p => !!p.board)
+    && !soundFontCandidates.identifyBoard(path.basename(absDir));
+  for (const t of (_oneFontHere ? [] : tracksChildren)) {
     ctx.results.tracksFolders.push({
       absPath: t.absPath,
       relPath: path.join(relPath, t.name),
@@ -698,6 +702,13 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
 // Every import door gets it, including folders and zips picked from disk, which
 // were never corruption-checked at all before this.
 async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
+  const IP = require('./importPlan');
+  IP.beginLibraryRun(userData);
+  try { return await _analyzeBulkImport({ plan, userData }, callbacks); }
+  finally { IP.endLibraryRun(); }
+}
+
+async function _analyzeBulkImport({ plan, userData }, callbacks = {}) {
   const onProgress = typeof callbacks.onProgress === 'function' ? callbacks.onProgress : () => {};
   const shouldCancel = typeof callbacks.shouldCancel === 'function' ? callbacks.shouldCancel : () => false;
   if (!plan || !Array.isArray(plan.sources)) return { ok: false, error: 'Invalid plan' };
@@ -1083,11 +1094,71 @@ async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
         const r = results.find(x => x && x.idx === i);
         if (r) {
           r.enrich = e;
+          // The fonts are counted in the unpacked copy, where a zip inside the download is a folder and a catalog
+          // recipe has built the versions its vendor designed.
+          let _stagedRoot = null, _stagedFonts = null;
+          try {
+            _stagedRoot = r.prepared && storedSourceTree(userData, r.prepared.uuid);
+            const found = _stagedRoot ? await soundFontCandidates.detectCandidates(soundFontSources.openSourceAtPath(_stagedRoot)) : null;
+            _stagedFonts = ((found && found.candidates) || []).filter(c => !c.alternateVersion);
+            if (_stagedFonts.length) {
+              e.fontCount = _stagedFonts.length;
+              e.candidatePaths = _stagedFonts.map(c => c.path || '');
+              e.candidateNames = _stagedFonts.map(c => c.name || '');
+            }
+          } catch {}
           try {
             const best = await _identifyByCatalogue(userData, r, e.candidatePaths);
             fontCatalogue.applyToEnrichment(e, best);
+            if (r.catalogPackage) e.catalogPackage = r.catalogPackage;
             // A piece the catalog places in a bundle, for putting the bundle back together below. [B-824]
             if (best && best.tier === 'fill' && best.font && best.font.bundle) r.catalogBundle = { name: best.font.bundle, maker: best.creator.name, website: best.creator.website || null };
+          } catch {}
+          // The play sounds and the sound count come from the unpacked copy, where a zip inside the download is a folder.
+          try {
+            const root = _stagedRoot;
+            const fonts = _stagedFonts || [];
+            if (root && fonts.length) {
+              const first = fonts[0].path || '';
+              const refs = (await candidatePreviewRefs({ sourcePath: root, candidatePaths: [first] }))[first] || {};
+              const ref = (f) => (f ? { fileName: f, absPath: path.join(root, f) } : null);
+              if (refs.font || refs.hum) { e.fontWav = ref(refs.font); e.humWav = ref(refs.hum); }
+              const n = fonts.reduce((sum, c) => sum + (Number(c.wavCount) || 0), 0);
+              if (n) e.wavCount = n;
+              // Each font of a download that holds several, as its own card shows it: its sounds to play, its
+              // count, and the catalog's name, demo and tags for it.
+              {
+                const paths = fonts.map(c => c.path || '');
+                const all = fonts.length >= 2 ? await candidatePreviewRefs({ sourcePath: root, candidatePaths: paths }) : { [first]: refs };
+                e.fontsInCopy = fonts.map(c => {
+                  const rf = all[c.path || ''] || {};
+                  return { path: c.path || '', name: c.name || '', wavCount: Number(c.wavCount) || 0, fontWav: ref(rf.font), humWav: ref(rf.hum) };
+                });
+              }
+              if (fonts.length >= 2) {
+                // A download of several fonts is not a version of one font of yours; each font says for itself.
+                if (r.match && !r.match.fullyOwned) delete r.match;
+                let _fm = [];
+                try { _fm = r.prepared ? await require('./importPlan').matchCandidates(userData, r.prepared.uuid, fonts) : []; } catch {}
+                const _fmBy = new Map(_fm.map(x => [x.path, x]));
+                e.bundleFonts = e.fontsInCopy.map(x => {
+                  const f = { path: x.path, name: x.name, demo: '', tags: [], wavCount: x.wavCount, fontWav: x.fontWav, humWav: x.humWav };
+                  const fm = _fmBy.get(x.path);
+                  if (fm && fm.label) f.status = { label: fm.label, haveIt: !!fm.fullyOwned };
+                  try {
+                    const id = r.stagedRecords && fontCatalogue.current().identifyRecords(r.stagedRecords, x.path);
+                    if (id && id.tier === 'fill' && id.font) {
+                      if (id.font.name) f.name = id.font.name;
+                      if (id.font.store) f.store = id.font.store;
+                      if (id.font.demo) f.demo = id.font.demo;
+                      if (Array.isArray(id.font.tags)) f.tags = id.font.tags.slice();
+                    }
+                  } catch {}
+                  return f;
+                });
+                _sharedStore(e);
+              }
+            }
           } catch {}
           if (r.isDuplicate && !e.vendor) {
             try {
@@ -1879,6 +1950,7 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
   const _candNames = (src.guidedCandNames && typeof src.guidedCandNames === 'object') ? src.guidedCandNames : null;
   // Each font's Demo as the review left it (a cleared box stays cleared). [B-822]
   const _candDemos = (src.guidedCandDemos && typeof src.guidedCandDemos === 'object') ? src.guidedCandDemos : null;
+  const _candTags = (src.guidedCandTags && typeof src.guidedCandTags === 'object') ? src.guidedCandTags : null;
   const _candSkip = new Set(Array.isArray(src.guidedCandSkip) ? src.guidedCandSkip : []);
   const _prefix = String(src.guidedPrefix || '').trim();
   for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
@@ -2016,6 +2088,10 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
     const _rowTags = Array.isArray(src.guidedTags) ? src.guidedTags
       : (!src.guidedName && src._enrich && src._enrich.catalogueTags) || [];
     for (const t of _rowTags) if (t && !tags.includes(t)) tags.push(t);
+    // A bundle's fonts each carry their own tags from the review. [B-039]
+    if (_candTags && Array.isArray(_candTags[cand.path || ''])) {
+      for (const t of _candTags[cand.path || '']) if (t && !tags.includes(t)) tags.push(t);
+    }
     if (Array.isArray(src.guidedSharedTags)) {
       for (const t of src.guidedSharedTags) {
         const tt = String(t || '').trim();
@@ -2280,20 +2356,19 @@ function _pickFirstEffectWav(entries, base) {
 // Runs with an empty library too: a first import is when the catalog helps most.
 // A staged source has no meta yet, so it has no manifest to read: its sounds are hashed from the
 // staged tree, which is what a zip has been unpacked to by now.
-async function _stagedSoundRecords(dir, prefix = '') {
-  const records = [];
-  for (const d of await fs.promises.readdir(path.join(dir, prefix), { withFileTypes: true })) {
-    const relPath = prefix ? `${prefix}/${d.name}` : d.name;
-    if (d.isDirectory()) records.push(...await _stagedSoundRecords(dir, relPath));
-    else if (/\.wav$/i.test(d.name)) {
-      const buf = await fs.promises.readFile(path.join(dir, relPath));
-      records.push({ relPath, size: buf.length, fileHash: crypto.createHash('sha256').update(buf).digest('hex') });
-    }
-  }
-  return records;
+// The sounds of a staged source, from the records its prepare kept (hashed once, there).
+async function _stagedWavRecords(userData, uuid) {
+  const mf = await soundFontSources.ensureSourceManifest(userData, uuid);
+  return ((mf && mf.records) || []).filter((x) => x && /\.wav$/i.test(x.relPath || ''));
 }
 
 // A font's own name from its path: the last folder, or the one above it when that is a board folder.
+// The fonts of a bundle share its store page in the catalog, so the bundle's Link is that page.
+function _sharedStore(e) {
+  const page = (e.bundleFonts || []).map(f => f.store).find(Boolean);
+  if (page) e.catalogueStore = page;
+}
+
 function _baseFontName(p) {
   const segs = String(p).split('/');
   let n = segs.pop();
@@ -2450,7 +2525,7 @@ async function _groupBundles({ userData, sources, results, onProgress, shouldCan
       let k = 0;
       for (const r of rows) {
         let recs = null;
-        try { recs = await _stagedSoundRecords(path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source')); } catch {}
+        try { recs = r.stagedRecords || await _stagedWavRecords(userData, r.prepared.uuid); } catch {}
         for (const p of ((r.enrich || {}).candidatePaths || [])) {
           const f = _fonts[k++];
           if (!f || !recs) continue;
@@ -2463,11 +2538,18 @@ async function _groupBundles({ userData, sources, results, onProgress, shouldCan
               if (id && (!best || id.matched > best.matched)) best = id;
             }
             if (best && best.tier === 'fill' && best.font && best.font.demo) f.demo = best.font.demo;
+            if (best && best.tier === 'fill' && best.font && best.font.store) f.store = best.font.store;
+            if (best && best.tier === 'fill' && best.font && Array.isArray(best.font.tags)) f.tags = best.font.tags.slice();
           } catch {}
+          const one = ((r.enrich || {}).fontsInCopy || []).find((x) => x.path === p);
+          if (one) { f.wavCount = one.wavCount; f.fontWav = one.fontWav; f.humWav = one.humWav; }
+          const said = ((r.enrich || {}).bundleFonts || []).find((x) => x.path === p);
+          if (said && said.status) f.status = said.status;
         }
       }
     }
-    e.bundleFonts = _fonts.map(f => ({ path: f.path, name: f.name, demo: f.demo || '' }));
+    e.bundleFonts = _fonts.map(f => ({ path: f.path, name: f.name, demo: f.demo || '', tags: f.tags || [], wavCount: f.wavCount || 0, fontWav: f.fontWav || null, humWav: f.humWav || null, store: f.store || '', status: f.status || null }));
+    _sharedStore(e);
     // The catalog named every piece, so its maker stands over a name found in the files.
     e.vendor = g.bundle.maker; e.vendorWebsite = g.bundle.website || e.vendorWebsite || null; e.vendorConfidence = 'content';
     delete e.catalogueName;
@@ -2492,6 +2574,19 @@ async function _groupBundles({ userData, sources, results, onProgress, shouldCan
       continue;
     }
     for (const r of rows.slice(1)) { r.mergedInto = first.idx; delete r.enrich; delete r.match; merged++; }
+    // A piece with no font whose sounds the catalog places in the same package as the bundle's pieces is part of
+    // the bundle: it comes in with it and is named on its row as extras.
+    const _pkgs = new Set(rows.map(r => r.catalogPackage).filter(Boolean));
+    for (const x of results) {
+      if (!x || !x.prepared || x.isDuplicate || x.mergedInto != null || !x.enrich || x.enrich.fontCount !== 0) continue;
+      if (!x.catalogPackage || !_pkgs.has(x.catalogPackage) || (x.looseHeld && x.looseHeld.allIn)) continue;
+      x.mergedInto = first.idx;
+      first.bundle.members.push(sources[x.idx].absPath);
+      first.bundle.pieces.push(path.basename(sources[x.idx].absPath));
+      first.bundle.pieceUuids.push(x.prepared.uuid);
+      (first.bundle.extras = first.bundle.extras || []).push({ name: path.basename(sources[x.idx].absPath), wavCount: (x.enrich && x.enrich.wavCount) || 0 });
+      if (x.inNew) { x.inNew = false; merged++; }
+    }
     // Extras: a piece with no font beside the bundle's pieces is offered to it. The review asks;
     // a quick import takes this default.
     const dirs = new Set(rows.map(r => path.dirname(sources[r.idx].absPath)));
@@ -2507,7 +2602,10 @@ async function _groupBundles({ userData, sources, results, onProgress, shouldCan
 // Looked up by the folders the fonts were found in, so a font wrapped in a folder of its own is found.
 async function _identifyByCatalogue(userData, r, candidatePaths) {
   if (!r.prepared) return null;
-  const records = await _stagedSoundRecords(path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source'));
+  const records = await _stagedWavRecords(userData, r.prepared.uuid);
+  r.stagedRecords = records;
+  // The product the catalog places these sounds in names the source.
+  try { r.catalogPackage = fontCatalogue.current().packageNameOf(records.map((x) => x.fileHash)) || null; } catch {}
   // A path inside an inner zip, Proffie.zip!Proffie, is in the staged tree as Proffie or Proffie/Proffie.
   const paths = (candidatePaths && candidatePaths.length ? candidatePaths : [''])
     .flatMap(p => (/\.zip!/i.test(p) ? [p.replace(/[^/!]*\.zip!/gi, ''), p.replace(/\.zip!/gi, '/')] : [p]));
