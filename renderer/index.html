@@ -46066,6 +46066,18 @@ require(['vs/editor/editor.main'], function () {
           if (addMoreBtnEl) addMoreBtnEl.textContent = _isSingleFont
             ? '+ Add font from source'
             : '+ Add more fonts from source';
+          // How many of the source's fonts are not in the library, from the font list kept when it was imported.
+          // A working folder left by an interrupted replace (.jmt-...) is not a font.
+          if (addMoreBtnEl) {
+            const _listed = Array.isArray(sm.candidates) ? sm.candidates : ((sm.candidates && sm.candidates.candidates) || []);
+            const _made = new Set(sourceEntries.map((e) => String(((e && e.meta) || e || {}).candidatePath || '')));
+            const _more = _listed.filter((c) => c && !c.alternateVersion && !_made.has(String(c.path || ''))
+              && !String(c.path || '').split('/').some((seg) => seg.startsWith('.jmt-'))).length;
+            if (_more > 0) addMoreBtnEl.textContent += ` (${_more})`;
+            addMoreBtnEl.title = _more > 0
+              ? `This source has ${_more} more font${_more === 1 ? '' : 's'} that ${_more === 1 ? 'is' : 'are'} not in your library. Pick which to add.`
+              : 'Every font in this source is already in your library.';
+          }
           if (dupBtnEl) dupBtnEl.textContent = _isSingleFont
             ? '+ Duplicate font from source'
             : '+ Duplicate fonts from source';
