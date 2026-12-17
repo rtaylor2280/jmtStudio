@@ -1460,16 +1460,10 @@ ipcMain.handle('template:import', async () => {
   }
 });
 
-ipcMain.handle('cache:getSize', () => {
+ipcMain.handle('cache:getSize', async () => {
   const cacheRoot = path.join(app.getPath('userData'), 'build-cache');
-  function dirSize(p) {
-    if (!fs.existsSync(p)) return 0;
-    return fs.readdirSync(p, { withFileTypes: true }).reduce((sum, e) => {
-      const full = path.join(p, e.name);
-      return sum + (e.isDirectory() ? dirSize(full) : fs.statSync(full).size);
-    }, 0);
-  }
-  return dirSize(cacheRoot);
+  // Walked without blocking the window. [B-834]
+  return _dirSize(cacheRoot);
 });
 
 // Two separate destructive actions, because they destroy different things and only one of them
@@ -1490,18 +1484,22 @@ ipcMain.handle('cache:getSize', () => {
 // stat as fsLinkCopy.js does (a Number inode can collide on Windows), adding what it returns.
 // _dirSize counts each linked file once per `seen`; pass one set across walks that make one
 // total. [B-677]
-function _walkBytes(p, onLinked) {
-  if (!fs.existsSync(p)) return 0;
+// Asynchronous, so the main process keeps serving the window between files: a large tree walked in one
+// synchronous pass froze it (Windows: Not Responding). [B-834]
+async function _walkBytes(p, onLinked) {
+  let entries;
+  try { entries = await fs.promises.readdir(p, { withFileTypes: true }); } catch { return 0; }
   let sum = 0;
-  for (const e of fs.readdirSync(p, { withFileTypes: true })) {
+  for (const e of entries) {
     const full = path.join(p, e.name);
-    if (e.isDirectory()) { sum += _walkBytes(full, onLinked); continue; }
-    const st = fs.statSync(full, { bigint: true });
+    if (e.isDirectory()) { sum += await _walkBytes(full, onLinked); continue; }
+    let st;
+    try { st = await fs.promises.stat(full, { bigint: true }); } catch { continue; }
     sum += st.nlink > 1n ? onLinked(`${st.dev}:${st.ino}`, Number(st.size), Number(st.nlink)) : Number(st.size);
   }
   return sum;
 }
-function _dirSize(p, seen = new Set()) {
+async function _dirSize(p, seen = new Set()) {
   return _walkBytes(p, (key, size) => {
     if (seen.has(key)) return 0;
     seen.add(key);
@@ -1516,7 +1514,7 @@ function _dirSize(p, seen = new Set()) {
 function _reclaimTally() {
   const linked = new Map();
   return {
-    size(p, bucket) {
+    async size(p, bucket) {
       return _walkBytes(p, (key, size, nlink) => {
         const r = linked.get(key);
         if (r) r.seen++;
@@ -1534,7 +1532,7 @@ function _reclaimTally() {
 
 ipcMain.handle('cache:clearBuilds', async () => {
   const cacheRoot = path.join(app.getPath('userData'), 'build-cache');
-  const bytes = _dirSize(cacheRoot);
+  const bytes = await _dirSize(cacheRoot);
   try {
     if (fs.existsSync(cacheRoot)) await fs.promises.rm(cacheRoot, { recursive: true, force: true });
     return { ok: true, bytesCleared: bytes };
@@ -1545,7 +1543,7 @@ ipcMain.handle('cache:clearBuilds', async () => {
 
 ipcMain.handle('cache:resetWorkspace', async () => {
   const buildOutput = path.join(app.getPath('userData'), 'build-output');
-  const bytes = _dirSize(buildOutput);
+  const bytes = await _dirSize(buildOutput);
   try {
     if (fs.existsSync(buildOutput)) await fs.promises.rm(buildOutput, { recursive: true, force: true });
     return { ok: true, bytesCleared: bytes };
@@ -1717,18 +1715,18 @@ async function _surveyBuildSpace() {
     // The legacy root is different - it survives the reset - so there only the platform and the
     // tools it leaves behind are reclaimable. (2026-08-14)
     if (treePath !== legacyPath) {
-      toolBytes += reclaim.size(treePath, 'tools');
+      toolBytes += await reclaim.size(treePath, 'tools');
       countedTreePaths.add(treePath);
       continue;
     }
 
-    toolBytes += reclaim.size(path.join(coreVersions.getHardwarePath(treePath), onDisk), 'tools');
+    toolBytes += await reclaim.size(path.join(coreVersions.getHardwarePath(treePath), onDisk), 'tools');
     // Its compiler too. Each tree carries its own toolchain - 3.6 needs
     // 9-2020-q2-update and 4.6 needs 14-2-rel1-xpack, sharing no bytes - and it
     // is the larger half by a wide margin. Counting only the platform reported a
     // fraction of what removing the core actually frees.
     for (const t of coreVersions.unusedToolDirs(treePath, Array.from(keep), idx.toolDeps)) {
-      toolBytes += reclaim.size(t.path, 'tools');
+      toolBytes += await reclaim.size(t.path, 'tools');
       countedToolPaths.add(t.path);
     }
   }
@@ -1751,7 +1749,7 @@ async function _surveyBuildSpace() {
       for (const t of coreVersions.unusedToolDirs(treePath, Array.from(keep), idx.toolDeps)) {
         if (countedToolPaths.has(t.path) || insideCountedTree(t.path)) continue;
         countedToolPaths.add(t.path);
-        strayToolBytes += reclaim.size(t.path, 'stray');
+        strayToolBytes += await reclaim.size(t.path, 'stray');
       }
     }
   } catch {}
@@ -1772,14 +1770,14 @@ async function _surveyBuildSpace() {
           if (!fs.existsSync(mp)) continue;
           let m; try { m = JSON.parse(fs.readFileSync(mp, 'utf8')); } catch { continue; }
           if (m.coreVersion && gone.has(coreVersions.normalizeVersion(m.coreVersion))) {
-            strandedBuilds++; strandedBytes += _dirSize(dir);
+            strandedBuilds++; strandedBytes += await _dirSize(dir);
           }
         }
       }
     } catch { /* no cache yet */ }
   }
 
-  const workspaceBytes = _dirSize(path.join(userData, 'build-output'));
+  const workspaceBytes = await _dirSize(path.join(userData, 'build-output'));
   // Every tree has its own staging directory, so summing one of them under-reports
   // by however many cores have been installed since.
   const stagingRoots = new Set([dataPath, ...toolchain.listCoreTreePaths()]);
@@ -1787,7 +1785,7 @@ async function _surveyBuildSpace() {
   for (const r of stagingRoots) {
     // A tree counted whole above already includes its own staging.
     if (insideCountedTree(r)) continue;
-    stagingBytes += _dirSize(path.join(r, 'staging'));
+    stagingBytes += await _dirSize(path.join(r, 'staging'));
   }
 
   // Trees that no longer hold a plugin at all.
@@ -1810,7 +1808,7 @@ async function _surveyBuildSpace() {
   const orphanTrees = toolchain.listCoreTreePaths()
     .filter(p => p !== legacyPath && !liveTrees.has(p));
   let orphanTreeBytes = 0;
-  for (const p of orphanTrees) orphanTreeBytes += reclaim.size(p, 'orphan');
+  for (const p of orphanTrees) orphanTreeBytes += await reclaim.size(p, 'orphan');
   const linkedFreed = reclaim.settle();
   toolBytes       += linkedFreed.tools  || 0;
   strayToolBytes  += linkedFreed.stray  || 0;
@@ -1842,8 +1840,8 @@ async function _surveyBuildSpace() {
   // each is walked once and summed. One `seen` set across the roots, so the compiler a JMT tree
   // hard-links from its base tree counts once, not once per tree. [B-677]
   const footprintSeen = new Set();
-  const footprintBytes = workspaceBytes +
-    toolchain.listCoreTreeRoots().reduce((n, r) => n + _dirSize(r, footprintSeen), 0);
+  let footprintBytes = workspaceBytes;
+  for (const r of toolchain.listCoreTreeRoots()) footprintBytes += await _dirSize(r, footprintSeen);
 
   // Cached builds are NOT build space, in either number. Build space is temp files and plugins.
   // A reset still removes builds that only work with a plugin it is deleting - they are unusable
@@ -2359,7 +2357,15 @@ ipcMain.handle('bulkImport:discardPrepared', async (_, { uuids } = {}) => {
 // finding — the fix is not knowing better, it is sweeping for the shape.
 const _enrichGate = require('./bulkImportGate').createGate();
 ipcMain.handle('soundFonts:candidatePreviews', async (_e, params) => {
-  try { return { ok: true, refs: await soundFontBulkImport.candidatePreviewRefs(params || {}) }; }
+  try {
+    const p = params || {};
+    // Fonts that exist only in the stored source (a recipe's built versions) are read there. [B-822]
+    if (p.storedUuid) {
+      const r = await soundFontBulkImport.storedPreviewRefs({ userData: app.getPath('userData'), uuid: p.storedUuid, candidatePaths: p.candidatePaths });
+      return { ok: true, refs: r.refs, root: r.root };
+    }
+    return { ok: true, refs: await soundFontBulkImport.candidatePreviewRefs(p) };
+  }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 ipcMain.handle('bulkImport:enrichGuided', async (e, { plan } = {}) => {
@@ -2489,7 +2495,13 @@ async function _withCatalogue(ud, uuid, detection) {
     const mf = await soundFontSources.ensureSourceManifest(ud, uuid);
     const found = await soundFontSources.getCachedCandidates(ud, uuid);
     const paths = ((found && found.candidates) || []).map(c => c.path || '');
-    return fontCatalogue.mergeDetection(detection, fontCatalogue.current().identifySource(mf && mf.records, paths.length ? paths : ['']));
+    const merged = fontCatalogue.mergeDetection(detection, fontCatalogue.current().identifySource(mf && mf.records, paths.length ? paths : ['']));
+    // The product the catalog places these sounds in names the source.
+    try {
+      const name = fontCatalogue.current().packageNameOf(((mf && mf.records) || []).map((r) => r && r.fileHash).filter((h) => h && h !== '<empty>'));
+      if (name && merged.catalogue) merged.catalogue.packageName = name;
+    } catch {}
+    return merged;
   } catch { return detection; }
 }
 
@@ -3360,13 +3372,19 @@ ipcMain.handle('common:nameInUse', (_, { name, excludeUuid } = {}) => {
 // since [B-462] and nobody connected one. Non-exclusive gate, like the export and link ones.
 const _commonImportGate = require('./bulkImportGate').createGate({ exclusive: false });
 ipcMain.handle('common:importCancel', () => ({ ok: true, canceled: _commonImportGate.cancelAll() }));
+// A source the already-held check stored, when the person stops at the name. [B-824]
+ipcMain.handle('common:discardChecked', (_, { uuid } = {}) => {
+  try { return soundFontCommon.discardCheckedSource(app.getPath('userData'), uuid); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
 
-ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf } = {}) => {
+ipcMain.handle('common:importFromFolder', async (_, { folderPath, name, forceNewSource, askOnDuplicate, bundle, besideOf, checkOnly, checkedUuid } = {}) => {
   const token = _commonImportGate.begin();
   try {
     return await soundFontCommon.importCommonFromFolder(
       app.getPath('userData'), folderPath, name, undefined, () => token.canceled,
-      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
+      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null,
+        checkOnly: !!checkOnly, checkedUuid: checkedUuid || null });
   }
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   finally { _commonImportGate.end(token); }
@@ -3394,17 +3412,18 @@ ipcMain.handle('common:inspectIncomingFolder', (_, { folderPath } = {}) => {
   catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
-ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource, askOnDuplicate, downloadUrl, bundle, besideOf } = {}) => {
+ipcMain.handle('common:importFromZip', async (_, { zipPath, name, forceNewSource, askOnDuplicate, downloadUrl, bundle, besideOf, checkOnly, checkedUuid } = {}) => {
   const token = _commonImportGate.begin();
   try {
     const ud = app.getPath('userData');
     const r = await soundFontCommon.importCommonFromZip(
       ud, zipPath, name, undefined, () => token.canceled,
-      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null });
+      { forceNewSource: !!forceNewSource, askOnDuplicate: !!askOnDuplicate, bundle: !!bundle, besideOf: besideOf || null,
+        checkOnly: !!checkOnly, checkedUuid: checkedUuid || null });
     // The page the in-app browser downloaded from becomes the source's Download, when it has none.
     // [B-487] It was the Link until 2026-10-21; Link is the public "learn more or get it" field the
     // user fills, Download is where this copy is downloaded again.
-    if (downloadUrl && r && r.ok && !r.isDuplicate && r.sourceUuid) {
+    if (downloadUrl && r && r.ok && !r.isDuplicate && !r.checked && r.sourceUuid) {
       try {
         const sm = soundFontSources.readSourceMeta(path.join(soundFontSources.sourcesRoot(ud), r.sourceUuid));
         if (!(sm && sm.downloadUrl)) soundFontSources.updateSourceMeta(ud, r.sourceUuid, { downloadUrl });
@@ -4365,6 +4384,13 @@ ipcMain.handle('voicepack:downloadSample', async (_, { id } = {}) => {
     return { ok: false, error: String(err && err.message || err) };
   }
 });
+
+// The catalog's Import: download only, then the common-folder import door takes it. [B-824]
+ipcMain.handle('voicepack:download', async (_, { id } = {}) => {
+  try { return await soundFontVoicepack.downloadZip({ id }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('voicepack:removeDownload', (_, { filePath } = {}) => ({ ok: soundFontVoicepack.removeDownload(filePath) }));
 
 ipcMain.handle('voicepack:install', async (_, { id } = {}) => {
   try {
@@ -7319,6 +7345,15 @@ ipcMain.handle('bulkImport:matchGuided', async (_event, { sources } = {}) => {
         ? null
         : compare.verdictLabel(m);
       if (!label) continue;
+      // A close match the catalog names as another font is not a version of yours. [B-822]
+      if (!compare.isFullyOwned(m)) {
+        try {
+          let recs = null;
+          if (s.preparedUuid) { const mf = await soundFontSources.ensureSourceManifest(ud, s.preparedUuid); recs = mf && mf.records; }
+          else if (s.absPath) recs = await require('./soundFontFileHash').collectFileRecordsAsync(s.absPath);
+          if (recs && require('./importPlan').catalogSaysOther(ud, recs, '', m.bestMatch)) continue;
+        } catch {}
+      }
       results.push({ idx: s.idx, verdict: m.verdict, label, tip: compare.verdictTip(m), fullyOwned: compare.isFullyOwned(m), matchName: m.bestMatch });
     }
     return { ok: true, results };
@@ -7386,38 +7421,66 @@ ipcMain.handle('sources:measureImport', async (_event, { uuid, only = null } = {
 
 ipcMain.handle('sources:matchCandidates', async (_event, { uuid, candidates } = {}) => {
   if (!uuid || !Array.isArray(candidates)) return { ok: false, error: 'Missing uuid/candidates' };
+  // The match lives with the import decision (importPlan.js), so the review's notes and the decision read
+  // one result. [B-824]
+  try { return { ok: true, results: await require('./importPlan').matchCandidates(app.getPath('userData'), uuid, candidates) }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
+// The import decision for a source this import just stored: which source of yours it belongs to, and what
+// it adds (new, own, join, replace, review, ask). Reads only. [B-824]
+ipcMain.handle('sources:decideImport', async (_event, { uuid, candidates, target } = {}) => {
+  if (!uuid) return { ok: false, error: 'Missing uuid' };
+  try { return await require('./importPlan').decideImport({ userData: app.getPath('userData'), uuid, candidates: candidates || [], target: target || null }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// A download with no font: its sound files and which of your sources hold them. Reads only. [B-824]
+ipcMain.handle('sources:looseSounds', async (_event, { uuid } = {}) => {
+  if (!uuid) return { ok: false, error: 'Missing uuid' };
+  try { return await require('./importPlan').looseSounds({ userData: app.getPath('userData'), uuid }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// The common folders inside a stored source, for the import review's rows. Reads only. [B-824]
+ipcMain.handle('common:packsInSource', (_e, { uuid } = {}) => {
+  try { return { ok: true, packs: soundFontCommon.commonPacksInSource(app.getPath('userData'), uuid) }; }
+  catch (err) { return { ok: false, error: String(err && err.message || err), packs: [] }; }
+});
+// Receipts an import brought, carried to the source it merged into. [B-824]
+ipcMain.handle('sources:carryReceipts', (_e, { fromUuid, toUuid } = {}) => {
+  try { return soundFontSources.carryReceipts({ userData: app.getPath('userData'), fromUuid, toUuid }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// The folder a font sits in inside a stored source: where a version row's files are read from. [B-824]
+ipcMain.handle('sources:candidateFolder', (_e, { uuid, path: candPath } = {}) => {
   try {
-    const ud = app.getPath('userData');
-    const compare = require('./soundFontCompare');
-    const mf = await soundFontSources.ensureSourceManifest(ud, uuid);
-    if (!mf || !Array.isArray(mf.records)) return { ok: true, results: [] };
-    const { index } = compare.buildLibraryIndex(ud);
-    if (!index.length) return { ok: true, results: [] };
-    // [B-643] Every hash the library holds, less this import's own source (written before review).
-    let owned = null;
-    try { owned = require('./soundFontContentIndex').libraryHashes(ud, { excludeSourceUuids: [uuid] }); } catch {}
-    const results = [];
-    for (const c of candidates) {
-      if (!c || c.path == null) continue;
-      const m = compare.matchCandidateAgainstLibrary(mf.records, c.path, index);
-      if (!m || !m.bestMatch) continue;
-      compare.applyLibrarySplit(m, owned, { sourceName: (u) => soundFontSources.sourceDisplayName(ud, u) });
-      const label = (m.verdict === 'variant' && m.coreContainment < compare.VARIANT_DISPLAY_MIN)
-        ? null
-        : compare.verdictLabel(m);
-      if (!label) continue;
-      const _owned = compare.isFullyOwned(m);
-      const _elsewhere = !!(m.missingSplit && m.missingSplit.fresh === 0 && m.missingSplit.elsewhere > 0);   // [B-643]
-      results.push({ name: c.name, path: c.path, verdict: m.verdict, exact: !!m.exact, label, tip: compare.verdictTip(m), fullyOwned: _owned, matchName: m.bestMatch,
-        ownedElsewhere: _elsewhere,
-        // The same font file for file: nothing added, nothing taken out. A curated or trimmed copy is not. [BUG-030]
-        identical: _owned && !_elsewhere && (m.cardCoreCount || 0) === (m.libCoreCount || 0)
-          && (m.cardCustCount || 0) === (m.libCustCount || 0) });
-    }
-    return { ok: true, results };
-  } catch (err) {
-    return { ok: false, error: String(err && err.message || err) };
-  }
+    const pathR = require('path');
+    const root = pathR.resolve(soundFontSources.sourcesRoot(app.getPath('userData')), String(uuid || ''), 'source');
+    const dir = pathR.resolve(root, String(candPath || '').replace(/\//g, pathR.sep));
+    if (dir !== root && !dir.startsWith(root + pathR.sep)) return { ok: false, error: 'Outside the source' };
+    return require('fs').existsSync(dir) ? { ok: true, folderPath: dir } : { ok: false, error: 'Not in the source' };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// How many sound fonts a picked zip or folder holds, before anything is stored: the common folder door hands a
+// pick with fonts in it to the font import, whose review shows fonts and common folders together. [B-824, rule 1]
+ipcMain.handle('sources:fontsInPick', async (_e, { path: p } = {}) => {
+  try {
+    const src = soundFontSources.openSourceAtPath(p);
+    const r = await require('./soundFontCandidates').detectCandidates(src);
+    try { if (src && typeof src.close === 'function') await src.close(); } catch {}
+    return { ok: true, fonts: ((r && r.candidates) || []).length };
+  } catch (err) { return { ok: false, error: String(err && err.message || err), fonts: 0 }; }
+});
+// A common folder built from a source subtree, at Add to Library. [B-824]
+ipcMain.handle('common:buildFromSource', async (_e, { uuid, subPath, name, importedFrom } = {}) => {
+  try { return await soundFontCommon.buildCommonFromSource(app.getPath('userData'), { sourceUuid: uuid, subPath, name, importedFrom }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
+// The download becomes the source for the sources it holds all of, at Add to Library: their fonts and common
+// folders re-point to it, your details carry over, and they go. [B-824, rule 10]
+ipcMain.handle('sources:replaceWith', async (_event, { uuid, targets } = {}) => {
+  try { return soundFontSources.replaceWithSource({ userData: app.getPath('userData'), uuid, targets: targets || [] }); }
+  catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
 // Finalize a source STAGED by the folder-duplicate path (see importSource's
@@ -7484,8 +7547,17 @@ ipcMain.handle('sources:restoreCustomized', async (event, { uuid, curationTmp, c
       return { ok: false, error: 'Payload dir is not inside the curation temp dir' };
     }
     const ud = app.getPath('userData');
-    const meta = soundFontSources.readSourceMeta(pathR.join(soundFontSources.sourcesRoot(ud), uuid));
-    const curation = meta && meta.curation;
+    // An export of a source already held leaves its own sidecar in the temp dir; a fresh import
+    // persisted it on the source's meta. [B-824]
+    let curation = null;
+    try {
+      const sc = pathR.join(curationTmp, 'sidecar.json');
+      if (fsr.existsSync(sc)) curation = JSON.parse(fsr.readFileSync(sc, 'utf8'));
+    } catch { curation = null; }
+    if (!curation) {
+      const meta = soundFontSources.readSourceMeta(pathR.join(soundFontSources.sourcesRoot(ud), uuid));
+      curation = meta && meta.curation;
+    }
     if (!curation) return { ok: false, error: 'Source carries no curation' };
     const r = await require('./soundFontCuration')
       // XX FORWARDED ONTO THE CHANNEL THE RENDERER ALREADY HAS. [B-429] The restore reported nothing
@@ -7532,13 +7604,47 @@ ipcMain.handle('sources:discardCustomized', (_event, { curationTmp } = {}) => {
 const _importGate = require('./bulkImportGate').createGate({ exclusive: false });
 ipcMain.handle('sources:importCancel', () => ({ ok: true, canceled: _importGate.cancelAll() }));
 
+// Which bundle source in the library a just-stored source belongs to, without joining it. [B-824]
+ipcMain.handle('sources:bundleFor', async (_, { uuid } = {}) => {
+  try { return soundFontBulkImport.bundleSourceFor({ userData: app.getPath('userData'), uuid }); } catch { return null; }
+});
+// Where a source just stored would join a bundle already in the library, without joining it: the review shows
+// it, and the join is applied at Add to Library (sources:commitJoin). Nothing changes before. [B-824]
+ipcMain.handle('sources:joinBundle', async (_, { uuid, sourcePath } = {}) => {
+  try { return await soundFontBulkImport.joinBundleIfKnown({ userData: app.getPath('userData'), uuid, sourcePath, planOnly: true }); }
+  catch (err) { return { joined: false, error: String(err && err.message || err) }; }
+});
+// The name a piece would go in under if it joined this source: the version offer's add-to-source choice. [B-824]
+ipcMain.handle('sources:planJoin', async (_, { uuid, pieceName, fromUuid } = {}) => {
+  try {
+    const userData = app.getPath('userData');
+    const m = soundFontSources.readSourceMeta(require('path').join(soundFontSources.sourcesRoot(userData), uuid));
+    if (!m) return { ok: false, error: 'That source is not in the library' };
+    const replaces = await soundFontSources.joinReplaces(userData, uuid, fromUuid || null);
+    // The whole source is the folder of a font this piece is: the piece replaces the source instead of joining it.
+    if (replaces.length === 1 && replaces[0] === '' && fromUuid) {
+      const plan = soundFontSources.planReplace({ userData, uuid: fromUuid, targets: [uuid] });
+      if (plan && plan.ok) return { ok: true, uuid, wholeSource: true, plan, name: m.originalName || '' };
+    }
+    return { ok: true, uuid, as: soundFontSources.planJoinName(userData, uuid, pieceName, fromUuid || null, replaces),
+      top: soundFontSources.pieceTopFolder(userData, fromUuid || null), replaces, name: m.originalName || '' };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+// A staged join, applied: the piece this import stored goes into the source it joins, and its own copy goes. [B-824]
+ipcMain.handle('sources:commitJoin', async (event, { uuid, fromUuid, as, name, replaces } = {}) => {
+  try {
+    return await soundFontSources.commitStagedJoin({ userData: app.getPath('userData'), uuid, fromUuid, as, name, replaces: Array.isArray(replaces) ? replaces : [],
+      onProgress: (p) => { try { event.sender.send('sources:importProgress', p); } catch {} } });
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
 ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metadata, forceNewSource, knownHash } = {}) => {
   const send = (payload) => {
     try { event.sender.send('sources:importProgress', payload); } catch {}
   };
   const _token = _importGate.begin();
   try {
-    return await soundFontSources.importSource({
+    const _res = await soundFontSources.importSource({
       userData: app.getPath('userData'),
       sourcePath,
       originalName,
@@ -7556,6 +7662,15 @@ ipcMain.handle('sources:import', async (event, { sourcePath, originalName, metad
       // Customized common folders restore on arrival either way. [B-493]
       deferCustomized: true,
     });
+    // A bundle the catalog has assembly instructions for is expanded as its vendor designed it, before anything
+    // reads its fonts. [B-822]
+    if (_res && _res.ok && !_res.isDuplicate && _res.uuid) {
+      try {
+        const _ex = await require('./fontRecipes').expandSource(app.getPath('userData'), _res.uuid);
+        if (_ex && _ex.nearMiss && _ex.nearMiss.length) _res.recipeNearMiss = _ex.nearMiss;
+      } catch {}
+    }
+    return _res;
   } catch (err) {
     // A cancel arrives here as a throw, AFTER `importSource`'s own catch has already removed the
     // partial - so this only has to name the outcome. Reported as `canceled` rather than as an

@@ -51,6 +51,8 @@ ok('the import register exists in the map', mapText.includes('## Import doors â€
 // do. This list is maintained by hand, and the sweep below is what stops it going stale.
 const INWARD = [
   'sources:import',
+  'sources:joinBundle', 'sources:commitJoin',   // [B-824] a piece planned, then added into the source it joins at Add to Library
+  'sources:replaceWith',   // [B-824] the download becomes the source for the sources it holds all of, at Add to Library
   // `soundFonts:importFont` and `sources:extractTo` were removed 2026-09-26 [B-434] -
   // both unreachable, both listed here as though covered. door-reachability.test.js guards it.
   'sources:restoreCustomized',

@@ -320,7 +320,7 @@ const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   check('card import: the record happens BEFORE the plan is dropped',
     closeAt > 0 && closeBody.includes('window._sfRecordImportAliases?.(pairs, { recheck: _ran || _trackPairs.length > 0 })'));   // slice ends at currentPlan = null
   check('single import: the review marks what it commits, before its nothing-ticked return',
-    /_sfImport\._importedPaths = new Set\(picks\.map\(p => \(p\.candidate && p\.candidate\.path\) \|\| ''\)\);\s*(\/\/[^\n]*\n\s*)*if \(picks\.length === 0 && custPicks\.length === 0\) return;/.test(html));
+    /_sfImport\._importedPaths = new Set\(picks\.map\(p => \(p\.candidate && p\.candidate\.path\) \|\| ''\)\);\s*(\/\/[^\n]*\n\s*)*(const _joinOnly = [^\n]*\n\s*)?if \(picks\.length === 0 && custPicks\.length === 0 && packPicks\.length === 0( && !_joinOnly)?\) return;/.test(html));
   const sfCloseAt = html.indexOf('const _sfCloseImport = () => {');
   const sfClose = html.slice(sfCloseAt, html.indexOf('_sfImport = null;', sfCloseAt) + 20);
   check('single import: every exit records unimported matches, before _sfImport is cleared',

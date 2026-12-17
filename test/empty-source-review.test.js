@@ -39,7 +39,7 @@ function ok(name, cond, extra) {
 // ── the analyze answers the question ───────────────────────────────────────
 {
   const enrich = bulk.slice(bulk.indexOf('async function enrichSourceForGuided'),
-                            bulk.indexOf('async function enrichSourceForGuided') + 3000);
+                            bulk.indexOf('async function enrichSourceForGuided') + 4000);
   ok('the enrich result carries a font count', /fontCount: null,/.test(enrich),
      'null is the default, so "not asked" is the starting state');
   ok('it is answered during the enrich pass', /detectCandidates\(source\)/.test(enrich));
@@ -49,12 +49,12 @@ function ok(name, cond, extra) {
   // import it is previewing.
   ok('it reuses the commit-time detector',
      /soundFontCandidates\.detectCandidates/.test(enrich)
-     && /soundFontCandidates\.detectCandidates/.test(bulk.slice(bulk.indexOf('No fonts found in source') - 2000,
+     && /soundFontCandidates\.detectCandidates/.test(bulk.slice(bulk.indexOf('async function importPlannedSource'),
                                                                bulk.indexOf('No fonts found in source'))),
      'the review must preview the same decision the import will make');
 
   ok('alternate versions are filtered the same way the commit filters them',
-     /filter\(c => !c\.alternateVersion\)\.length/.test(enrich),
+     /filter\(c => !c\.alternateVersion\)\.(length|reduce\()/.test(enrich),
      'a source holding only an older V1 would otherwise read as importable and then refuse');
 
   ok('a detection failure leaves it NULL, not zero',
@@ -158,7 +158,7 @@ function ok(name, cond, extra) {
      /const _noFont = _srcHasNoFont\(src\);/.test(html),
      'the screen the user ACTS on is the one that has to know');
   ok('and a no-font row is not skipped by the notes pass',
-     /!src\._sameInBatch && !_noFont\) return;/.test(html),
+     /!src\._sameInBatch && !_noFont( && !_repl)?\) return;/.test(html),
      'the early return existed for rows with nothing to say; this row has something to say');
   ok('its checkbox is off AND disabled',
      /if \(_noFont\) \{[\s\S]{0,900}?row\.checkbox\.checked = false;[\s\S]{0,200}?row\.checkbox\.disabled = true;/.test(html),
@@ -173,7 +173,7 @@ function ok(name, cond, extra) {
      /\.wav file\$\{_wc === 1 \? '' : 's'\}, but no sound font/.test(html),
      'his second ask on the entry, and what makes the message fair to the file');
   ok('and it still reads when the wav count is unknown',
-     /: 'No sound font in this archive\. Nothing here to import\.'/.test(html),
+     /: 'No sound font in this archive\.'/.test(html),
      'a nested zip we could not walk must not print "undefined .wav"');
 }
 
@@ -181,12 +181,12 @@ function ok(name, cond, extra) {
 {
   ok('fonts and no-font archives are counted separately',
      /const _gNoFont = _guidedSources\.filter\(_srcHasNoFont\)\.length;/.test(html)
-     && /const _gFonts  = Math\.max\(0, _gTotal - _gNoFont\);/.test(html));
+     && /const _gFonts  = _guidedSources\.filter\(x => !_srcHasNoFont\(x\)\)\.reduce\(/.test(html));
   ok('"Reviewing N fonts" counts FONTS',
      /Reviewing <strong>\$\{_gFonts\}<\/strong> font/.test(html),
      '_gTotal counts sources, and an empty archive is not one of the fonts being reviewed');
   ok('and the extra archives are named in the same sentence',
-     /no sound font inside and cannot be imported/.test(html),
+     /no sound font inside; `[\s\S]{0,80}to one of your sources below, or leave/.test(html),
      'the row is only found by scrolling to it');
   ok('fontless means no FONTS, not no rows',
      /const _fontless = _gFonts === 0;/.test(html),
@@ -213,10 +213,10 @@ function ok(name, cond, extra) {
   ok('the headline says how many are being skipped',
      /archive\$\{_emptyCount === 1 \? '' : 's'\} with no sound font in/.test(html));
   ok('the breakdown agrees with the headline',
-     /rows\.push\(\['New sound fonts', Math\.max\(0, st\.new - _emptyCount\)\]\)/.test(html),
+     /rows\.push\(\['New sound fonts', _shown\]\)/.test(html) && /\$\{_shown\}<\/strong> new sound font/.test(html),
      'two numbers on one screen that contradict each other is worse than one wrong number');
-  ok('the breakdown names the skipped bucket',
-     /'No sound font inside \(skipped\)', _emptyCount/.test(html));
+  ok('the breakdown names the no-font bucket, and the summary says Review can add them to a source',
+     /'No sound font inside', _emptyCount/.test(html) && /Review Import can add \$\{_emptyCount === 1 \? 'it' : 'them'\} to one of your sources/.test(html));
   ok('the Import button accounts for them',
      /Math\.max\(0, st\.new - _emptyCount\) === 0;/.test(html),
      'an import where every source is empty has nothing to do');

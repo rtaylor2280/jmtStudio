@@ -25,9 +25,11 @@ class FontCatalogue {
     this.byHash = new Map();
     // The locked form: boxes opened by the sounds themselves (catalogueLock.js).
     if (data && data.schema === lock.SCHEMA) {
-      this.locked = { salt: Buffer.from(data.salt, 'base64'), boxes: data.boxes || {}, fonts: data.fonts || [] };
+      this.locked = { salt: Buffer.from(data.salt, 'base64'), boxes: data.boxes || {}, fonts: data.fonts || [], packages: data.packages || {}, recipes: data.recipes || {} };
       return;
     }
+    this.pkgByHash = data && Array.isArray(data.creators) ? lock.packageFiles(data) : new Map();
+    this.rcpByHash = data && Array.isArray(data.creators) ? lock.recipeMarkers(data) : new Map();
     for (const creator of (data && data.creators) || []) {
       for (const font of creator.fonts || []) {
         const entry = { font, creator, total: font.sounds.length };
@@ -98,11 +100,51 @@ class FontCatalogue {
     return {
       tier,
       creator: { name: best.creator.name, website: best.creator.website },
-      font: tier === 'creator' ? null : { name: best.font.name, demo: best.font.demo, store: best.font.store, tags: best.font.tags || [], free: !!best.font.free },
+      font: tier === 'creator' ? null : { name: best.font.name, demo: best.font.demo, store: best.font.store, tags: best.font.tags || [], free: !!best.font.free, bundle: best.font.bundle || '' },
       matched: best.matched,
       total: best.total,
       percent: Math.round(best.share * 100),
     };
+  }
+
+  // The packages these files ship in, from the files that ship in exactly one package: Map of package number to
+  // { p, name, maker, count }, count being how many of the files named it. [B-824]
+  packagesOf(hashes) {
+    const out = new Map();
+    for (const h of new Set([...hashes].map(x => String(x).slice(0, HASH_CHARS).toLowerCase()))) {
+      let info = null;
+      if (this.locked) {
+        const { salt, packages } = this.locked;
+        const sealed = packages[lock.pkgBoxIndex(salt, h)];
+        info = sealed ? lock.open(lock.pkgBoxKey(salt, h), sealed) : null;
+      } else info = this.pkgByHash.get(h) || null;
+      if (!info || typeof info.p !== 'number') continue;
+      const had = out.get(info.p);
+      if (had) had.count++; else out.set(info.p, { p: info.p, name: info.name, maker: info.maker, count: 1 });
+    }
+    return out;
+  }
+
+  // The name of the one product these sounds ship in, or null when they name none or more than one.
+  packageNameOf(hashes) {
+    const found = this.packagesOf(hashes);
+    return found.size === 1 ? ([...found.values()][0].name || null) : null;
+  }
+
+  // The recipes whose base font is marked by one of these sounds: assembly instructions for a bundle shipped
+  // collapsed. Locked, a recipe opens only with its marker sound. [B-822]
+  recipesFor(hashes) {
+    const out = [];
+    for (const h of new Set([...hashes].map(x => String(x).slice(0, HASH_CHARS).toLowerCase()))) {
+      let list = null;
+      if (this.locked) {
+        const { salt, recipes } = this.locked;
+        const sealed = recipes && recipes[lock.rcpBoxIndex(salt, h)];
+        list = sealed ? lock.open(lock.rcpBoxKey(salt, h), sealed) : null;
+      } else list = (this.rcpByHash && this.rcpByHash.get(h)) || null;
+      if (Array.isArray(list)) out.push(...list);
+    }
+    return out;
   }
 
   // Per board variant, so a font sold for several boards is read on its best one.

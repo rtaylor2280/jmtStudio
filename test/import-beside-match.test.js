@@ -102,15 +102,17 @@ const tmp = (t) => fs.mkdtempSync(path.join(os.tmpdir(), 'jmt-beside-' + t + '-'
       && /if \(_versionOf && window\._sfAddFontFromFolder\)/.test(h)
       && /await window\._sfAddFontFromFolder\(_versionOf, sourcePath\);/.test(h)
       // The button says what it will do, from the same decision.
-      && /_sfDupEls\.reimportBtn\.textContent = _versionOf \? `Add as a version of \$\{_versionOf\}` : 'Re-import as a new source';/.test(h)
-      && /els\.reimportBtn\.textContent = _oneC \? `Add as a version of \$\{_oneC\.name\}` : 'Re-import as a new source';/.test(h)
+      // [B-824] a source that came in before is copied, never re-imported, for fonts and commons alike: the one
+      // dialog's second button says so by default for every caller
+      && /copyText = 'Add a copy you can customize'/.test(h)
+      && !/Re-import as a new source'/.test(h)
       && /const _sfPickFontFolder = async \(words, givenPath = null\) =>/.test(h));
     check('single import: a re-import\'s review keeps matches ticked',
       /reimport: !!forceNewSource \}/.test(h) && /if \(hit\.identical && !_sfImport\.reimport && row\.dataset\.already !== '1'/.test(h));
   }
   const bulk = fs.readFileSync(path.join(ROOT, 'soundFontBulkImport.js'), 'utf8');
   check('the commit loop tries beside first, then the ordinary import',
-    /const beside = await _importBesideMatch\(\{ userData, src \}[\s\S]{0,2000}continue;\s*\}\s*const result = await importPlannedSource\(/.test(bulk));
+    /const beside = \(Array\.isArray\(src\._replaces\) && src\._replaces\.length\) \? null : await _importBesideMatch\(\{ userData, src \}[\s\S]{0,2000}continue;\s*\}\s*const result = await importPlannedSource\(/.test(bulk));
   {
     const at = bulk.indexOf('if (beside && beside.ok) {');
     const seg = at < 0 ? '' : bulk.slice(at, bulk.indexOf('continue;', at));

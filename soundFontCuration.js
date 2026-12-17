@@ -939,6 +939,8 @@ async function restoreCustomizedEntries(userData, uuid, payload, payloadRootDir,
     for (let n = 2; entriesMod.findEntryByName(userData, name); n++) name = `${base}_${n}`;
     const metadata = { ...(c.curation || {}) };
     delete metadata.name;
+    // The demo as the review left it: the copy's own, one filled in, or none.
+    if (pick && typeof pick.demoUrl === 'string') metadata.demoUrl = pick.demoUrl.trim();
     let r = null;
     position++;
     const _mine = _picked.find((p) => p.ci === ci);
@@ -1022,7 +1024,120 @@ function entryCurationFor(payload, candidatePath) {
 // standing: dead code that describes a feature nobody can reach reads as
 // evidence the feature exists.
 
+// The customized copies an export carries that the library does not already hold on that source,
+// by content: each payload folder's files against every font (or common folder, for a common record)
+// built from the source. One copy in the library answers for one copy in the export, so two identical
+// customized copies need two; a copy under the same name is matched first, then by content alone (a
+// rename). Returns the indices into `payload.customized` still missing. [B-824]
+// A font's sounds, compared without a picture at the top of its folder: an export carries the picture
+// separately, and a picture never makes a font Customized either ([B-511]). From the font's stored file
+// list when it has one, so the library is not re-read. [B-824]
+const _isTopPicture = (rel) => /^[^/\\]+\.(png|jpe?g|gif|webp|bmp)$/i.test(String(rel || ''));
+function _soundDigest(records) {
+  const fh = require('./soundFontFileHash');
+  const r = (records || []).filter((x) => x && !_isTopPicture(x.relPath));
+  return r.length ? fh.hashRecords(r) : null;
+}
+async function _entrySoundDigest(userData, e) {
+  const fh = require('./soundFontFileHash');
+  const E = require('./soundFontEntries');
+  let recs = null;
+  // getEntryContentHash checks the live file count and bytes against the stored list and refreshes it on any
+  // change, so the list read next describes the folder as it is, not as a writer last remembered to record.
+  let meta = e.meta;
+  try { E.getEntryContentHash(userData, e.name); meta = JSON.parse(fs.readFileSync(path.join(E.entriesRoot(userData), e.name, 'meta.json'), 'utf8')); } catch {}
+  if (meta && meta.entryUuid && !meta.contentHashDirty) {
+    const mf = fh.readFileHashManifest(fh.fileHashManifestPath(userData, 'entries', meta.entryUuid));
+    if (mf && Array.isArray(mf.records) && mf.records.length) recs = mf.records;
+  }
+  if (!recs) recs = await fh.collectFileRecordsAsync(path.join(E.entriesRoot(userData), e.name));
+  return _soundDigest(recs);
+}
+
+async function missingCustomized(userData, sourceUuid, payload, payloadRootDir) {
+  if (!payload || !Array.isArray(payload.customized) || !payload.customized.length || !payloadRootDir) return [];
+  const fh = require('./soundFontFileHash');
+  const digest = async (dir) => _soundDigest(await fh.collectFileRecordsAsync(dir));
+  // What the library holds on this source: { name, hash, used } per font and per common folder.
+  const held = { entry: [], common: [] };
+  const E = require('./soundFontEntries');
+  for (const e of E.listEntriesBySourceUuid(userData, sourceUuid)) {
+    const h = await _entrySoundDigest(userData, e);
+    if (h) held.entry.push({ name: String(e.name).toLowerCase(), hash: h, used: false });
+  }
+  if (payload.customized.some((c) => c && c.kind === 'common')) {
+    const C = require('./soundFontCommon');
+    for (const c of C.listCommons(userData).filter((x) => x && x.meta && x.meta.sourceUuid === sourceUuid)) {
+      const h = await digest(path.join(C.commonRoot(userData), c.uuid, 'files'));
+      if (h) held.common.push({ name: String(c.meta.name || '').toLowerCase(), hash: h, used: false });
+    }
+  }
+  const recs = [];
+  for (let i = 0; i < payload.customized.length; i++) {
+    const c = payload.customized[i];
+    const relDir = String((c && c.dir) || '');
+    if (!relDir.startsWith(`${PAYLOAD_DIR}/`)) continue;
+    const h = await digest(path.join(payloadRootDir, ...relDir.split('/')));
+    if (!h) continue;
+    const name = String((c.curation && c.curation.name) || c.entryName || c.commonName || '').toLowerCase();
+    recs.push({ i, hash: h, name, pool: c.kind === 'common' ? held.common : held.entry, found: false });
+  }
+  for (const r of recs) {
+    const m = r.pool.find((x) => !x.used && x.hash === r.hash && x.name === r.name);
+    if (m) { m.used = true; r.found = true; }
+  }
+  for (const r of recs.filter((x) => !x.found)) {
+    const m = r.pool.find((x) => !x.used && x.hash === r.hash);
+    if (m) { m.used = true; r.found = true; }
+  }
+  return recs.filter((r) => !r.found).map((r) => r.i);
+}
+
+// Which of an export's customized copies are already in the library ANYWHERE, by content: index -> the name
+// it has there. On a fresh import those rows start unticked (a second copy is still one tick away). [B-824]
+async function presentCustomized(userData, payload, payloadRootDir) {
+  const out = new Map();
+  if (!payload || !Array.isArray(payload.customized) || !payload.customized.length || !payloadRootDir) return out;
+  const fh = require('./soundFontFileHash');
+  const digest = async (dir) => _soundDigest(await fh.collectFileRecordsAsync(dir));
+  let fonts = null, commons = null;
+  for (let i = 0; i < payload.customized.length; i++) {
+    const c = payload.customized[i];
+    const relDir = String((c && c.dir) || '');
+    if (!relDir.startsWith(`${PAYLOAD_DIR}/`)) continue;
+    const h = await digest(path.join(payloadRootDir, ...relDir.split('/')));
+    if (!h) continue;
+    if (c.kind === 'common') {
+      if (!commons) {
+        const C = require('./soundFontCommon');
+        commons = new Map();
+        for (const x of C.listCommons(userData)) {
+          const d = await digest(path.join(C.commonRoot(userData), x.uuid, 'files'));
+          if (d && !commons.has(d)) commons.set(d, x.meta && x.meta.name);
+        }
+      }
+      if (commons.has(h)) out.set(i, commons.get(h));
+    } else {
+      if (!fonts) {
+        const E = require('./soundFontEntries');
+        fonts = new Map();
+        for (const e of E.listEntries(userData)) {
+          const d = await _entrySoundDigest(userData, e);
+          if (d) fonts.set(d, [...(fonts.get(d) || []), e.name]);
+        }
+      }
+      // The font of the same name when there is one (identical copies under two names stay told apart).
+      const want = String((c.curation && c.curation.name) || c.entryName || '').toLowerCase();
+      const names = fonts.get(h) || [];
+      if (names.length) out.set(i, names.find((n) => String(n).toLowerCase() === want) || names[0]);
+    }
+  }
+  return out;
+}
+
 module.exports = {
+  presentCustomized,
+  missingCustomized,
   SIDECAR_NAME, PAYLOAD_DIR, SCHEMA_VERSION,
   SOURCE_FIELDS, ENTRY_FIELDS,
   buildForSource, writeIntoTree, planForArchive, peekZip, peekDir, summarize,

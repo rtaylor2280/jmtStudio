@@ -26,7 +26,9 @@ const INNER_ZIP_SEP = '!';
 // this line.
 // 4 (2026-12-11): a font in a folder inside another font is its own font, and the outer
 // font's candidate names the folders it leaves out (excludeDirs). [B-793]
-const CANDIDATES_SCHEMA_VERSION = 4;
+// 5 (2026-12-14): fonts in one source that would share a name take the folders that tell them
+// apart (Blue_Crossguard, Cyan_Crossguard). [B-823]
+const CANDIDATES_SCHEMA_VERSION = 5;
 
 // Sound Fonts — candidate detection (Phase 1, slice 4).
 //
@@ -685,6 +687,65 @@ function walkForCandidates(byParent, currentDir, candidates, fallbackName) {
   }
 }
 
+// The folders that name a font, from the top of its path down: inner zip names without .zip,
+// board folders dropped, a folder repeated right below itself kept once.
+// "Party.zip!Party/Party/Crossguard/Proffie" -> [Party, Crossguard]. [B-823]
+function nameSegments(candPath, leading) {
+  const raw = [];
+  if (leading) raw.push(String(leading));
+  for (const part of String(candPath || '').split(INNER_ZIP_SEP)) {
+    for (const seg of part.split('/')) if (seg) raw.push(seg.replace(/\.zip$/i, ''));
+  }
+  const out = [];
+  for (const seg of raw) {
+    if (identifyBoard(seg)) continue;
+    if (out.length && out[out.length - 1].toLowerCase() === seg.toLowerCase()) continue;
+    out.push(seg);
+  }
+  return out;
+}
+
+// A name for each member of a group of fonts that would share one: the folders below the part
+// of their paths they all share, joined. A shared top folder named like the source itself stays
+// (Party.zip/Party/... gives Party_Crossguard, not Crossguard). Returns null for a member it
+// cannot tell apart, so the caller keeps that member's own name. [B-823]
+function namesThatDiffer(items, sourceName) {
+  const segs = items.map(it => nameSegments(it.path, it.leading));
+  const own = String(sourceName || '').replace(/\.zip$/i, '').toLowerCase();
+  let common = 0;
+  const shortest = Math.min(...segs.map(s => s.length));
+  while (common < shortest - 1 && segs.every(s => s[common].toLowerCase() === segs[0][common].toLowerCase())) {
+    if (common === 0 && own && segs[0][0].toLowerCase() === own) break;
+    common++;
+  }
+  const names = segs.map(s => {
+    const rest = s.slice(common);
+    if (rest.length < 2) return null;
+    return cleanSuggestedName(rest.join('_')) || rest.join('_');
+  });
+  const seen = new Map();
+  for (const n of names) if (n) seen.set(n.toLowerCase(), (seen.get(n.toLowerCase()) || 0) + 1);
+  return names.map(n => (n && seen.get(n.toLowerCase()) === 1 ? n : null));
+}
+
+// Fonts in one source that would come out with the same name each take the folders that tell
+// them apart: Blue/Crossguard/Proffie and Cyan/Crossguard/Proffie become Blue_Crossguard and
+// Cyan_Crossguard. Fonts whose names are already different keep them. [B-823]
+function nameClashingCandidates(candidates, sourceName) {
+  const groups = new Map();
+  for (const c of candidates) {
+    const k = String(c.name || '').toLowerCase();
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(c);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const names = namesThatDiffer(group.map(c => ({ path: c.path })), sourceName);
+    group.forEach((c, i) => { if (names[i]) c.name = names[i]; });
+  }
+  return candidates;
+}
+
 // Find the deepest folder path shared by every candidate. For multi-font
 // bundles like Spectre_5 (Huyang, Sabine) or Father (Father_V1, ANH, ESB,
 // R1, ROTJ), this surfaces the outer bundle name. Returns null when there's
@@ -965,14 +1026,19 @@ async function detectCandidates(source) {
     const cleaned = cleanSuggestedName(c.name);
     if (cleaned) c.name = cleaned;
   }
+  nameClashingCandidates(candidates, sourceFallbackName);
+  // A source a recipe expanded (BK Survivor2): the pieces it used are not fonts, and the base's copies for other
+  // boards ride it. [B-822]
+  let found = candidates;
+  try { found = require('./fontRecipes').applyExpanded(source && source.meta, candidates); } catch {}
   // The "bundle" concept only applies when a source produces multiple
   // candidate fonts. For a single-font source, the source name and the
   // font name are the same thing, so tagging the entry with the source
   // name would be redundant (and arguably wrong). Only stamp the bundle
   // name on candidates when count >= 2. The source's own friendly name is
   // a separate concern handled by the renderer when saving source meta.
-  let bundleName = candidates.length >= 2 ? detectBundleName(candidates) : null;
-  if (!bundleName && candidates.length >= 2) bundleName = sourceFallbackName;
+  let bundleName = found.length >= 2 ? detectBundleName(found) : null;
+  if (!bundleName && found.length >= 2) bundleName = sourceFallbackName;
   let bundlePrefix = null;
   if (bundleName) {
     const cleanedBundle = cleanSuggestedName(bundleName);
@@ -981,12 +1047,12 @@ async function detectCandidates(source) {
     // additionally stripped — those belong in the source's display name
     // but not on every per-font prefix.
     bundlePrefix = deriveBundlePrefix(bundleName) || bundleName;
-    for (const c of candidates) {
+    for (const c of found) {
       c.bundleName = bundleName;
       c.bundlePrefix = bundlePrefix;
     }
   }
-  return { candidates, bundleName, bundlePrefix };
+  return { candidates: found, bundleName, bundlePrefix };
 }
 
 // ── "IS THIS A FONT?" FOR A FOLDER ON DISK ─────────────────────────────────
@@ -1078,6 +1144,9 @@ module.exports = {
   detectCandidates,
   inspectFolderAsFont,
   detectBundleName,
+  nameClashingCandidates,
+  nameSegments,
+  namesThatDiffer,
   INNER_ZIP_SEP,
   CANDIDATES_SCHEMA_VERSION,
   // exported for testing / introspection

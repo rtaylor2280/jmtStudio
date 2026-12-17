@@ -60,6 +60,13 @@ const sha = (...parts) => crypto.createHash('sha256').update(Buffer.concat(parts
 const keyOf = secret => sha('jmt-catalogue-key', toBuf(secret));
 const boxIndex = (salt, hash) => sha(salt, 'i', String(hash).toLowerCase()).subarray(0, 12).toString('base64url');
 const boxKey = (salt, hash) => sha(salt, 'k', String(hash).toLowerCase());
+// Package boxes: a file that ships in exactly one package, found and opened by that file, holding which package.
+const pkgBoxIndex = (salt, hash) => sha(salt, 'pi', String(hash).toLowerCase()).subarray(0, 12).toString('base64url');
+const pkgBoxKey = (salt, hash) => sha(salt, 'pk', String(hash).toLowerCase());
+// Recipe boxes: assembly instructions for a bundle a vendor ships collapsed, found and opened by the sound that marks
+// its base font, so only someone holding the bundle can read them. [B-822]
+const rcpBoxIndex = (salt, hash) => sha(salt, 'ri', String(hash).toLowerCase()).subarray(0, 12).toString('base64url');
+const rcpBoxKey = (salt, hash) => sha(salt, 'rk', String(hash).toLowerCase());
 
 function seal(key, value, random = crypto.randomBytes) {
   let text = JSON.stringify(value);
@@ -102,7 +109,7 @@ function lock(data, thresholds, random = crypto.randomBytes) {
       const fontShares = split(fontSecret, needed(total, thresholds.font, thresholds.floor), total, random);
       fonts.push({
         m: seal(keyOf(makerSecret), { name: creator.name, website: creator.website || '' }, random),
-        f: seal(keyOf(fontSecret), { name: font.name, demo: font.demo || '', store: font.store || '', tags: font.tags || [], free: !!font.free }, random),
+        f: seal(keyOf(fontSecret), { name: font.name, demo: font.demo || '', store: font.store || '', tags: font.tags || [], free: !!font.free, ...(font.bundle ? { bundle: font.bundle } : {}) }, random),
       });
       font.sounds.forEach(([, hash], i) => {
         const h = String(hash).toLowerCase();
@@ -115,9 +122,55 @@ function lock(data, thresholds, random = crypto.randomBytes) {
   for (const h of [...boxes.keys()].sort((a, b) => boxIndex(salt, a).localeCompare(boxIndex(salt, b)))) {
     sealed[boxIndex(salt, h)] = seal(boxKey(salt, h), boxes.get(h), random);
   }
-  return { schema: SCHEMA, version: data.version, updated: data.updated, salt: salt.toString('base64'), fonts, boxes: sealed };
+  const out = { schema: SCHEMA, version: data.version, updated: data.updated, salt: salt.toString('base64'), fonts, boxes: sealed };
+  const pk = packageFiles(data);
+  if (pk.size) {
+    const pkg = {};
+    for (const h of [...pk.keys()].sort((a, b) => pkgBoxIndex(salt, a).localeCompare(pkgBoxIndex(salt, b)))) pkg[pkgBoxIndex(salt, h)] = seal(pkgBoxKey(salt, h), pk.get(h), random);
+    out.packages = pkg;
+  }
+  const rc = recipeMarkers(data);
+  if (rc.size) {
+    const rcp = {};
+    for (const h of [...rc.keys()].sort((a, b) => rcpBoxIndex(salt, a).localeCompare(rcpBoxIndex(salt, b)))) rcp[rcpBoxIndex(salt, h)] = seal(rcpBoxKey(salt, h), rc.get(h), random);
+    out.recipes = rcp;
+  }
+  return out;
+}
+
+// Each recipe by the sound that marks its base font (the catalog's short hash), with its maker. [B-822]
+function recipeMarkers(data) {
+  const out = new Map();
+  for (const creator of data.creators || []) {
+    for (const r of creator.recipes || []) {
+      const h = r && r.base && String(r.base.marker || '').slice(0, 16).toLowerCase();
+      if (!h) continue;
+      if (!out.has(h)) out.set(h, []);
+      out.get(h).push({ ...r, maker: r.maker || creator.name });
+    }
+  }
+  return out;
+}
+
+// Every file that ships in exactly one package and is not a sound of any font, with what to say about that package:
+// its number, name and maker. A file in two packages, or a font's sound, tells nothing about which package. [B-824]
+function packageFiles(data) {
+  const sounds = new Set(data.creators.flatMap(c => c.fonts.flatMap(f => f.sounds.map(s => String(s[1]).toLowerCase()))));
+  const seen = new Map();
+  let ref = 0;
+  for (const creator of data.creators) {
+    for (const p of creator.packages || []) {
+      const info = { p: ref++, name: p.name, maker: creator.name };
+      for (const h of new Set(p.files.map(f => String(f[1]).toLowerCase()))) {
+        if (sounds.has(h)) continue;
+        // null once a second package has it: it then names neither.
+        seen.set(h, seen.has(h) && (seen.get(h) === null || seen.get(h).p !== info.p) ? null : info);
+      }
+    }
+  }
+  return new Map([...seen].filter(([, v]) => v));
 }
 
 const shareOf = b64 => toBig(Buffer.from(b64, 'base64'));
 
-module.exports = { SCHEMA, lock, open, boxIndex, boxKey, keyOf, combine, split, shareOf, needed, randomSecret, P };
+module.exports = { SCHEMA, lock, open, boxIndex, boxKey, pkgBoxIndex, pkgBoxKey, rcpBoxIndex, rcpBoxKey, recipeMarkers, packageFiles, keyOf, combine, split, shareOf, needed, randomSecret, P };
