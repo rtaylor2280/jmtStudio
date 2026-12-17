@@ -107,7 +107,7 @@ ok('the shipped fonts recognize themselves', right >= fonts.length - 1, `${right
 }
 
 const bulk = require('fs').readFileSync(require('path').join(__dirname, '..', 'soundFontBulkImport.js'), 'utf8');
-ok('bulk reads a staged source from its tree: it has no manifest yet', /_stagedSoundRecords\(path\.join\(soundFontSources\.sourcesRoot\(userData\), r\.prepared\.uuid, 'source'\)\)/.test(bulk));
+ok('bulk reads a staged source from the records its prepare kept', /_stagedWavRecords\(userData, r\.prepared\.uuid\)/.test(bulk));
 ok('bulk looks in the folders the fonts were found in, inner zips included', /identifySource\(records, paths\)/.test(bulk) && /\.zip!/.test(bulk) && /out\.candidatePaths = /.test(bulk));
 ok('quick import takes the demo, and a reviewed row keeps what the row says', /!src\.guidedName && src\._enrich && src\._enrich\.catalogueDemo/.test(bulk));
 

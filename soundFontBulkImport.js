@@ -702,6 +702,13 @@ async function runBulkImport({ plan, userData }, callbacks = {}) {
 // Every import door gets it, including folders and zips picked from disk, which
 // were never corruption-checked at all before this.
 async function analyzeBulkImport({ plan, userData }, callbacks = {}) {
+  const IP = require('./importPlan');
+  IP.beginLibraryRun(userData);
+  try { return await _analyzeBulkImport({ plan, userData }, callbacks); }
+  finally { IP.endLibraryRun(); }
+}
+
+async function _analyzeBulkImport({ plan, userData }, callbacks = {}) {
   const onProgress = typeof callbacks.onProgress === 'function' ? callbacks.onProgress : () => {};
   const shouldCancel = typeof callbacks.shouldCancel === 'function' ? callbacks.shouldCancel : () => false;
   if (!plan || !Array.isArray(plan.sources)) return { ok: false, error: 'Invalid plan' };
@@ -2349,17 +2356,10 @@ function _pickFirstEffectWav(entries, base) {
 // Runs with an empty library too: a first import is when the catalog helps most.
 // A staged source has no meta yet, so it has no manifest to read: its sounds are hashed from the
 // staged tree, which is what a zip has been unpacked to by now.
-async function _stagedSoundRecords(dir, prefix = '') {
-  const records = [];
-  for (const d of await fs.promises.readdir(path.join(dir, prefix), { withFileTypes: true })) {
-    const relPath = prefix ? `${prefix}/${d.name}` : d.name;
-    if (d.isDirectory()) records.push(...await _stagedSoundRecords(dir, relPath));
-    else if (/\.wav$/i.test(d.name)) {
-      const buf = await fs.promises.readFile(path.join(dir, relPath));
-      records.push({ relPath, size: buf.length, fileHash: crypto.createHash('sha256').update(buf).digest('hex') });
-    }
-  }
-  return records;
+// The sounds of a staged source, from the records its prepare kept (hashed once, there).
+async function _stagedWavRecords(userData, uuid) {
+  const mf = await soundFontSources.ensureSourceManifest(userData, uuid);
+  return ((mf && mf.records) || []).filter((x) => x && /\.wav$/i.test(x.relPath || ''));
 }
 
 // A font's own name from its path: the last folder, or the one above it when that is a board folder.
@@ -2525,7 +2525,7 @@ async function _groupBundles({ userData, sources, results, onProgress, shouldCan
       let k = 0;
       for (const r of rows) {
         let recs = null;
-        try { recs = r.stagedRecords || await _stagedSoundRecords(path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source')); } catch {}
+        try { recs = r.stagedRecords || await _stagedWavRecords(userData, r.prepared.uuid); } catch {}
         for (const p of ((r.enrich || {}).candidatePaths || [])) {
           const f = _fonts[k++];
           if (!f || !recs) continue;
@@ -2602,7 +2602,7 @@ async function _groupBundles({ userData, sources, results, onProgress, shouldCan
 // Looked up by the folders the fonts were found in, so a font wrapped in a folder of its own is found.
 async function _identifyByCatalogue(userData, r, candidatePaths) {
   if (!r.prepared) return null;
-  const records = await _stagedSoundRecords(path.join(soundFontSources.sourcesRoot(userData), r.prepared.uuid, 'source'));
+  const records = await _stagedWavRecords(userData, r.prepared.uuid);
   r.stagedRecords = records;
   // The product the catalog places these sounds in names the source.
   try { r.catalogPackage = fontCatalogue.current().packageNameOf(records.map((x) => x.fileHash)) || null; } catch {}

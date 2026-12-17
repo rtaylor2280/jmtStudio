@@ -115,7 +115,7 @@ async function expandSource(userData, uuid, { recipes = null } = {}) {
   const staged = !fs.existsSync(path.join(S.sourcesRoot(userData), uuid, 'meta.json'));
   // A staged source (a bulk item before its commit) may have no record yet: its tree is read once here.
   const mf = fh.readFileHashManifest(mfPath)
-    || (staged ? { records: await fh.collectFileRecordsAsync(path.join(S.sourcesRoot(userData), uuid, 'source')) } : await S.ensureSourceManifest(userData, uuid));
+    || await S.ensureSourceManifest(userData, uuid);
   if (!mf || !Array.isArray(mf.records)) return { expanded: [] };
   if (!recipes) {
     try { recipes = require('./fontCatalogue').current().recipesFor(mf.records.map((r) => r.fileHash)); } catch { recipes = []; }
@@ -158,6 +158,7 @@ async function expandSource(userData, uuid, { recipes = null } = {}) {
   if (!done.length) return { expanded: [], nearMiss };
   records.sort((a, b) => (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0));
   fh.writeFileHashManifest(mfPath, records);
+  S.forgetStaged(userData, uuid);
   const uuidDir = path.join(S.sourcesRoot(userData), uuid);
   if (!staged) {
     S.updateSourceMeta(userData, uuid, { expanded: expandedMeta });

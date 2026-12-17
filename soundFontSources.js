@@ -31,6 +31,16 @@ function _isNoisePath(relPath) {
   return String(relPath || '').split('/').filter(Boolean).some(isOsNoiseName);
 }
 
+// A staged source's file records (a bulk item before its commit), kept from its prepare so the checks after it
+// read them instead of hashing the tree again. Forgotten when the source is discarded, finished or expanded.
+const _stagedRecs = new Map();
+function _rememberStaged(uuidDir, recs) {
+  _stagedRecs.set(path.resolve(uuidDir), (recs || []).filter((r) => r && !_isNoisePath(r.relPath)));
+}
+function forgetStaged(userData, uuid) {
+  if (userData && uuid) _stagedRecs.delete(path.resolve(path.join(sourcesRoot(userData), String(uuid))));
+}
+
 function sourcesRoot(userData) {
   return path.join(userData, 'soundFonts', 'sources');
 }
@@ -1599,6 +1609,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // Costs nothing: recz is already in hand. The folder branch below has always had this
       // digest — it just happens to BE its `hash`, which is why the asymmetry went unnoticed.
       contentHash = fhz.hashRecords(recz);
+      if (prepareOnly) _rememberStaged(uuidDir, recz);
       // [B-415] THE PER-FILE HASHES, carried out so the batch can ask CONTAINMENT and not
       // just equality. Measured on a real pair 2026-09-19: the full "1.2-lightsaber of the bells"
       // package is 213 files across six board folders; the copy on the desktop is 32 files that
@@ -1689,6 +1700,7 @@ async function importSource({ userData, sourcePath, originalName, metadata, onPr
       // [B-398] Async twin — see the zip route above for why.
       const recs = (await fhm.collectFileRecordsAsync(destDir)) || [];
       hash = fhm.hashRecords(recs);
+      if (prepareOnly) _rememberStaged(uuidDir, recs);
       // [B-415] Same value, stated under the name the twin check reads. A folder has no
       // archive, so its identity and its content digest are one number - but the CHECK must
       // not have to know that.
@@ -2015,6 +2027,7 @@ async function finalizePreparedSource({ userData, uuid, format, name, hash, file
 // prepared uuid on modal close without risking committed ones. Idempotent.
 function discardPreparedSource(userData, uuid) {
   if (!userData || !uuid) return;
+  forgetStaged(userData, uuid);
   const uuidDir = path.join(sourcesRoot(userData), uuid);
   try {
     if (fs.existsSync(path.join(uuidDir, 'meta.json'))) return; // finalized — keep
@@ -3206,7 +3219,9 @@ const fileHashManifestPath = (userData, kind, uuid) =>
 // A source still being prepared (bulk analyze) has its tree and no meta yet. Its records are
 // hashed from the staged tree and not written, so a discarded one leaves no manifest. [B-824]
 async function _stagedManifest(uuidDir) {
-  if (!fs.existsSync(path.join(uuidDir, '.preparing'))) return null;
+  if (!fs.existsSync(path.join(uuidDir, '.preparing'))) { _stagedRecs.delete(path.resolve(uuidDir)); return null; }
+  const kept = _stagedRecs.get(path.resolve(uuidDir));
+  if (kept) return { records: kept, staged: true };
   const source = openSourceAtPath(path.join(uuidDir, 'source'));
   if (!source) return null;
   const crypto = require('crypto');
@@ -3219,6 +3234,7 @@ async function _stagedManifest(uuidDir) {
         fileHash: crypto.createHash('sha256').update(buf).digest('hex') });
     }
   } catch { return null; }
+  _rememberStaged(uuidDir, records);
   return { records, staged: true };
 }
 
@@ -3986,6 +4002,7 @@ function carryReceipts({ userData, fromUuid, toUuid }) {
 }
 
 module.exports = {
+  forgetStaged,
   carryReceipts,
   addToSource,
   replaceWithSource,

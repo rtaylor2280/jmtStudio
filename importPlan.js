@@ -53,14 +53,27 @@ function catalogSaysOther(userData, arrivingRecords, candidatePath, matchName) {
 
 // Each candidate's match against the library: the same answer the review shows. Shared by the review's
 // row notes and the decision, so both read one result. [B-824]
+// A run of checks against one library (a bulk analyze, which only stages) builds the library's index and its
+// held sounds once. A source of the library is still left out of its own comparison.
+let _libRun = null;
+function beginLibraryRun(userData) { _libRun = { userData, index: null, owned: undefined }; }
+function endLibraryRun() { _libRun = null; }
+
 async function matchCandidates(userData, uuid, candidates) {
   const compare = require('./soundFontCompare');
   const mf = await S.ensureSourceManifest(userData, uuid);
   if (!mf || !Array.isArray(mf.records)) return [];
-  const { index } = compare.buildLibraryIndex(userData);
+  // A staged source is not in the library, so the run's shared answers hold for it.
+  const run = _libRun && _libRun.userData === userData
+    && !fs.existsSync(path.join(S.sourcesRoot(userData), String(uuid), 'meta.json')) ? _libRun : null;
+  const index = run ? (run.index || (run.index = compare.buildLibraryIndex(userData).index)) : compare.buildLibraryIndex(userData).index;
   if (!index.length) return [];
   let owned = null;
-  try { owned = require('./soundFontContentIndex').libraryHashes(userData, { excludeSourceUuids: [uuid] }); } catch {}
+  if (run && run.owned !== undefined) owned = run.owned;
+  else {
+    try { owned = require('./soundFontContentIndex').libraryHashes(userData, { excludeSourceUuids: [uuid] }); } catch {}
+    if (run) run.owned = owned;
+  }
   const results = [];
   for (const c of candidates || []) {
     if (!c || c.path == null) continue;
@@ -244,4 +257,4 @@ async function looseSounds({ userData, uuid }) {
   return { ok: true, audio: want.size, held, allIn, catalog };
 }
 
-module.exports = { matchCandidates, decideImport, looseSounds, packageHeld, catalogSaysOther };
+module.exports = { beginLibraryRun, endLibraryRun, matchCandidates, decideImport, looseSounds, packageHeld, catalogSaysOther };
