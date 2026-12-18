@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": 8,
-  "updated": "2026-12-17",
+  "version": 9,
+  "updated": "2026-12-18",
   "chooser": {
     "title": "Welcome to JMT Studio",
     "text": "How can we help you get started? You can take this tour again any time from the gear at the top right.",
@@ -666,7 +666,7 @@
           "text": "Saved. To put it on your saber, connect it with a USB data cable. It shows up under Port.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "board-connected",
           "skipIfEvent": "board-connected",
@@ -679,14 +679,14 @@
           "text": "Your saber is connected. Before anything is changed on it, JMT Studio runs board forensics: it takes a copy of exactly what's on your board right now. If you make a mistake, or you don't like how something turned out, you can always put it back the way it was.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config"
         },
         {
           "text": "Choose Compile: JMT Studio builds your saber's program from the config and flashes it to the board.",
           "target": "#bp-btn-compile",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "click:#bp-btn-compile"
         }
@@ -708,7 +708,7 @@
           "text": "Your saber is connected. Before anything is changed on it, JMT Studio runs board forensics: it takes a copy of exactly what's on your board right now. If you make a mistake, or you don't like how something turned out, you can always put it back the way it was.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config"
         }
       ],
@@ -763,7 +763,7 @@
           "text": "Take a look at your original.",
           "target": "#bp-btn-forensics",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "dialog:modal-board-records"
         },
@@ -947,7 +947,7 @@
           "text": "Bootloader mode is the board's safe way to take a program. It's the last entry in the Port list.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "change:#bp-port-select"
         },
@@ -955,7 +955,7 @@
           "text": "Now Flash.",
           "target": "#bp-btn-flash",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "flash-done"
         }
@@ -998,7 +998,7 @@
           "text": "Your saber's original program is in its board records, from the copy taken the first time it connected.",
           "target": "#bp-btn-forensics",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "dialog:modal-board-records"
         },
