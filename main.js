@@ -315,6 +315,7 @@ app.whenReady().then(() => {
         : null,
       appVersion: app.getVersion(),
       platform: process.platform,
+      dev: !app.isPackaged,
       post: postJson,
       registered: { get: () => Store.get('registeredInstallId'), set: id => Store.set('registeredInstallId', id) },
     });
