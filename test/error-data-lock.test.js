@@ -148,6 +148,16 @@ const keysAt = (dir, svc, over = {}) => new ErrorKeys({ dir, protect, appVersion
     await fresh.unlock(locked4);
     ok('with the Studio data gone too it is a new install', !('replaces' in svc.lastBody));
   }
+
+  console.log('2c. a dev run says it is one, so the key service keeps it out of the install count');
+  {
+    const svc = keyService();
+    const locked4 = lock(sample(4), svc.keyFor(4));
+    await keysAt(fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')), svc, { dev: true }).unlock(locked4);
+    const devBody = svc.lastBody;
+    await keysAt(fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')), svc).unlock(locked4);
+    ok('a dev run sends dev: true and a packaged build sends no dev field', devBody.dev === true && !('dev' in svc.lastBody));
+  }
   {
     const svc = keyService();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keys-'));
