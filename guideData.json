@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 6,
+  "version": 7,
   "updated": "2026-12-17",
   "chooser": {
     "title": "Welcome to JMT Studio",
@@ -39,109 +39,33 @@
       "steps": [
         {
           "tab": "config",
-          "target": ".tab[data-tab=\"config\"]",
-          "title": "Two places to change",
-          "text": "Your saber keeps its sounds on the SD card, and everything else in a program on the board. New sounds go to the card. Colors, styles, and presets go in your config, and JMT Studio builds the board's program from it.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "config",
-          "target": "#btn-open",
-          "title": "Start with your config",
-          "text": "Your config is the recipe for your saber: its presets, its blade styles, and how the buttons work. Builders often put it on the SD card. If it's not there, ask whoever built or sold your saber, and keep a copy of the original.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "config",
-          "title": "Presets",
-          "text": "Once your config is open, its presets are listed on the left. Each preset is one sound font, a blade style for each blade, and a name. Changing presets on the saber steps through that list.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "config",
-          "title": "Compile and flash",
-          "text": "After you make a change, connect your saber with a USB data cable and choose Compile. JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with, so you can always put it back.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "styles",
-          "target": ".tab[data-tab=\"styles\"]",
-          "title": "Blade styles",
-          "text": "A blade style is how the blade looks: its color, how it turns on and off, and how it reacts when you hit something. Collecting your styles here keeps your config files clean, and makes them reusable in other configs. Start with the ones already in your config.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "styles",
-          "target": "#btn-get-styles",
-          "title": "Find more styles",
-          "text": "Get Styles opens style builders, like Fett263's Style Library. Build a style there and bring it straight back to your library.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "soundfonts",
-          "target": ".tab[data-tab=\"soundfonts\"]",
-          "title": "Sound fonts",
-          "text": "A sound font is a folder of sounds for one character or theme. Fonts live on the SD card, so new sounds need no compile or flash. Import fonts as they came from the font maker, or read them off your card.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "soundfonts",
-          "title": "Send fonts to the card",
-          "text": "With your config open, choose In use to pick the fonts it uses, then SD Export. JMT Studio copies only what the card is missing, and saves a copy of your config there too.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "versions",
-          "target": ".tab[data-tab=\"versions\"]",
-          "title": "ProffieOS",
-          "text": "ProffieOS is your saber's operating system, like the iOS or Android version on a phone. JMT Studio combines your config with it to build the board's program. When your config needs a version you don't have, JMT Studio offers to download it.",
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "config",
-          "target": "#btn-settings",
-          "title": "Learn more any time",
-          "text": "Customizing Your Proffie explains all of this on one page, with your first change step by step. You can take this tour again from the gear.",
-          "link": {
-            "label": "Open Customizing Your Proffie",
-            "url": "https://jmtfoundry.com/proffie-basics/"
-          },
-          "maxAppVersion": "1.8.1"
-        },
-        {
-          "tab": "config",
           "place": "center",
           "title": "Welcome",
-          "text": "Making your saber your own is the fun part, and you don't need to know any of this yet. We'll show you each piece as you get to it.",
-          "minAppVersion": "1.8.2"
+          "text": "Making your saber your own is the fun part, and you don't need to know any of this yet. We'll show you each piece as you get to it."
         },
         {
           "tab": "config",
           "target": ".tab[data-tab=\"config\"]",
           "title": "Config Manager",
-          "text": "Your config is the recipe for your saber: its presets, blade styles, and buttons. You change it here, then compile and flash it to the board.",
-          "minAppVersion": "1.8.2"
+          "text": "Your config is the recipe for your saber: its presets, blade styles, and buttons. You change it here, then compile and flash it to the board."
         },
         {
           "tab": "styles",
           "target": ".tab[data-tab=\"styles\"]",
           "title": "Style Library",
-          "text": "Blade styles are how the blade looks. Collect them here and reuse them on any preset.",
-          "minAppVersion": "1.8.2"
+          "text": "Blade styles are how the blade looks. Collect them here and reuse them on any preset."
         },
         {
           "tab": "soundfonts",
           "target": ".tab[data-tab=\"soundfonts\"]",
           "title": "Sound Fonts",
-          "text": "Sound fonts are your sounds. They live on the SD card, so new sounds need no compile or flash.",
-          "minAppVersion": "1.8.2"
+          "text": "Sound fonts are your sounds. They live on the SD card, so new sounds need no compile or flash."
         },
         {
           "tab": "versions",
           "target": ".tab[data-tab=\"versions\"]",
           "title": "OS Versions",
-          "text": "ProffieOS is your saber's operating system, like the iOS version on a phone. JMT Studio downloads the one your config needs.",
-          "minAppVersion": "1.8.2"
+          "text": "ProffieOS is your saber's operating system, like the iOS version on a phone. JMT Studio downloads the one your config needs."
         },
         {
           "tab": "config",
@@ -149,6 +73,23 @@
           "title": "Where you start",
           "text": "Next, a few quick questions so we can point you to the right first step.",
           "minAppVersion": "1.8.2"
+        },
+        {
+          "tab": "config",
+          "place": "center",
+          "title": "Where you start",
+          "maxAppVersion": "1.8.1",
+          "target": [
+            "#link-sdcard-empty",
+            "#btn-open-empty",
+            "#btn-open"
+          ],
+          "mark": "ring",
+          "text": "Start with your saber's SD card: turn your saber off, take the card out carefully, put it in a card reader, and choose Read my Proffie SD card. Have your config on this computer already? Open it instead. Not sure where the card is? Ask whoever installed or sold your saber. We'll be right here with tips as you go.",
+          "link": {
+            "label": "Open Customizing Your Proffie",
+            "url": "https://jmtfoundry.com/proffie-basics/"
+          }
         }
       ]
     },
@@ -453,7 +394,7 @@
       "place": "center",
       "mark": "ring",
       "seconds": 8,
-      "text": "This is your config's code. If it doesn't make sense yet, that's fine: you don't need to edit it by hand. Your presets are on the left, and changes you make there are written here for you.",
+      "text": "This is your config: the recipe for your saber. You don't need to edit the code by hand. Your presets are on the left, and changes you make there are written here for you.",
       "level": "beginner",
       "maxAppVersion": "1.8.1"
     },
@@ -491,7 +432,7 @@
       "target": "#bp-btn-compile",
       "place": "below",
       "mark": "ring",
-      "text": "Saved. To put your change on your saber, connect it with a USB data cable and it shows up under Port. Then choose Compile: JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with.",
+      "text": "Saved. To put your change on your saber, connect it with a USB data cable and it shows up under Port. Then choose Compile: JMT Studio builds the program and flashes it to the board. The first time, it offers board forensics: always say yes. It saves the program your saber came with, so you can always put it back.",
       "level": "beginner",
       "seconds": 12,
       "maxAppVersion": "1.8.1"
