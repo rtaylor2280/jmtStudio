@@ -156,6 +156,7 @@ class ErrorKeys {
     const id = installIdOf(publicRaw);
     const previous = this.opts.registered ? this.opts.registered.get() : null;
     const body = { publicKey: publicRaw.toString('base64'), version, appVersion: this.opts.appVersion, platform: this.opts.platform };
+    if (this.opts.dev) body.dev = true;
     if (typeof previous === 'string' && /^[0-9a-f]{16}$/.test(previous) && previous !== id) body.replaces = previous;
     const { status, json } = await this.opts.post(`${KEY_SERVICE}/v1/key`, body,
       { 'User-Agent': `JMTStudio/${this.opts.appVersion} (${this.opts.platform})` });
