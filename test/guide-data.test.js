@@ -31,8 +31,48 @@ for (const [id, tour] of Object.entries(guide.tours)) {
     if (idSel || tabSel) check(`${id}: "${s.title}" points at an element the app has`, (idSel && ids.has(idSel[1])) || (tabSel && tabs.has(tabSel[1])), s.target);
   }
 }
-check('the last New to Proffie step links Customizing Your Proffie',
-  guide.tours['new-to-proffie'].steps.at(-1).link.url === 'https://jmtfoundry.com/proffie-basics/');
+check('both endings of the New to Proffie questions link Customizing Your Proffie when something is needed',
+  ['ending-config', 'ending-card'].every(id => { const h = guide.hints.find(x => x.id === id); return h && h.link.url === 'https://jmtfoundry.com/proffie-basics/' && h.link.ifNeeds; }));
+// [B-837] The questions after the welcome, and the tutorials.
+check('the questions follow the New to Proffie tour, and each ending leaves a mark on what to press',
+  guide.hints.find(h => h.id === 'q-config').event === 'tour-finished:new-to-proffie'
+  && ['ending-config', 'ending-card'].every(id => guide.hints.find(h => h.id === id).linger.target.length >= 1));
+check('every tutorial has a unique id, a trigger or showWhen (or is started from the list), and steps',
+  new Set(guide.lessons.map(l => l.id)).size === guide.lessons.length
+  && guide.lessons.every(l => (l.trigger || l.showWhen || l.manual) && l.steps.length));
+check('a tutorial chained to another names one that exists',
+  guide.lessons.every(l => [].concat(l.trigger || []).filter(t => t.startsWith('lesson-done:')).every(t => guide.lessons.some(x => x.id === t.slice(12)))));
+check('a tutorial step with a bad waitFor, mark, or place is refused',
+  guideProblem({ ...guide, lessons: [{ id: 'x', title: 'x', trigger: 'tab:styles', steps: [{ text: 'x', waitFor: 7 }] }] }) !== null
+  && guideProblem({ ...guide, lessons: [{ id: 'x', title: 'x', trigger: 'tab:styles', steps: [{ text: 'x', mark: 'sparkle' }] }] }) !== null
+  && guideProblem({ ...guide, lessons: [{ id: 'x', title: 'x', trigger: 'tab:styles', steps: [{ text: 'x', place: 'sideways' }] }] }) !== null
+  && guideProblem({ ...guide, lessons: [{ id: 'x', title: 'x', trigger: 'tab:styles', steps: [{ text: 'x', waitFor: ['click:#a', 'config-saved'], target: ['code:selected-preset', '#a'] }] }] }) === null);
+check('a tutorial with no trigger, or two with one id, is refused',
+  guideProblem({ ...guide, lessons: [{ id: 'x', title: 'x', steps: [{ text: 'x' }] }] }) !== null
+  && guideProblem({ ...guide, lessons: [{ id: 'x', title: 'x', trigger: 'a', steps: [{ text: 'x' }] }, { id: 'x', title: 'y', trigger: 'b', steps: [{ text: 'x' }] }] }) !== null);
+check('at run time a broken tutorial is dropped by itself',
+  prepareGuide({ ...guide, lessons: [...guide.lessons, { id: 'bad', title: 'x', trigger: 'a', steps: [{ text: 'x', mark: 'sparkle' }] }] }, '1.8.2').lessons.length === guide.lessons.length);
+{
+  const L = (steps, extra = {}) => ({ ...guide, lessons: [{ id: 'x', title: 'x', trigger: 'tab:styles', steps, ...extra }] });
+  check('platforms are win32, darwin or linux; whenVisible and whenHidden are selectors',
+    guideProblem(L([{ text: 'x', platforms: ['win32'], whenVisible: '#a', whenHidden: '#b' }], { platforms: ['darwin', 'linux'] })) === null
+    && guideProblem(L([{ text: 'x', platforms: ['windows'] }])) !== null
+    && guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:styles', text: 'x', platforms: ['beos'] }] }) !== null);
+  check('a step answer goes to a step that exists, or ends; next names a step that exists',
+    guideProblem(L([{ id: 'a', text: 'x', choices: [{ id: 'y', label: 'Y', goto: 'b' }, { id: 'n', label: 'N', goto: 'end' }] }, { id: 'b', text: 'x', end: true }])) === null
+    && guideProblem(L([{ id: 'a', text: 'x', choices: [{ id: 'y', label: 'Y', goto: 'nowhere' }] }])) !== null
+    && guideProblem(L([{ id: 'a', text: 'x', next: 'nowhere' }])) !== null
+    && guideProblem(L([{ text: 'x', choices: [] }])) !== null);
+  const gated = prepareGuide(L([{ text: 'old', maxAppVersion: '1.8.1' }, { text: 'new', minAppVersion: '1.8.2' }, { text: 'always' }]), '1.8.2');
+  check('a tutorial step for a newer or older app is left out of that tutorial, and the rest stays',
+    gated.lessons[0].steps.map(x => x.text).join(',') === 'new,always');
+  check('a tip answer can start a tutorial',
+    guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:styles', text: 'x', choices: [{ id: 'a', label: 'A', lesson: 'meet-config' }] }] }) === null);
+}
+check('a tip event can be a list, a needs list needs its events, and a link must be https',
+  guideProblem({ ...guide, hints: [{ id: 'x', event: ['tab:styles', 'chose:a:*'], text: 'x' }] }) === null
+  && guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:styles', text: 'x', needs: { items: [{ text: 'a reader' }] } }] }) !== null
+  && guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:styles', text: 'x', link: { label: 'l', url: 'http://x' } }] }) !== null);
 check('the gear panel has Show the tour again', ids.has('btn-guide-replay'));
 check('a guide with a path that has no tour is refused',
   guideProblem({ ...guide, chooser: { ...guide.chooser, paths: [...guide.chooser.paths, { id: 'nope', label: 'x' }] } }) !== null);
@@ -53,7 +93,7 @@ check('a tour of 100 steps is taken, 101 is refused',
   check('a step marked for a newer app is left out, and the rest of the tour stays', p && p.tours['quick-start'].steps.length === qs.length);
   check('a step that fails its check is dropped by itself', p && !p.tours['quick-start'].steps.some(s => s.title === 'bad'));
   check('a tip marked for a newer app, and a tip that fails its check, are each dropped by themselves',
-    p && p.hints.length === guide.hints.length && !p.hints.some(h => h.id === 'n1' || h.id === 'n2'));
+    p && p.hints.length === prepareGuide(guide, '1.8.1').hints.length && !p.hints.some(h => h.id === 'n1' || h.id === 'n2'));
   const p19 = prepareGuide(g2, '1.9.0');
   check('on the app it was marked for, a mark this build does not know still drops only that step', p19 && p19.tours['quick-start'].steps.some(s => s.title === 'later') === false);
   check('a path whose tour has nothing left is left out; no paths at all refuses the guide',
@@ -110,7 +150,7 @@ check('a tip with up to 4 choices is taken; 5, an empty list, a missing label or
     prepareGuide(withMarks([{ id: 'a', target: '#x', tour: 'nope' }, { id: 'b', target: '#y', text: 'hi' }]), '1.8.2').helpMarks.map(m => m.id).join() === 'b');
   const js = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'guide.js'), 'utf8');
   check('Settings has Show tips again, which clears seen tips and hidden marks',
-    /id="btn-guide-reset-tips"/.test(html) && /resetTips: \(\) => \{ saveState\(\{ hintsSeen: \[\], hintCounts: \{\}, hiddenMarks: \[\] \}\)/.test(js));
+    /id="btn-guide-reset-tips"/.test(html) && /resetTips: \(\) => \{ saveState\(\{ hintsSeen: \[\], hintCounts: \{\}, hiddenMarks: \[\]/.test(js));
   check('a tour or tip opened from a ? has a Keep showing box, checked, on every step; clearing it hides that ?',
     /keepTour: 'Keep showing this tour'/.test(js) && /keepTip: 'Keep showing this tip'/.test(js) && /running\.keep !== false \? ' checked'/.test(js)
     && /if \(running && running\.mark && running\.keep === false\) hideMark\(running\.mark\.id\);/.test(js) && !/Hide this \?/.test(js));
@@ -155,7 +195,7 @@ check('a tip with up to 4 choices is taken; 5, an empty list, a missing label or
   check('a tip can wait for other events to have happened first (afterEvents), ever or this session',
     guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:soundfonts', text: 'x', afterEvents: ['compile-done'], afterScope: 'session' }] }) === null
     && guideProblem({ ...guide, hints: [{ id: 'x', event: 'tab:soundfonts', text: 'x', afterScope: 'forever' }] }) !== null
-    && /afterOk\(h, st\)/.test(js) && /record\(name\);/.test(js) && /record\(`\$\{prefix\}:\$\{value\}`\)/.test(js));
+    && /afterOk\(h, st\)/.test(js) && /record\(name\);/.test(js) && /event\(`\$\{prefix\}:\$\{value\}`\)/.test(js));
   check('a step or tip can name a list of targets (first on screen wins) and a when of config-open or no-config',
     guideProblem({ ...guide, tours: { ...guide.tours, x: { steps: [{ title: 't', text: 'x', target: ['#a', '#b'], when: 'config-open' }] } } }) === null
     && guideProblem({ ...guide, hints: [{ id: 'h', event: 'tab:styles', text: 'x', target: ['#a', '#b'], when: 'no-config' }] }) === null
