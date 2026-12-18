@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 7,
+  "version": 8,
   "updated": "2026-12-17",
   "chooser": {
     "title": "Welcome to JMT Studio",
@@ -76,19 +76,15 @@
         },
         {
           "tab": "config",
-          "place": "center",
           "title": "Where you start",
           "maxAppVersion": "1.8.1",
-          "target": [
-            "#link-sdcard-empty",
-            "#btn-open-empty",
-            "#btn-open"
-          ],
+          "target": "#link-sdcard-empty",
           "mark": "ring",
-          "text": "Start with your saber's SD card: turn your saber off, take the card out carefully, put it in a card reader, and choose Read my Proffie SD card. Have your config on this computer already? Open it instead. Not sure where the card is? Ask whoever installed or sold your saber. We'll be right here with tips as you go.",
+          "place": "below",
+          "text": "When you're ready, put your saber's SD card in a card reader and choose Read my Proffie SD card. Already have your config on this computer? Open it instead. You can take this tour again from the gear.",
           "link": {
-            "label": "Open Customizing Your Proffie",
-            "url": "https://jmtfoundry.com/proffie-basics/"
+            "label": "Want more details? Getting Connected",
+            "url": "https://jmtfoundry.com/getting-connected/"
           }
         }
       ]
@@ -320,7 +316,7 @@
       "needsText": "Once you have it, we'll walk you through the rest. When you're ready, open your config. We'll be right here with tips as you go.",
       "link": {
         "label": "See what these look like",
-        "url": "https://jmtfoundry.com/proffie-basics/",
+        "url": "https://jmtfoundry.com/getting-connected/",
         "ifNeeds": true
       },
       "button": "Got it",
@@ -368,7 +364,7 @@
       "needsText": "Once you have them, we'll walk you through the rest: turn your saber off, take the SD card out carefully, put it in your card reader, and choose Read my Proffie SD card. Not sure where the card is? Ask whoever installed or sold your saber.",
       "link": {
         "label": "See what these look like",
-        "url": "https://jmtfoundry.com/proffie-basics/",
+        "url": "https://jmtfoundry.com/getting-connected/",
         "ifNeeds": true
       },
       "button": "Got it",
@@ -941,7 +937,11 @@
           "mark": "ring",
           "place": "above",
           "waitFor": "build-window-closed",
-          "anchorless": true
+          "anchorless": true,
+          "link": {
+            "label": "How to tell a data cable",
+            "url": "https://jmtfoundry.com/getting-connected/"
+          }
         },
         {
           "text": "Bootloader mode is the board's safe way to take a program. It's the last entry in the Port list.",

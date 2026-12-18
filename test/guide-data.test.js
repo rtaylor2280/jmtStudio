@@ -31,8 +31,11 @@ for (const [id, tour] of Object.entries(guide.tours)) {
     if (idSel || tabSel) check(`${id}: "${s.title}" points at an element the app has`, (idSel && ids.has(idSel[1])) || (tabSel && tabs.has(tabSel[1])), s.target);
   }
 }
-check('both endings of the New to Proffie questions link Customizing Your Proffie when something is needed',
-  ['ending-config', 'ending-card'].every(id => { const h = guide.hints.find(x => x.id === id); return h && h.link.url === 'https://jmtfoundry.com/proffie-basics/' && h.link.ifNeeds; }));
+check('both endings of the New to Proffie questions link Getting Connected when something is needed',
+  ['ending-config', 'ending-card'].every(id => { const h = guide.hints.find(x => x.id === id); return h && h.link.url === 'https://jmtfoundry.com/getting-connected/' && h.link.ifNeeds; }));
+check('1.8.1\'s New to Proffie ends on Config Manager pointing at Read my Proffie SD card, with the Getting Connected link',
+  (() => { const st = guide.tours['new-to-proffie'].steps.find(x => x.maxAppVersion === '1.8.1' && x.title === 'Where you start');
+    return st && st.tab === 'config' && st.target === '#link-sdcard-empty' && st.link.url === 'https://jmtfoundry.com/getting-connected/'; })());
 // [B-837] The questions after the welcome, and the tutorials.
 check('the questions follow the New to Proffie tour, and each ending leaves a mark on what to press',
   guide.hints.find(h => h.id === 'q-config').event === 'tour-finished:new-to-proffie'
