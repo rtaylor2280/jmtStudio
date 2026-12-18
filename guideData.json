@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": 5,
-  "updated": "2026-12-13",
+  "version": 6,
+  "updated": "2026-12-17",
   "chooser": {
     "title": "Welcome to JMT Studio",
     "text": "How can we help you get started? You can take this tour again any time from the gear at the top right.",
@@ -41,52 +41,61 @@
           "tab": "config",
           "target": ".tab[data-tab=\"config\"]",
           "title": "Two places to change",
-          "text": "Your saber keeps its sounds on the SD card, and everything else in a program on the board. New sounds go to the card. Colors, styles, and presets go in your config, and JMT Studio builds the board's program from it."
+          "text": "Your saber keeps its sounds on the SD card, and everything else in a program on the board. New sounds go to the card. Colors, styles, and presets go in your config, and JMT Studio builds the board's program from it.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "config",
           "target": "#btn-open",
           "title": "Start with your config",
-          "text": "Your config is the recipe for your saber: its presets, its blade styles, and how the buttons work. Builders often put it on the SD card. If it's not there, ask whoever built or sold your saber, and keep a copy of the original."
+          "text": "Your config is the recipe for your saber: its presets, its blade styles, and how the buttons work. Builders often put it on the SD card. If it's not there, ask whoever built or sold your saber, and keep a copy of the original.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "config",
           "title": "Presets",
-          "text": "Once your config is open, its presets are listed on the left. Each preset is one sound font, a blade style for each blade, and a name. Changing presets on the saber steps through that list."
+          "text": "Once your config is open, its presets are listed on the left. Each preset is one sound font, a blade style for each blade, and a name. Changing presets on the saber steps through that list.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "config",
           "title": "Compile and flash",
-          "text": "After you make a change, connect your saber with a USB data cable and choose Compile. JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with, so you can always put it back."
+          "text": "After you make a change, connect your saber with a USB data cable and choose Compile. JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with, so you can always put it back.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "styles",
           "target": ".tab[data-tab=\"styles\"]",
           "title": "Blade styles",
-          "text": "A blade style is how the blade looks: its color, how it turns on and off, and how it reacts when you hit something. Collecting your styles here keeps your config files clean, and makes them reusable in other configs. Start with the ones already in your config."
+          "text": "A blade style is how the blade looks: its color, how it turns on and off, and how it reacts when you hit something. Collecting your styles here keeps your config files clean, and makes them reusable in other configs. Start with the ones already in your config.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "styles",
           "target": "#btn-get-styles",
           "title": "Find more styles",
-          "text": "Get Styles opens style builders, like Fett263's Style Library. Build a style there and bring it straight back to your library."
+          "text": "Get Styles opens style builders, like Fett263's Style Library. Build a style there and bring it straight back to your library.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "soundfonts",
           "target": ".tab[data-tab=\"soundfonts\"]",
           "title": "Sound fonts",
-          "text": "A sound font is a folder of sounds for one character or theme. Fonts live on the SD card, so new sounds need no compile or flash. Import fonts as they came from the font maker, or read them off your card."
+          "text": "A sound font is a folder of sounds for one character or theme. Fonts live on the SD card, so new sounds need no compile or flash. Import fonts as they came from the font maker, or read them off your card.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "soundfonts",
           "title": "Send fonts to the card",
-          "text": "With your config open, choose In use to pick the fonts it uses, then SD Export. JMT Studio copies only what the card is missing, and saves a copy of your config there too."
+          "text": "With your config open, choose In use to pick the fonts it uses, then SD Export. JMT Studio copies only what the card is missing, and saves a copy of your config there too.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "versions",
           "target": ".tab[data-tab=\"versions\"]",
           "title": "ProffieOS",
-          "text": "ProffieOS is your saber's operating system, like the iOS or Android version on a phone. JMT Studio combines your config with it to build the board's program. When your config needs a version you don't have, JMT Studio offers to download it."
+          "text": "ProffieOS is your saber's operating system, like the iOS or Android version on a phone. JMT Studio combines your config with it to build the board's program. When your config needs a version you don't have, JMT Studio offers to download it.",
+          "maxAppVersion": "1.8.1"
         },
         {
           "tab": "config",
@@ -96,7 +105,50 @@
           "link": {
             "label": "Open Customizing Your Proffie",
             "url": "https://jmtfoundry.com/proffie-basics/"
-          }
+          },
+          "maxAppVersion": "1.8.1"
+        },
+        {
+          "tab": "config",
+          "place": "center",
+          "title": "Welcome",
+          "text": "Making your saber your own is the fun part, and you don't need to know any of this yet. We'll show you each piece as you get to it.",
+          "minAppVersion": "1.8.2"
+        },
+        {
+          "tab": "config",
+          "target": ".tab[data-tab=\"config\"]",
+          "title": "Config Manager",
+          "text": "Your config is the recipe for your saber: its presets, blade styles, and buttons. You change it here, then compile and flash it to the board.",
+          "minAppVersion": "1.8.2"
+        },
+        {
+          "tab": "styles",
+          "target": ".tab[data-tab=\"styles\"]",
+          "title": "Style Library",
+          "text": "Blade styles are how the blade looks. Collect them here and reuse them on any preset.",
+          "minAppVersion": "1.8.2"
+        },
+        {
+          "tab": "soundfonts",
+          "target": ".tab[data-tab=\"soundfonts\"]",
+          "title": "Sound Fonts",
+          "text": "Sound fonts are your sounds. They live on the SD card, so new sounds need no compile or flash.",
+          "minAppVersion": "1.8.2"
+        },
+        {
+          "tab": "versions",
+          "target": ".tab[data-tab=\"versions\"]",
+          "title": "OS Versions",
+          "text": "ProffieOS is your saber's operating system, like the iOS version on a phone. JMT Studio downloads the one your config needs.",
+          "minAppVersion": "1.8.2"
+        },
+        {
+          "tab": "config",
+          "place": "center",
+          "title": "Where you start",
+          "text": "Next, a few quick questions so we can point you to the right first step.",
+          "minAppVersion": "1.8.2"
         }
       ]
     },
@@ -213,6 +265,188 @@
   },
   "hints": [
     {
+      "id": "q-config",
+      "event": "tour-finished:new-to-proffie",
+      "repeat": true,
+      "place": "center",
+      "level": "beginner",
+      "text": "Do you have your saber's config?",
+      "choices": [
+        {
+          "id": "here",
+          "label": "Yes, it's on this computer"
+        },
+        {
+          "id": "card",
+          "label": "It's on my saber's SD card"
+        },
+        {
+          "id": "unsure",
+          "label": "I'm not sure what that is"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "q-reader",
+      "event": "chose:q-config:*",
+      "unlessEvents": "chose:q-config:here",
+      "repeat": true,
+      "place": "center",
+      "level": "beginner",
+      "leadIns": [
+        {
+          "ifEvent": "chose:q-config:unsure",
+          "text": "Your config is a file your saber's builder made: it lists your presets, blade styles, and button setup. Builders often put it on the SD card, so the card is the place to start."
+        }
+      ],
+      "text": "Do you have a microSD card reader for your computer?",
+      "choices": [
+        {
+          "id": "yes",
+          "label": "Yes"
+        },
+        {
+          "id": "slot",
+          "label": "My computer has a card slot"
+        },
+        {
+          "id": "no",
+          "label": "No, or not sure"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "q-cable",
+      "event": [
+        "chose:q-reader:*",
+        "chose:q-config:here"
+      ],
+      "repeat": true,
+      "place": "center",
+      "level": "beginner",
+      "leadIns": [
+        {
+          "ifEvent": "chose:q-reader:slot",
+          "text": "Proffie cards are microSD, the fingernail-size kind. Most slots take the larger SD size, so you'll need the adapter that usually comes with the card."
+        },
+        {
+          "ifEvent": "chose:q-reader:no",
+          "text": "A card reader is a small USB adapter a microSD card plugs into, so your computer can read it like a USB drive."
+        }
+      ],
+      "text": "Do you have a cable to connect your saber to your computer?",
+      "choices": [
+        {
+          "id": "yes",
+          "label": "Yes"
+        },
+        {
+          "id": "no",
+          "label": "No, or not sure"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "ending-config",
+      "event": "chose:q-cable:*",
+      "afterEvents": "chose:q-config:here",
+      "afterScope": "session",
+      "repeat": true,
+      "level": "beginner",
+      "leadIns": [
+        {
+          "ifEvent": "chose:q-cable:no",
+          "text": "Proffie boards use micro USB, and in most sabers the port sits deep in the hilt, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
+        }
+      ],
+      "needs": {
+        "head": "Before you start, you'll need:",
+        "items": [
+          {
+            "ifEvent": "chose:q-reader:no",
+            "text": "a microSD card reader"
+          },
+          {
+            "ifEvent": "chose:q-cable:no",
+            "text": "a right angle micro USB data cable"
+          }
+        ]
+      },
+      "text": "When you're ready, open your config. We'll be right here with tips as you go. Turn them down, or take this again, from the gear.",
+      "needsText": "Once you have it, we'll walk you through the rest. When you're ready, open your config. We'll be right here with tips as you go.",
+      "link": {
+        "label": "See what these look like",
+        "url": "https://jmtfoundry.com/proffie-basics/",
+        "ifNeeds": true
+      },
+      "button": "Got it",
+      "target": [
+        "#btn-open-empty",
+        "#btn-open"
+      ],
+      "mark": "ring",
+      "place": "right",
+      "linger": {
+        "target": [
+          "#btn-open-empty",
+          "#btn-open"
+        ],
+        "mark": "ring"
+      },
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "ending-card",
+      "event": "chose:q-cable:*",
+      "unlessEvents": "chose:q-config:here",
+      "repeat": true,
+      "level": "beginner",
+      "leadIns": [
+        {
+          "ifEvent": "chose:q-cable:no",
+          "text": "Proffie boards use micro USB, and in most sabers the port sits deep in the hilt, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
+        }
+      ],
+      "needs": {
+        "head": "Before you start, you'll need:",
+        "items": [
+          {
+            "ifEvent": "chose:q-reader:no",
+            "text": "a microSD card reader"
+          },
+          {
+            "ifEvent": "chose:q-cable:no",
+            "text": "a right angle micro USB data cable"
+          }
+        ]
+      },
+      "text": "When you're ready: turn your saber off, take the SD card out carefully, and put it in your card reader. Then choose Read my Proffie SD card. Not sure where the card is or how to reach it? Ask whoever installed or sold your saber. We'll be right here with tips as you go.",
+      "needsText": "Once you have them, we'll walk you through the rest: turn your saber off, take the SD card out carefully, put it in your card reader, and choose Read my Proffie SD card. Not sure where the card is? Ask whoever installed or sold your saber.",
+      "link": {
+        "label": "See what these look like",
+        "url": "https://jmtfoundry.com/proffie-basics/",
+        "ifNeeds": true
+      },
+      "button": "Got it",
+      "target": [
+        "#link-sdcard-empty",
+        "#btn-sf-import-sd-empty"
+      ],
+      "mark": "ring",
+      "place": "right",
+      "linger": {
+        "target": [
+          "#link-sdcard-empty",
+          "#btn-sf-import-sd-empty"
+        ],
+        "mark": "ring"
+      },
+      "minAppVersion": "1.8.2"
+    },
+    {
       "id": "config-code",
       "event": "config-opened",
       "target": "#editor-container",
@@ -220,7 +454,8 @@
       "mark": "ring",
       "seconds": 8,
       "text": "This is your config's code. If it doesn't make sense yet, that's fine: you don't need to edit it by hand. Your presets are on the left, and changes you make there are written here for you.",
-      "level": "beginner"
+      "level": "beginner",
+      "maxAppVersion": "1.8.1"
     },
     {
       "id": "config-opened",
@@ -235,7 +470,8 @@
       "zoomScale": 1.2,
       "zoomHold": 1.5,
       "after": "config-code",
-      "delay": 9
+      "delay": 9,
+      "maxAppVersion": "1.8.1"
     },
     {
       "id": "preset-detail",
@@ -245,7 +481,8 @@
       "place": "right",
       "mark": "ring",
       "text": "This is the preset you picked. Font folder is the sound font it plays, and its name must match a folder on the SD card exactly. Track is its music file. Below them are its blade styles, one for each blade.",
-      "level": "beginner"
+      "level": "beginner",
+      "maxAppVersion": "1.8.1"
     },
     {
       "id": "compile-first",
@@ -256,7 +493,8 @@
       "mark": "ring",
       "text": "Saved. To put your change on your saber, connect it with a USB data cable and it shows up under Port. Then choose Compile: JMT Studio builds the program and flashes it to the board. The first time, say yes to board forensics: it saves the program your saber came with.",
       "level": "beginner",
-      "seconds": 12
+      "seconds": 12,
+      "maxAppVersion": "1.8.1"
     },
     {
       "id": "compile-done",
@@ -275,6 +513,663 @@
       "event": "font-renamed",
       "text": "Configs that use the old name will offer to update when you open them.",
       "level": "expert"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "read-card",
+      "title": "Read your saber's card",
+      "summary": "See what is on the card and bring its fonts into your library.",
+      "level": "beginner",
+      "trigger": "dialog:sd-report-overlay",
+      "steps": [
+        {
+          "text": "These are the fonts on your card. Bring them into your library so you can use them and keep them backed up.",
+          "target": "#sd-act-import",
+          "mark": "ring",
+          "place": "above",
+          "waitFor": "click:#sd-act-import",
+          "ifInstead": [
+            {
+              "event": "click:#sd-act-config",
+              "text": "That works too: we'll come back to your fonts later."
+            }
+          ]
+        },
+        {
+          "text": "Don't eject the card yet. Your config is usually on the card too, and you'll need the card again later. When the import is done, choose Open a config.",
+          "target": [
+            "#sd-act-config"
+          ],
+          "mark": "ring",
+          "place": "above",
+          "waitFor": [
+            "config-opened",
+            "click:#sd-act-config"
+          ],
+          "anchorless": true
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "meet-config",
+      "when": "config-open",
+      "title": "Meet your config",
+      "summary": "Where your presets are, and what one is made of.",
+      "level": "beginner",
+      "trigger": "config-opened",
+      "steps": [
+        {
+          "text": "This is your config: the recipe for your saber. You don't need to edit the code by hand. Your presets are on the left.",
+          "target": "#preset-list-top",
+          "mark": "highlight",
+          "place": "right",
+          "tab": "config"
+        },
+        {
+          "text": "Each preset is a sound font, a blade style for each blade, and a name. Click one.",
+          "target": "#preset-list-top",
+          "mark": "ring",
+          "place": "right",
+          "tab": "config",
+          "waitFor": "click:#preset-list-top .preset-row"
+        },
+        {
+          "text": "This is the preset you picked. Its lines in the code are marked too, so you can see where it lives. Changes you make here are written there for you.",
+          "target": [
+            "code:selected-preset",
+            "#editor-container"
+          ],
+          "place": "below",
+          "tab": "config"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "change-font",
+      "when": "config-open",
+      "title": "Change a preset's font",
+      "summary": "Pick which sound font a preset plays.",
+      "level": "beginner",
+      "trigger": "lesson-done:meet-config",
+      "steps": [
+        {
+          "text": "Font Folder is the sound font this preset plays. Its name must match a folder on the SD card exactly. Click it.",
+          "target": "#preset-detail .preset-font-combo",
+          "mark": "ring",
+          "place": "below",
+          "tab": "config",
+          "waitFor": [
+            "click:#preset-detail .preset-font-combo",
+            "focus:#preset-detail .preset-font-combo input"
+          ]
+        },
+        {
+          "text": "Pick a font from your library. The ones from your card are already here.",
+          "target": "#preset-detail .preset-font-combo",
+          "mark": "none",
+          "place": "right",
+          "tab": "config",
+          "waitFor": "config-edited",
+          "nudge": {
+            "seconds": 40,
+            "text": "Type a few letters to find a font, or use the arrow to see the list."
+          }
+        },
+        {
+          "text": "Done: the code changed with it. That's the font folder in your config now.",
+          "target": [
+            "code:preset-font",
+            "#editor-container"
+          ],
+          "place": "below",
+          "tab": "config"
+        }
+      ],
+      "recall": {
+        "target": "#preset-detail .preset-font-combo",
+        "text": "Remember? Font Folder picks the sound font."
+      },
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "blade-look",
+      "when": "config-open",
+      "title": "Change a blade's look",
+      "summary": "Open a blade style and change its color.",
+      "level": "beginner",
+      "trigger": "click:#preset-detail .preset-slot-tile",
+      "after": "meet-config",
+      "steps": [
+        {
+          "text": "A blade style is how the blade looks: its color, how it turns on and off, and how it reacts when you hit something. Its settings are open now.",
+          "target": "#preset-detail .preset-slot-tile.editing",
+          "mark": "ring",
+          "place": "right",
+          "tab": "config"
+        },
+        {
+          "text": "Click a color swatch to change it. Base color is the blade's main color.",
+          "target": "#preset-detail .slot-arg-swatch",
+          "mark": "pulse",
+          "place": "right",
+          "tab": "config",
+          "waitFor": "config-edited",
+          "nudge": {
+            "seconds": 45,
+            "text": "No rush. Any color you pick is written to your config, and Undo takes it back."
+          }
+        },
+        {
+          "text": "Nice. When you copy a style to other presets, each one keeps its own color.",
+          "place": "center",
+          "tab": "config"
+        }
+      ],
+      "recall": {
+        "target": "#preset-detail .slot-arg-swatch",
+        "text": "Colors are here."
+      },
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "add-preset",
+      "when": "config-open",
+      "title": "Add a preset",
+      "summary": "Add a new preset and give it a font.",
+      "level": "beginner",
+      "trigger": "click:#btn-preset-add",
+      "after": "meet-config",
+      "steps": [
+        {
+          "text": "Your new preset is at the end of the list. Next time, the line between two presets adds one right there.",
+          "target": "#preset-list-top .preset-row.selected",
+          "mark": "ring",
+          "place": "right",
+          "tab": "config"
+        },
+        {
+          "text": "Give it a font.",
+          "target": "#preset-detail .preset-font-combo",
+          "mark": "ring",
+          "place": "below",
+          "tab": "config",
+          "waitFor": "config-edited"
+        },
+        {
+          "text": "Name it the way you want it to read on the saber, or leave it and the font name is used.",
+          "target": "#preset-detail .preset-detail-name",
+          "mark": "ring",
+          "place": "below",
+          "tab": "config"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "save-compile",
+      "when": "config-open",
+      "title": "Save and compile",
+      "summary": "Save your change and put it on your saber.",
+      "level": "beginner",
+      "trigger": "config-changed",
+      "covers": "first-connection",
+      "steps": [
+        {
+          "text": "Your change isn't saved yet. Save it.",
+          "target": "#btn-save",
+          "mark": "ring",
+          "place": "below",
+          "tab": "config",
+          "waitFor": "config-saved"
+        },
+        {
+          "text": "Saved. To put it on your saber, connect it with a USB data cable. It shows up under Port.",
+          "target": "#bp-port-select",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config",
+          "waitFor": "board-connected",
+          "skipIfEvent": "board-connected",
+          "nudge": {
+            "seconds": 25,
+            "text": "Nothing yet? This happens to almost everyone. Try a different cable first: many only charge. Most sabers need a right angle micro USB cable to reach the port."
+          }
+        },
+        {
+          "text": "Your saber is connected. Before anything is changed on it, JMT Studio runs board forensics: it takes a copy of exactly what's on your board right now. If you make a mistake, or you don't like how something turned out, you can always put it back the way it was.",
+          "target": "#bp-port-select",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config"
+        },
+        {
+          "text": "Choose Compile: JMT Studio builds your saber's program from the config and flashes it to the board.",
+          "target": "#bp-btn-compile",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config",
+          "waitFor": "click:#bp-btn-compile"
+        }
+      ],
+      "recall": {
+        "target": "#btn-save",
+        "text": "Save, then Compile to put it on your saber."
+      },
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "first-connection",
+      "title": "Your board, the first time",
+      "summary": "The copy JMT Studio keeps of what your board came with.",
+      "level": "intermediate",
+      "trigger": "board-connected",
+      "steps": [
+        {
+          "text": "Your saber is connected. Before anything is changed on it, JMT Studio runs board forensics: it takes a copy of exactly what's on your board right now. If you make a mistake, or you don't like how something turned out, you can always put it back the way it was.",
+          "target": "#bp-port-select",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "first-flash",
+      "title": "Your first flash",
+      "summary": "Board forensics, the flash, and where your original is kept.",
+      "level": "intermediate",
+      "trigger": [
+        "forensics-asked",
+        "flash-done"
+      ],
+      "steps": [
+        {
+          "text": "This is the part that makes it so you can always go back. Always say yes: your saber's original program is saved before anything new goes on it.",
+          "target": [
+            "#bm-ask-btns [data-ask=\"confirm\"]",
+            "#bm-ask-btns"
+          ],
+          "mark": "ring",
+          "place": "above",
+          "skipIfEvent": "flash-done",
+          "waitFor": "click:#bm-ask-btns [data-ask]"
+        },
+        {
+          "text": "Now JMT Studio saves your original and flashes your saber. This takes a minute.",
+          "target": "#bm-log",
+          "place": "left",
+          "anchorless": true,
+          "waitFor": "flash-done",
+          "skipIfEvent": "flash-done",
+          "ifInstead": [
+            {
+              "event": "flash-failed",
+              "text": "The flash didn't finish. Your saber is fine: nothing new went on it. Close this window and we'll walk you through it."
+            }
+          ]
+        },
+        {
+          "text": "Your saber has the new program. Close this window when you're ready.",
+          "target": [
+            "#bm-close"
+          ],
+          "mark": "ring",
+          "place": "above",
+          "waitFor": "build-window-closed",
+          "anchorless": true
+        },
+        {
+          "text": "Take a look at your original.",
+          "target": "#bp-btn-forensics",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config",
+          "waitFor": "dialog:modal-board-records"
+        },
+        {
+          "text": "This is your original, the way your saber came.",
+          "target": "#modal-board-records .br-rec-pinned",
+          "mark": "ring",
+          "place": "right",
+          "waitFor": "click:#modal-board-records .br-rec-pinned",
+          "skipIfVisible": "#modal-board-records .br-rec-pinned.br-rec-sel"
+        },
+        {
+          "text": "If you ever want to put it back, press Flash original firmware and it flashes it back to your saber. You don't need to do it now.",
+          "target": "#br-flash-original",
+          "mark": "ring",
+          "place": "above"
+        },
+        {
+          "text": "Fonts come next, because they live on the card, not the board. Close this window when you're ready.",
+          "target": [
+            "#br-close"
+          ],
+          "place": "above",
+          "waitFor": [
+            "click:#br-close",
+            "click:#br-x"
+          ],
+          "anchorless": true
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "send-fonts",
+      "title": "Send the fonts to the card",
+      "summary": "Put the fonts your config uses on the SD card.",
+      "level": "beginner",
+      "trigger": "lesson-done:first-flash",
+      "tab": "soundfonts",
+      "steps": [
+        {
+          "text": "Your fonts go to the card from the Sound Fonts tab.",
+          "target": ".tab[data-tab=\"soundfonts\"]",
+          "mark": "ring",
+          "place": "below",
+          "waitFor": "tab:soundfonts",
+          "skipIfVisible": ".tab.active[data-tab=\"soundfonts\"]"
+        },
+        {
+          "text": "Choose In use to pick every font your config uses.",
+          "target": "#btn-sf-in-use-filter",
+          "mark": "ring",
+          "place": "below",
+          "tab": "soundfonts",
+          "waitFor": "click:#btn-sf-in-use-filter"
+        },
+        {
+          "text": "Now SD Export. Check that your card is shown under To, then choose Export.",
+          "target": "#btn-sf-bulk-save",
+          "mark": "ring",
+          "place": "below",
+          "tab": "soundfonts",
+          "waitFor": "sd-export-done",
+          "anchorless": true
+        },
+        {
+          "text": "JMT Studio copied only what the card was missing, and saved a copy of your config there too. Eject the card, put it back in your saber, and try every preset, not just the one you changed.",
+          "place": "center"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "all-done",
+      "title": "You did it",
+      "summary": "The whole process, start to finish.",
+      "level": "beginner",
+      "trigger": "lesson-done:send-fonts",
+      "steps": [
+        {
+          "text": "You changed your saber, compiled, flashed, and put the fonts on your card. That's the whole process, and you just did it. From here it's yours: new fonts, new colors, new presets. One change at a time makes it easy to tell what did what.",
+          "place": "center",
+          "button": "Done"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "compile-error",
+      "title": "A compile error",
+      "summary": "What a stopped compile means and how to find the line.",
+      "level": "intermediate",
+      "trigger": "compile-failed",
+      "steps": [
+        {
+          "text": "The compile stopped. Nothing went to your saber, so it's still as it was. The explanation is here, in plain words.",
+          "target": "#bm-log",
+          "mark": "highlight",
+          "place": "left",
+          "anchorless": true
+        },
+        {
+          "text": "Close this window and we'll find the line it's about.",
+          "target": [
+            "#bm-close"
+          ],
+          "mark": "ring",
+          "place": "above",
+          "waitFor": "build-window-closed",
+          "anchorless": true
+        },
+        {
+          "text": "This is the line it's about.",
+          "target": [
+            "code:error-line",
+            "#editor-container"
+          ],
+          "place": "below",
+          "tab": "config"
+        },
+        {
+          "text": "Not sure what changed? Show Changes puts your last saved config beside this one.",
+          "target": "#diff-toggle-label",
+          "mark": "ring",
+          "place": "below",
+          "tab": "config"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "preflight",
+      "title": "A check before compiling",
+      "summary": "What the pre-flight warnings are for.",
+      "level": "intermediate",
+      "trigger": "preflight-shown",
+      "steps": [
+        {
+          "text": "JMT Studio checks for common mistakes before the compiler runs. This one is about your config, not your saber.",
+          "target": "#modal-confirm .modal",
+          "mark": "none",
+          "place": "right"
+        },
+        {
+          "text": "Fix it, or choose Compile anyway if you know it's fine.",
+          "target": [
+            "#modal-confirm-ok"
+          ],
+          "mark": "ring",
+          "place": "above",
+          "waitFor": [
+            "click:#modal-confirm-ok",
+            "click:#modal-confirm-cancel"
+          ]
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "not-connecting",
+      "title": "When the flash doesn't go through",
+      "summary": "Cables, bootloader mode, and trying again.",
+      "level": "intermediate",
+      "trigger": "flash-failed",
+      "steps": [
+        {
+          "text": "This happens to almost everyone, and your saber is fine: nothing new went on it. Most of the time it's the cable. Try one you know carries data. Close this window when you're ready.",
+          "target": [
+            "#bm-close"
+          ],
+          "mark": "ring",
+          "place": "above",
+          "waitFor": "build-window-closed",
+          "anchorless": true
+        },
+        {
+          "text": "Bootloader mode is the board's safe way to take a program. It's the last entry in the Port list.",
+          "target": "#bp-port-select",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config",
+          "waitFor": "change:#bp-port-select"
+        },
+        {
+          "text": "Now Flash.",
+          "target": "#bp-btn-flash",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config",
+          "waitFor": "flash-done"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "font-red",
+      "title": "A font in red",
+      "summary": "What red means, and how to fix it.",
+      "level": "beginner",
+      "after": "meet-config",
+      "showWhen": "#preset-list-top .preset-row-name.not-in-library",
+      "when": "config-open",
+      "steps": [
+        {
+          "text": "Red means this preset names a font or track that isn't in your library yet.",
+          "target": "#preset-list-top .preset-row-name.not-in-library",
+          "mark": "highlight",
+          "place": "right",
+          "tab": "config"
+        },
+        {
+          "text": "Import it on the Sound Fonts tab, or pick one you have in Font Folder.",
+          "target": ".tab[data-tab=\"soundfonts\"]",
+          "mark": "ring",
+          "place": "below"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "put-back",
+      "title": "Put your original back",
+      "summary": "Flash your saber back to exactly how it came.",
+      "level": "intermediate",
+      "manual": true,
+      "steps": [
+        {
+          "text": "Your saber's original program is in its board records, from the copy taken the first time it connected.",
+          "target": "#bp-btn-forensics",
+          "mark": "ring",
+          "place": "above",
+          "tab": "config",
+          "waitFor": "dialog:modal-board-records"
+        },
+        {
+          "text": "This is your original.",
+          "target": "#modal-board-records .br-rec-pinned",
+          "mark": "ring",
+          "place": "right",
+          "waitFor": "click:#modal-board-records .br-rec-pinned",
+          "skipIfVisible": "#modal-board-records .br-rec-pinned.br-rec-sel"
+        },
+        {
+          "text": "Flash original firmware puts it back exactly as it came.",
+          "target": "#br-flash-original",
+          "mark": "ring",
+          "place": "above"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "import-font",
+      "title": "Import a font you bought",
+      "summary": "Folders, zips, and purchase links.",
+      "level": "beginner",
+      "trigger": "dialog:modal-sf-import",
+      "steps": [
+        {
+          "text": "Import a font the way it came from the font maker: the folder, the zip, or the link from your purchase. Keep the original download: it has everything, extras included.",
+          "target": "#modal-sf-import .modal",
+          "place": "right",
+          "anchorless": true
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "style-library",
+      "title": "Keep your styles in the library",
+      "summary": "Reuse a style on any preset.",
+      "level": "beginner",
+      "trigger": "tab:styles",
+      "when": "config-open",
+      "steps": [
+        {
+          "text": "Styles you keep here can go on any preset in any config. Start with the ones already in your config.",
+          "target": ".tab[data-tab=\"styles\"]",
+          "mark": "ring",
+          "place": "below",
+          "tab": "styles"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "os-versions",
+      "title": "ProffieOS versions",
+      "summary": "What ProffieOS is, and where versions come from.",
+      "level": "beginner",
+      "trigger": "tab:versions",
+      "steps": [
+        {
+          "text": "ProffieOS is your saber's operating system. Each config is built with one version, and JMT Studio downloads the one your config needs when you don't have it.",
+          "target": ".tab[data-tab=\"versions\"]",
+          "mark": "ring",
+          "place": "below",
+          "tab": "versions"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "reorder",
+      "when": "config-open",
+      "title": "Reorder and turn off presets",
+      "summary": "Drag to reorder; disable keeps a preset without using it.",
+      "level": "beginner",
+      "trigger": "config-saved",
+      "count": 3,
+      "after": "meet-config",
+      "steps": [
+        {
+          "text": "Drag a preset by its handle to change the order your saber steps through them.",
+          "target": "#preset-list-top .preset-row-drag",
+          "mark": "ring",
+          "place": "right",
+          "tab": "config"
+        },
+        {
+          "text": "This arrow turns a preset off without deleting it, so you can bring it back any time.",
+          "target": "#preset-list-top .preset-row-toggle",
+          "mark": "ring",
+          "place": "right",
+          "tab": "config"
+        }
+      ],
+      "minAppVersion": "1.8.2"
+    },
+    {
+      "id": "on-saber-edits",
+      "title": "Changes made on the saber",
+      "summary": "Why on-saber edits can reset after a flash.",
+      "level": "beginner",
+      "trigger": "flash-done",
+      "count": 2,
+      "steps": [
+        {
+          "text": "Good to know: a new flash usually replaces changes made with the saber's own menus, like a color change or a new preset order. If you liked a change, put it in the config too.",
+          "place": "center"
+        }
+      ],
+      "minAppVersion": "1.8.2"
     }
   ]
 }

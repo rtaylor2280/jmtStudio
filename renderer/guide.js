@@ -42,7 +42,7 @@
       .guide-card p { margin: 0; color: var(--c-text-muted, #aaa); }
       .guide-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
       .guide-row .guide-count { font-size: 0.72rem; color: var(--c-text-dim, #888); margin-right: auto; }
-      .guide-link { display: inline-block; margin-top: 10px; color: var(--jmt-blue-light, #6ea8ff); cursor: pointer; text-decoration: underline; }
+      .guide-link { display: inline-block; margin-top: 10px; color: var(--c-title-accent, #4af); cursor: pointer; text-decoration: underline; }
       .guide-skip { font-size: 0.75rem; color: var(--c-text-dim, #888); cursor: pointer; text-decoration: underline; background: none; border: 0; padding: 0; }
       .guide-choice { display: grid; grid-template-columns: repeat(var(--guide-cols, 1), minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
       .guide-choice button { display: flex; flex-direction: column; justify-content: var(--guide-align, flex-start); white-space: normal; text-align: left; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--c-border, #333);
@@ -71,6 +71,26 @@
       .guide-more { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
       .guide-more-head { width: 100%; font-size: 0.72rem; color: var(--c-text-dim, #888); text-transform: uppercase; letter-spacing: 0.04em; }
       .guide-more .guide-link { margin-top: 0; background: none; border: 0; padding: 0; font: inherit; font-size: 0.8rem; }
+      .guide-lesson { width: 340px; max-width: calc(100vw - 32px); }
+      .guide-hint.guide-question { max-width: 380px; width: 380px; padding: 16px 18px; font-size: 0.85rem; }
+      .guide-hint.guide-question .guide-choice { margin-top: 12px; }
+      .guide-lesson-head { font-size: 0.7rem; color: var(--c-text-dim, #888); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+      .guide-lesson p { margin: 0 0 6px; }
+      .guide-lesson p:last-of-type { margin-bottom: 0; }
+      .guide-lesson-note { margin-top: 8px; padding: 6px 8px; border-radius: 5px; background: rgba(42,110,219,0.12); color: var(--c-text, #ddd); }
+      .guide-needs { margin: 6px 0; font-weight: 600; }
+      .guide-pill { position: fixed; z-index: 8990; right: 20px; bottom: 60px; display: flex; align-items: center; gap: 8px;
+        background: var(--c-bg-card, #1e1e1e); color: var(--c-text, #ddd); border: 1px solid var(--jmt-blue, #2a6edb); border-radius: 999px;
+        padding: 6px 8px 6px 14px; font-size: 0.78rem; box-shadow: 0 4px 16px rgba(0,0,0,0.4); cursor: pointer; }
+      .guide-pill button { background: none; border: 0; color: var(--c-text-dim, #888); cursor: pointer; font-size: 0.9rem; padding: 0 4px; }
+      .guide-code-line { background: rgba(42,110,219,0.20); box-shadow: inset 4px 0 0 var(--jmt-blue, #025192); }
+      .guide-code-mark { border-bottom: 2px solid var(--jmt-blue, #2a6edb); background: rgba(42,110,219,0.28); }
+      .guide-tut-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; max-height: 60vh; overflow: auto; }
+      .guide-tut-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--c-border, #333); border-radius: 6px; }
+      .guide-tut-row .t { flex: 1; min-width: 0; }
+      .guide-tut-row .t span { display: block; font-size: 0.72rem; color: var(--c-text-dim, #888); }
+      .guide-tut-row .state { font-size: 0.72rem; color: var(--c-text-dim, #888); }
+      .guide-tut-row .state.done { color: var(--jmt-green, #3f9d52); }
     `;
     document.head.appendChild(st);
   }
@@ -97,6 +117,7 @@
 
   function onKey(e) {
     if (e.key !== 'Escape' || !layer) return;
+    // (a tutorial's own Escape is below)
     e.stopPropagation();
     e.preventDefault();
     endTour();
@@ -108,6 +129,7 @@
     injectStyle();
     clearLayer();
     hideHint();
+    if (lessonRun) { const lid = lessonRun.lesson.id; clearLessonUi(); lessonRun = null; if (!pendingLessons.includes(lid)) pendingLessons.unshift(lid); }
     const ch = guide.chooser;
     const shade = document.createElement('div');
     shade.className = 'guide-shade';
@@ -166,17 +188,24 @@
     if (!tour) { clearLayer(); return; }
     const steps = tour.steps.filter(whenHolds);
     if (!steps.length) { clearLayer(); return; }
-    running = { steps, i: 0, mark: fromMark || null };
+    // A tutorial on screen steps aside for the tour and starts again after it. [B-837]
+    if (lessonRun) { const lid = lessonRun.lesson.id; clearLessonUi(); lessonRun = null; if (!pendingLessons.includes(lid)) pendingLessons.unshift(lid); }
+    // The answers to a previous run of the questions that follow a tour are forgotten. [B-837]
+    for (const n of [...sessionEvents]) if (n.startsWith('chose:')) sessionEvents.delete(n);
+    running = { id, steps, i: 0, mark: fromMark || null };
     clearMarks();
     showStep();
   }
 
-  function endTour() {
+  function endTour(finished) {
     // A tour opened from a ? whose Keep showing box was cleared: that ? is hidden.
     if (running && running.mark && running.keep === false) hideMark(running.mark.id);
+    const id = running && running.id;
     running = null;
     clearLayer();
     placeMarks();
+    // Done on the last step: tour-finished:<id>, so tips (the questions after the welcome) can follow.
+    if (finished && id) event(`tour-finished:${id}`);
   }
 
   // ── Help marks ──
@@ -251,10 +280,10 @@
     document.body.append(spot, ring, c);
     layer = [spot, c, ring];
     c.querySelector('[data-next]').addEventListener('click', () => {
-      if (last) endTour(); else { running.i++; showStep(); }
+      if (last) endTour(true); else { running.i++; showStep(); }
     });
     c.querySelector('[data-back]')?.addEventListener('click', () => { running.i--; showStep(); });
-    c.querySelector('[data-end]')?.addEventListener('click', endTour);
+    c.querySelector('[data-end]')?.addEventListener('click', () => endTour());
     c.querySelector('[data-keep]')?.addEventListener('change', (e) => { running.keep = e.target.checked; });
     c.querySelector('[data-link]')?.addEventListener('click', () => window.electronAPI?.openExternal?.(step.link.url));
     window.addEventListener('resize', place);
@@ -285,8 +314,15 @@
   }
   function visibleTarget(sel) { const x = resolveSel(sel); return x ? rectOf(x) : null; }
   // `when`: 'config-open' or 'no-config'. A step or tip with a when that does not hold is left out.
+  // `platforms`: only on these (win32, darwin, linux). `whenVisible` / `whenHidden`: only while that
+  // selector is, or is not, on screen. [B-837]
+  const PLATFORM = /^Win/i.test(navigator.platform) ? 'win32' : /^Mac/i.test(navigator.platform) ? 'darwin' : 'linux';
   function whenHolds(o) {
-    if (!o || !o.when) return true;
+    if (!o) return true;
+    if (Array.isArray(o.platforms) && !o.platforms.includes(PLATFORM)) return false;
+    if (o.whenVisible && !resolveSel(o.whenVisible)) return false;
+    if (o.whenHidden && resolveSel(o.whenHidden)) return false;
+    if (!o.when) return true;
     const none = document.body.classList.contains('no-config');
     return o.when === 'no-config' ? none : !none;
   }
@@ -448,13 +484,17 @@
 
   // ── Hints ──
   let hintTimer = null;
-  function hideHint() { clearTimeout(hintTimer); hintTimer = null; if (hintEl) { hintEl.remove(); hintEl = null; } hintShown = null; if (!running) clearPulse(); }
+  let hintClosedAt = 0;
+  function hideHint() { clearTimeout(hintTimer); hintTimer = null; if (hintEl) { hintEl.remove(); hintEl = null; hintClosedAt = Date.now(); } hintShown = null; if (!running) clearPulse(); }
 
   // A tip that comes due while another is open waits its turn. When a tip is dismissed (Got it, or it
   // closes by itself), `dismissed:<id>` fires, so the guide can chain tips; then the next waiting one shows.
   function finishHint() {
     const id = hintShown && hintShown.id;
+    const linger = hintShown && hintShown.linger;
     hideHint();
+    // `linger`: once the tip closes, its target keeps a mark until it is clicked. [B-837]
+    if (linger && linger.target) setTimeout(() => showMarkOnly({ target: linger.target, mark: linger.mark || 'ring', untilClick: true }), 100);
     if (id) event(`dismissed:${id}`);
     setTimeout(() => { if (!hintEl && hintQueue.length) showHint(hintQueue.shift()); }, 50);
   }
@@ -483,9 +523,9 @@
   const levelOf = (st) => (st.hintsOff ? 'off' : st.level || 'intermediate');
   function eligible(st) {
     const lv = levelOf(st);
-    if (!guide || running || !st.seen || lv === 'off') return [];
+    if (!guide || running || lessonRun || !st.seen || lv === 'off') return [];
     const seen = new Set(st.hintsSeen || []);
-    return guide.hints.filter(h => !seen.has(h.id) && whenHolds(h) && afterOk(h, st) && (!h.paths || h.paths.includes(st.path)) && (!h.after || seen.has(h.after))
+    return guide.hints.filter(h => !seen.has(h.id) && whenHolds(h) && afterOk(h, st) && unlessOk(h) && (!h.paths || h.paths.includes(st.path)) && (!h.after || seen.has(h.after))
       && (RANK[h.level || 'beginner'] ?? 0) >= RANK[lv]);
   }
 
@@ -494,7 +534,7 @@
     const counts = { ...(st.hintCounts || {}) };
     counts[hint.id] = (counts[hint.id] || 0) + 1;
     if (counts[hint.id] < (hint.count || 1)) { saveState({ hintCounts: counts }); return; }
-    saveState({ hintCounts: counts, hintsSeen: [...new Set([...(st.hintsSeen || []), hint.id])] });
+    saveState({ hintCounts: counts, hintsSeen: hint.repeat ? (st.hintsSeen || []) : [...new Set([...(st.hintsSeen || []), hint.id])] });
     setTimeout(() => showHint(hint), (hint.delay || 0) * 1000);
   }
 
@@ -511,14 +551,29 @@
     const list = Array.isArray(h.afterEvents) ? h.afterEvents : (h.afterEvents ? [h.afterEvents] : []);
     if (!list.length) return true;
     const ever = st.events || {};
-    return list.every(n => (h.afterScope === 'session' ? sessionEvents.has(n) : !!ever[n] || sessionEvents.has(n)));
+    return list.every(n => (h.afterScope === 'session' ? happened(n, false) : happened(n, true)));
   }
+  // An event name, or one ending in * for any event that starts with what comes before it.
+  const namesMatch = (pat, name) => (typeof pat === 'string' && pat.endsWith('*') ? name.startsWith(pat.slice(0, -1)) : pat === name);
+  function happened(pat, ever) {
+    for (const n of sessionEvents) if (namesMatch(pat, n)) return true;
+    if (ever) for (const n of Object.keys(loadState().events || {})) if (namesMatch(pat, n)) return true;
+    return false;
+  }
+  // `unlessEvents`: the tip waits out any of these having happened this session. [B-837]
+  function unlessOk(h) {
+    const list = Array.isArray(h.unlessEvents) ? h.unlessEvents : (h.unlessEvents ? [h.unlessEvents] : []);
+    return !list.some(n => happened(n, false));
+  }
+  // A tip's `event` can be one name or a list; any of them shows it.
+  const eventsOf = (h) => (Array.isArray(h.event) ? h.event : [h.event]);
 
   function event(name) {
-    const st = loadState();
-    const hint = eligible(st).find(h => h.event === name);
-    if (hint) fire(hint);
     record(name);
+    if (lessonFeed({ name })) return;
+    const st = loadState();
+    const hint = eligible(st).find(h => eventsOf(h).some(p => namesMatch(p, name)));
+    if (hint) fire(hint);
     if (name === 'config-opened' || name === 'config-saved') checkConfig();
   }
 
@@ -526,9 +581,10 @@
     const text = typeof window.getEditorContent === 'function' ? window.getEditorContent() : '';
     if (!text) return;
     for (const h of eligible(loadState())) {
-      if (!h.event.startsWith('config:')) continue;
+      const pat = eventsOf(h).find(p => p.startsWith('config:'));
+      if (!pat) continue;
       let re = null;
-      try { re = new RegExp(h.event.slice(7), 'm'); } catch { continue; }
+      try { re = new RegExp(pat.slice(7), 'm'); } catch { continue; }
       if (re.test(text)) { fire(h); return; }
     }
   }
@@ -542,18 +598,18 @@
         try { if (target.closest(n.slice(kind.length + 1))) record(n); } catch {}
       }
     }
+    if (lessonFeed({ kind, target })) return;
     for (const h of eligible(loadState())) {
-      if (!h.event.startsWith(`${kind}:`)) continue;
+      const pat = eventsOf(h).find(p => p.startsWith(`${kind}:`));
+      if (!pat) continue;
       let hit = null;
-      try { hit = target.closest(h.event.slice(kind.length + 1)); } catch { continue; }
+      try { hit = target.closest(pat.slice(kind.length + 1)); } catch { continue; }
       if (hit) { fire(h); return; }
     }
   }
 
   function prefixed(prefix, value) {
-    const h = eligible(loadState()).find(x => x.event === `${prefix}:${value}`);
-    if (h) fire(h);
-    record(`${prefix}:${value}`);
+    event(`${prefix}:${value}`);
   }
 
   // Tabs and dialogs are watched through their classes, so every one is covered without a hook.
@@ -570,9 +626,10 @@
     document.addEventListener('mouseover', (e) => {
       if (!(e.target instanceof Element) || e.target.closest('.guide-card, .guide-hint')) return;
       for (const h of eligible(loadState())) {
-        if (!h.event.startsWith('hover:')) continue;
+        const pat = eventsOf(h).find(p => p.startsWith('hover:'));
+        if (!pat) continue;
         let hit = null;
-        try { hit = e.target.closest(h.event.slice(6)); } catch { continue; }
+        try { hit = e.target.closest(pat.slice(6)); } catch { continue; }
         if (!hit || hit === hoverEl) continue;
         cancelHover();
         hoverEl = hit;
@@ -585,8 +642,11 @@
     const mo = new MutationObserver((records) => {
       for (const r of records) {
         const el = r.target;
-        if (!(el instanceof Element) || !el.classList.contains('active')) continue;
-        if (r.oldValue && /\bactive\b/.test(r.oldValue)) continue;
+        if (!(el instanceof Element)) continue;
+        const was = !!(r.oldValue && /\bactive\b/.test(r.oldValue));
+        // A dialog closing: dialog-closed:<id>. [B-837]
+        if (!el.classList.contains('active')) { if (was && el.classList.contains('modal-overlay') && el.id) event(`dialog-closed:${el.id}`); continue; }
+        if (was) continue;
         if (el.classList.contains('tab') && el.dataset.tab) prefixed('tab', el.dataset.tab);
         else if (el.classList.contains('modal-overlay') && el.id) {
           prefixed('dialog', el.id);
@@ -597,6 +657,14 @@
       }
     });
     mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    // The compile and flash window is shown by its style, not a class: build-window-opened. [B-837]
+    let buildShown = false;
+    setInterval(() => {
+      const bm = document.getElementById('build-modal');
+      const shown = !!(bm && bm.style.display && bm.style.display !== 'none');
+      if (shown && !buildShown) event('build-window-opened');
+      buildShown = shown;
+    }, 250);
   }
 
   let lastStyles = null;
@@ -634,11 +702,13 @@
     el.className = 'guide-hint';
     // `button`: the Got it button's words, or false for no button; only a timed tip can have none.
     const choices = Array.isArray(hint.choices) && hint.choices.length ? hint.choices : null;
-    const buttons = choices
-      ? choices.map((c, i) => `<button class="${i === 0 ? 'modal-btn-primary' : 'modal-btn-cancel'}" data-choice="${i}">${esc(c.label)}</button>`).join('')
+    // A question's answers stack under it, full width, the way the welcome's paths do. [B-837]
+    const buttons = choices ? ''
       : hint.button === false && hint.seconds ? '' : `<button class="modal-btn-primary" data-ok>${esc(hint.button || L('gotIt'))}</button>`;
+    const choiceList = choices ? `<div class="guide-choice">${choices.map((c, i) => `<button data-choice="${i}">${esc(c.label)}</button>`).join('')}</div>` : '';
     const fromMark = hint._mark && hint._mark.dismissible !== false;
-    el.innerHTML = `<div>${esc(hint.text)}</div><div class="guide-row">${fromMark ? `<label class="guide-keep"><input type="checkbox" data-keep checked> ${esc(hint._mark.keepLabel || L('keepTip'))}</label>` : `<button class="guide-skip" data-off>${esc(L('dontShowTips'))}</button>`}
+    if (choices) el.classList.add('guide-question');
+    el.innerHTML = `${hintBody(hint)}${choiceList}<div class="guide-row">${fromMark ? `<label class="guide-keep"><input type="checkbox" data-keep checked> ${esc(hint._mark.keepLabel || L('keepTip'))}</label>` : `<button class="guide-skip" data-off>${esc(L('dontShowTips'))}</button>`}
       <span style="margin-left:auto"></span>${buttons}</div>`;
     document.body.appendChild(el);
     hintEl = el;
@@ -659,6 +729,7 @@
       el.style.right = '20px'; el.style.bottom = '60px';
     }
     el.querySelector('[data-ok]')?.addEventListener('click', finishHint);
+    el.querySelector('[data-link]')?.addEventListener('click', () => window.electronAPI?.openExternal?.(hint.link.url));
     const keepBox = el.querySelector('[data-keep]');
     if (keepBox) el.querySelectorAll('[data-ok], [data-choice]').forEach(b => b.addEventListener('click', () => { if (!keepBox.checked) hideMark(hint._mark.id); }, true));
     el.querySelectorAll('[data-choice]').forEach(b => b.addEventListener('click', () => {
@@ -667,6 +738,7 @@
       event(`chose:${hint.id}:${c.id}`);
       if (c.link) window.electronAPI?.openExternal?.(c.link);
       if (c.tour && guide && guide.tours && guide.tours[c.tour]) { hintQueue.length = 0; startTour(c.tour); return; }
+      if (c.lesson) { hintQueue.length = 0; setTimeout(() => startLesson(c.lesson, true), 100); return; }
       setTimeout(() => { if (!hintEl && hintQueue.length) showHint(hintQueue.shift()); }, 50);
     }));
     el.querySelector('[data-off]').addEventListener('click', () => { saveState({ hintsOff: true }); hintQueue.length = 0; hideHint(); });
@@ -717,13 +789,334 @@
     lastNames = names;
   }
 
+  // A tip's words: `leadIns` (lines shown first, each only if its event happened this session), the
+  // `needs` list (the items whose events happened, joined into one sentence), then `text`, or
+  // `needsText` in its place when anything is needed, then a `link`. [B-837]
+  const listWords = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')}, and ${a[a.length - 1]}`);
+  function hintBody(h) {
+    const parts = [];
+    for (const l of (Array.isArray(h.leadIns) ? h.leadIns : [])) if (l && l.text && (!l.ifEvent || happened(l.ifEvent, false))) parts.push(`<p>${esc(l.text)}</p>`);
+    const needed = h.needs && Array.isArray(h.needs.items) ? h.needs.items.filter(i => i && i.text && happened(i.ifEvent, false)).map(i => i.text) : [];
+    if (needed.length) parts.push(`<p class="guide-needs">${esc(h.needs.head || "You'll need:")} ${esc(listWords(needed))}.</p>`);
+    const text = needed.length && h.needsText ? h.needsText : h.text;
+    if (text) parts.push(`<p>${esc(text)}</p>`);
+    if (h.link && h.link.url && (!h.link.ifNeeds || needed.length)) parts.push(`<a class="guide-link" data-link>${esc(h.link.label)}</a>`);
+    return `<div class="guide-lesson-body">${parts.join('')}</div>`;
+  }
+
+  // ── Tutorials ──
+  // A tutorial (a `lessons` entry) starts the first time its `trigger` happens and shows one step at a
+  // time. A step with `waitFor` stays until the user does that; one without shows a button. `ifInstead`
+  // answers a wrong turn with a line on the same step, `nudge` adds a line when nothing happens for a
+  // while, and a step whose target goes off screen folds into a Continue pill until it is back. A
+  // target starting with code: marks text in the code editor. Finishing fires lesson-done:<id>, which
+  // can start the next one. [B-837]
+  let lessonRun = null;          // { lesson, i, el, note, paused, rect }
+  let pillEl = null;
+  let lessonTimer = null;
+  const pendingLessons = [];
+  const lessonsOf = () => (guide && Array.isArray(guide.lessons) ? guide.lessons : []);
+  const listOf = (v) => (Array.isArray(v) ? v : (v == null ? [] : [v]));
+  // Does an event hit a pattern? Named events match by name (a trailing * matches the start);
+  // click:, focus: and change: patterns match a DOM event on that selector.
+  function hits(pat, ev) {
+    if (typeof pat !== 'string') return false;
+    if (ev.kind) {
+      if (!pat.startsWith(`${ev.kind}:`)) return false;
+      try { return !!ev.target.closest(pat.slice(ev.kind.length + 1)); } catch { return false; }
+    }
+    return namesMatch(pat, ev.name);
+  }
+  function lessonLevelOk(l, st) {
+    const lv = levelOf(st);
+    return lv !== 'off' && (RANK[l.level || 'beginner'] ?? 0) >= RANK[lv];
+  }
+  function lessonsDue(st) {
+    if (!guide || running || lessonRun || !st.seen) return [];
+    const done = st.lessons || {};
+    return lessonsOf().filter(l => !done[l.id] && lessonLevelOk(l, st) && whenHolds(l) && afterOk(l, st)
+      && listOf(l.after).every(a => done[a]));
+  }
+  // Feeds an event to the running tutorial, or starts one. True when a tutorial took it.
+  function lessonFeed(ev) {
+    if (lessonRun) {
+      const step = lessonRun.lesson.steps[lessonRun.i];
+      if (listOf(step.waitFor).some(p => hits(p, ev))) { lessonNext(); return false; }
+      const wrong = (step.ifInstead || []).find(x => hits(x.event, ev));
+      if (wrong) setLessonNote(wrong.text);
+      return false;
+    }
+    const st = loadState();
+    for (const l of lessonsDue(st)) {
+      if (!listOf(l.trigger).some(p => hits(p, ev))) continue;
+      const counts = { ...(st.lessonCounts || {}) };
+      counts[l.id] = (counts[l.id] || 0) + 1;
+      saveState({ lessonCounts: counts });
+      if (counts[l.id] < (l.count || 1)) continue;
+      // Queued at once, so a tutorial its own event started goes ahead of one waiting on the screen.
+      if (!pendingLessons.includes(l.id)) pendingLessons.push(l.id);
+      setTimeout(() => { if (!lessonRun && pendingLessons[0] === l.id) startLesson(pendingLessons.shift()); }, (l.delay || 0.4) * 1000);
+      return true;
+    }
+    // A finished tutorial's moment again: its recall mark, once a session.
+    for (const l of lessonsOf()) {
+      if (!l.recall || (st.lessons || {})[l.id] !== 'done' || recalled.has(l.id) || levelOf(st) === 'off') continue;
+      if (!listOf(l.trigger).some(p => hits(p, ev))) continue;
+      recalled.add(l.id);
+      setTimeout(() => { if (!lessonRun && !hintEl) showHint({ id: `recall:${l.id}`, text: l.recall.text, target: l.recall.target, mark: 'ring', place: l.recall.place, seconds: 7, button: false }); }, 600);
+    }
+    return false;
+  }
+  const recalled = new Set();
+
+  function startLesson(id, manual) {
+    const lesson = lessonsOf().find(l => l.id === id);
+    if (!lesson) return;
+    // One that waited and no longer fits (the config it needs was closed) is let go; its moment comes again.
+    if (!manual && !whenHolds(lesson)) return;
+    if (running || layer) { if (!pendingLessons.includes(id)) pendingLessons.push(id); return; }
+    if (lessonRun) endLesson(null);
+    // A tutorial waits for an open tip, and for a run of questions to finish (a tip closed moments ago).
+    if (!manual && (hintEl || hintQueue.length || Date.now() - hintClosedAt < 1500)) { if (!pendingLessons.includes(id)) pendingLessons.push(id); return; }
+    hideHint(); endMark();
+    injectStyle();
+    lessonRun = { lesson, i: 0, manual: !!manual };
+    showLessonStep();
+  }
+  function stepTarget(step) {
+    for (const t of listOf(step.target)) {
+      if (typeof t !== 'string') continue;
+      if (t.startsWith('code:')) {
+        const r = window.jmtCodeMark?.show(t.slice(5));
+        if (r) return { rect: r, code: true };
+      } else {
+        const sel = resolveSel(t);
+        if (sel) return { rect: rectOf(sel), sel };
+      }
+    }
+    return null;
+  }
+  function skipStep(step) {
+    return !whenHolds(step) || listOf(step.skipIfEvent).some(n => happened(n, false)) || listOf(step.skipIfVisible).some(s => !!resolveSel(s));
+  }
+  async function showLessonStep() {
+    if (!lessonRun) return;
+    const { lesson } = lessonRun;
+    while (lessonRun.i < lesson.steps.length && skipStep(lesson.steps[lessonRun.i])) lessonRun.i++;
+    if (lessonRun.i >= lesson.steps.length) { endLesson('done'); return; }
+    const step = lesson.steps[lessonRun.i];
+    clearLessonUi();
+    if (step.tab && typeof window.switchTab === 'function' && !document.querySelector(`.tab.active[data-tab="${step.tab}"]`) && step.switchTab) {
+      try { await window.switchTab(step.tab); } catch {}
+    }
+    const total = lesson.steps.length;
+    const last = lessonRun.i === total - 1;
+    const waits = listOf(step.waitFor).length > 0;
+    const choices = Array.isArray(step.choices) && step.choices.length ? step.choices : null;
+    const btn = choices ? null : (step.button || (!waits ? (last ? L('done') : L('gotIt')) : null));
+    const el = document.createElement('div');
+    el.className = 'guide-hint guide-lesson';
+    el.innerHTML = `<div class="guide-lesson-head">${esc(lesson.title)}${total > 1 ? ` · ${lessonRun.i + 1} of ${total}` : ''}</div>
+      ${hintBody(step)}${choices ? `<div class="guide-choice">${choices.map((c, i) => `<button data-lchoice="${i}">${esc(c.label)}</button>`).join('')}</div>` : ''}<div class="guide-lesson-note" data-note style="display:none"></div>
+      <div class="guide-row"><button class="guide-skip" data-skip>${esc(lesson.skipLabel || 'Skip this tutorial')}</button>
+      <span style="margin-left:auto"></span>${btn ? `<button class="modal-btn-primary" data-ok>${esc(btn)}</button>` : ''}</div>`;
+    document.body.appendChild(el);
+    lessonRun.el = el;
+    el.querySelector('[data-ok]')?.addEventListener('click', () => lessonNext());
+    el.querySelectorAll('[data-lchoice]').forEach(b => b.addEventListener('click', () => lessonChoose(choices[Number(b.dataset.lchoice)])));
+    el.querySelector('[data-skip]').addEventListener('click', () => endLesson('skipped'));
+    el.querySelector('[data-link]')?.addEventListener('click', () => window.electronAPI?.openExternal?.(step.link.url));
+    placeLesson(true);
+    if (step.nudge && step.nudge.seconds) {
+      const at = lessonRun.i;
+      lessonTimer = setTimeout(() => { if (lessonRun && lessonRun.i === at) setLessonNote(step.nudge.text); }, step.nudge.seconds * 1000);
+    }
+  }
+  function setLessonNote(text) {
+    const n = lessonRun && lessonRun.el && lessonRun.el.querySelector('[data-note]');
+    if (!n || !text) return;
+    n.textContent = text;
+    n.style.display = '';
+    placeLesson(false);
+  }
+  // Puts the card beside its target and marks it; off screen, the step folds into the pill.
+  function placeLesson(fresh) {
+    if (!lessonRun || !lessonRun.el) return;
+    const step = lessonRun.lesson.steps[lessonRun.i];
+    const t = step.target ? stepTarget(step) : null;
+    if (lessonRun.userPaused) return;
+    if (step.target && !t && !step.anchorless && !lessonRun.forceShow) { pauseLesson(); return; }
+    if (lessonRun.paused) resumeLesson();
+    const el = lessonRun.el;
+    const r = t && t.rect;
+    const moved = !lessonRun.rect || !r || ['left', 'top', 'width', 'height'].some(k => Math.abs((lessonRun.rect[k] || 0) - (r[k] || 0)) > 1);
+    if (!fresh && !moved) return;
+    lessonRun.rect = r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+    if (r && !t.code) pulseAt(r, markOf(step), t.sel, step); else clearPulse();
+    const W = window.innerWidth, H = window.innerHeight, w = el.offsetWidth, h = el.offsetHeight;
+    const cx = x => Math.min(Math.max(16, x), W - w - 16), cy = y => Math.min(Math.max(16, y), H - h - 16);
+    if (r && step.place !== 'center') {
+      const right = r.right != null ? r.right : r.left + r.width, bottom = r.bottom != null ? r.bottom : r.top + r.height;
+      const pos = {
+        right: [right + 14, r.top], left: [r.left - 14 - w, r.top],
+        above: [r.left, r.top - 14 - h], below: [r.left, bottom + 14],
+      }[step.place || 'right'];
+      el.style.left = `${cx(pos[0])}px`; el.style.top = `${cy(pos[1])}px`;
+    } else {
+      el.style.left = `${cx((W - w) / 2)}px`; el.style.top = `${cy((H - h) / 2)}px`;
+    }
+  }
+  function pauseLesson() {
+    if (!lessonRun || lessonRun.paused) return;
+    lessonRun.paused = true;
+    lessonRun.rect = null;
+    if (lessonRun.el) lessonRun.el.style.display = 'none';
+    clearPulse();
+    window.jmtCodeMark?.clear();
+    if (pillEl) pillEl.remove();
+    pillEl = document.createElement('div');
+    pillEl.className = 'guide-pill';
+    pillEl.innerHTML = `<span>Continue: ${esc(lessonRun.lesson.title)}</span><button title="Skip this tutorial">✕</button>`;
+    pillEl.addEventListener('click', async (e) => {
+      if (e.target.closest('button')) { endLesson('skipped'); return; }
+      const step = lessonRun && lessonRun.lesson.steps[lessonRun.i];
+      const tab = (step && step.tab) || lessonRun.lesson.tab;
+      if (tab && typeof window.switchTab === 'function') { try { await window.switchTab(tab); } catch {} }
+      if (lessonRun) lessonRun.userPaused = false;
+      setTimeout(() => {
+        if (!lessonRun) return;
+        const st2 = lessonRun.lesson.steps[lessonRun.i];
+        // Its target cannot be brought back from here: the card shows in the middle, to read or skip.
+        if (st2 && st2.target && !stepTarget(st2)) lessonRun.forceShow = true;
+        resumeLesson();
+        placeLesson(true);
+      }, 300);
+    });
+    document.body.appendChild(pillEl);
+  }
+  function resumeLesson() {
+    if (!lessonRun) return;
+    lessonRun.paused = false;
+    if (pillEl) { pillEl.remove(); pillEl = null; }
+    if (lessonRun.el) lessonRun.el.style.display = '';
+  }
+  function clearLessonUi() {
+    clearTimeout(lessonTimer); lessonTimer = null;
+    if (lessonRun && lessonRun.el) { lessonRun.el.remove(); lessonRun.el = null; }
+    if (lessonRun) { lessonRun.rect = null; lessonRun.paused = false; lessonRun.forceShow = false; lessonRun.userPaused = false; }
+    if (pillEl) { pillEl.remove(); pillEl = null; }
+    clearPulse();
+    window.jmtCodeMark?.clear();
+  }
+  // A step's answer: lesson-choice:<lesson>:<answer> fires, then `goto` (a step id, or "end"), `lesson`
+  // (another tutorial, this one done), or the next step.
+  function lessonChoose(c) {
+    if (!lessonRun || !c) return;
+    const lesson = lessonRun.lesson;
+    const name = `lesson-choice:${lesson.id}:${c.id}`;
+    record(name);
+    if (c.lesson) { endLesson('done'); setTimeout(() => startLesson(c.lesson, true), 700); return; }
+    if (c.goto === 'end') { endLesson('done'); return; }
+    if (c.goto) {
+      const to = lesson.steps.findIndex(x => x.id === c.goto);
+      if (to >= 0) { lessonRun.i = to; setTimeout(showLessonStep, 200); return; }
+    }
+    lessonNext();
+  }
+  function lessonNext() {
+    if (!lessonRun) return;
+    const cur = lessonRun.lesson.steps[lessonRun.i];
+    if (cur && cur.end) { endLesson('done'); return; }
+    if (cur && cur.next) { const to = lessonRun.lesson.steps.findIndex(x => x.id === cur.next); if (to >= 0) { lessonRun.i = to; setTimeout(showLessonStep, 250); return; } }
+    lessonRun.i++;
+    if (lessonRun.i >= lessonRun.lesson.steps.length) { endLesson('done'); return; }
+    setTimeout(showLessonStep, 250);
+  }
+  function endLesson(how) {
+    if (!lessonRun) return;
+    const { lesson } = lessonRun;
+    clearLessonUi();
+    lessonRun = null;
+    if (how) {
+      const st = loadState();
+      const marks = { ...(st.lessons || {}), [lesson.id]: how };
+      // `covers`: tutorials this one already taught, so they do not start on their own later.
+      if (how === 'done') for (const c of listOf(lesson.covers)) if (!marks[c]) marks[c] = 'done';
+      saveState({ lessons: marks });
+      // The tutorial's lasting mark, e.g. the button to press next.
+      if (how === 'done' && lesson.linger && lesson.linger.target) setTimeout(() => showMarkOnly({ target: lesson.linger.target, mark: lesson.linger.mark || 'ring', untilClick: true }), 200);
+      setTimeout(() => event(`lesson-${how}:${lesson.id}`), 300);
+    }
+    setTimeout(() => { if (!lessonRun && pendingLessons.length) startLesson(pendingLessons.shift()); }, 600);
+  }
+  // Steps move with the screen; one that leaves the screen waits as the pill. Tutorials whose `showWhen`
+  // selector comes on screen start then (a font shown in red, for one).
+  setInterval(() => {
+    if (lessonRun) {
+      const l = lessonRun.lesson;
+      if (!whenHolds(l) || (l.showWhen && !lessonRun.manual && lessonRun.i === 0 && !resolveSel(l.showWhen))) { endLesson(null); return; }
+      placeLesson(false);
+      return;
+    }
+    if (layer) return;
+    if (!hintEl && pendingLessons.length && Date.now() - hintClosedAt >= 1500) { startLesson(pendingLessons.shift()); return; }
+    const st = loadState();
+    if (pendingLessons.length) return;
+    for (const l of lessonsDue(st)) if (l.showWhen && resolveSel(l.showWhen)) { startLesson(l.id); return; }
+  }, 500);
+
+  // Escape, while a tutorial's card is up and nothing else wants the key, folds it into the pill. [B-837]
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !lessonRun || lessonRun.paused || layer || hintEl) return;
+    if (document.querySelector('.modal-overlay.active')) return;
+    pauseLesson();
+    lessonRun.userPaused = true;
+  });
+
+  // The tutorials, in Settings: each with whether it is done, and Start or Again.
+  function openTutorials() {
+    if (!guide) return;
+    injectStyle();
+    clearLayer();
+    const st = loadState();
+    const done = st.lessons || {};
+    const shade = document.createElement('div');
+    shade.className = 'guide-shade';
+    const rows = lessonsOf().filter(l => !l.hidden).map(l => `<div class="guide-tut-row"><div class="t">${esc(l.title)}${l.summary ? `<span>${esc(l.summary)}</span>` : ''}</div>
+      <span class="state ${done[l.id] === 'done' ? 'done' : ''}">${done[l.id] === 'done' ? 'Done' : done[l.id] === 'skipped' ? 'Skipped' : ''}</span>
+      <button class="modal-btn-cancel" data-start="${esc(l.id)}">${done[l.id] ? 'Again' : 'Start'}</button></div>`).join('');
+    const c = card(`<h3>Tutorials</h3><p>Short walk-throughs that start when you first do something. Start any of them here.</p>
+      <div class="guide-tut-list">${rows}</div><div class="guide-row"><span class="guide-count"></span><button class="modal-btn-primary" data-close>Close</button></div>`);
+    c.style.width = '460px';
+    document.body.append(shade, c);
+    layer = [shade, c];
+    centerCard(c);
+    c.querySelector('[data-close]').addEventListener('click', clearLayer);
+    c.querySelectorAll('[data-start]').forEach(b => b.addEventListener('click', () => {
+      clearLayer();
+      const id = b.dataset.start;
+      const s2 = loadState(); const l2 = { ...(s2.lessons || {}) }; delete l2[id];
+      saveState({ lessons: l2 });
+      startLesson(id, true);
+    }));
+    document.addEventListener('keydown', onKey, true);
+  }
+
   window.jmtGuide = {
     init, maybeStart, event, watchLibrary, watchStyles,
+    // Frequent app events (every edit) that only a running tutorial listens for.
+    signal: (name) => { if (lessonRun) lessonFeed({ name }); },
+    openTutorials,
+    startLesson: (id) => startLesson(id, true),
+    // For the engine check (local/guide-engine-check.mjs): run on given guide data, and read the tutorial state.
+    _withGuide: (g) => { if (lessonRun) { clearLessonUi(); lessonRun = null; } pendingLessons.length = 0; hintQueue.length = 0; recalled.clear(); hideHint(); endMark(); hintClosedAt = 0; for (const n of [...sessionEvents]) if (n.startsWith('chose:')) sessionEvents.delete(n); guide = g; },
+    _lesson: () => (lessonRun ? { id: lessonRun.lesson.id, i: lessonRun.i, paused: !!lessonRun.paused, userPaused: !!lessonRun.userPaused } : null),
+    _pending: () => [...pendingLessons],
     setLevel: (lv) => { saveState({ level: lv === 'off' ? loadState().level : lv, hintsOff: lv === 'off' }); if (lv === 'off') { hideHint(); endMark(); } },
     level: () => levelOf(loadState()),
     replay: () => showChooser(true),
     // Settings: every tip shows again the next time it comes due, and hidden ? marks come back.
-    resetTips: () => { saveState({ hintsSeen: [], hintCounts: {}, hiddenMarks: [] }); placeMarks(); },
+    resetTips: () => { saveState({ hintsSeen: [], hintCounts: {}, hiddenMarks: [], lessons: {}, lessonCounts: {} }); placeMarks(); },
     _state: loadState,
   };
   init();
