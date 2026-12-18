@@ -88,3 +88,5 @@
 - [x] Ready to ship
 
 macOS and Linux were not tested this cycle: nothing in 1.8.2 is platform specific (decided 2026-12-17). Ready to ship given 2026-12-17.
+
+Key service baseline at launch (published 2026-12-17 4:48 PM MST, read 4:49 PM MST): 44 installs (win32 37, darwin 4, linux 3), 11 replaced. Installs at or under this line are our own QA installs.
