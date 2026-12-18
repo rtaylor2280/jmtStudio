@@ -296,7 +296,7 @@
       "leadIns": [
         {
           "ifEvent": "chose:q-cable:no",
-          "text": "Proffie boards use micro USB, and in most sabers the port sits deep in the hilt, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
+          "text": "Proffie boards use micro USB, and in most sabers there isn't room for a straight plug to fit, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
         }
       ],
       "needs": {
@@ -344,7 +344,7 @@
       "leadIns": [
         {
           "ifEvent": "chose:q-cable:no",
-          "text": "Proffie boards use micro USB, and in most sabers the port sits deep in the hilt, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
+          "text": "Proffie boards use micro USB, and in most sabers there isn't room for a straight plug to fit, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
         }
       ],
       "needs": {
@@ -672,7 +672,7 @@
           "skipIfEvent": "board-connected",
           "nudge": {
             "seconds": 25,
-            "text": "Nothing yet? This happens to almost everyone. Try a different cable first: many only charge. Most sabers need a right angle micro USB cable to reach the port."
+            "text": "Nothing yet? This happens to almost everyone. Try a different cable first: many only charge. Most sabers need a right angle micro USB cable, since a straight plug usually won't fit."
           }
         },
         {
