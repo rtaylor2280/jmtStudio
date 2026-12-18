@@ -8439,6 +8439,10 @@
       <span class="settings-item-label">Getting started tour</span>
       <button class="settings-item-btn enabled" id="btn-guide-replay">Show the tour again</button>
     </div>
+    <div class="settings-item" title="Short walk-throughs that start the first time you do something: your first config, your first compile, and more. Start any of them again here.">
+      <span class="settings-item-label">Tutorials</span>
+      <button class="settings-item-btn enabled" id="btn-guide-tutorials">Show tutorials</button>
+    </div>
     <div class="settings-item" title="Short tips the first time you come across something. Each shows once. Beginner shows the most, Expert only a few.">
       <span class="settings-item-label">Tips</span>
       <div class="theme-selector" id="setting-guide-tips">
@@ -8645,8 +8649,121 @@ window.getEditorContent = () => {
   return editor ? editor.getValue() : '';
 };
 
+// [B-837] Tutorial marks in the code: a blue wash on the lines and an underline on the exact text.
+// `kind`, after code: in a tutorial's target:
+//   preset:<which>                    a whole preset
+//   preset:<which>:font | track | name   one of its fields
+//   preset:<which>:style:N            blade N's style (1 is the first), across every line it spans
+//     <which> is selected (the one picked in the list), N (the Nth preset of the first list), or
+//     LIST:N (the Nth preset of the list named LIST, e.g. bank2:1)
+//   selected-preset, preset-font, preset-style:N   the same as preset:selected, :font, :style:N
+//   match:<re>, match-all:<re>        the first, or every (up to 50), text matching the pattern;
+//                                     case-insensitive, and a pattern with \n can span lines
+//   match-in-preset:<re>              the first match inside the selected preset
+//   define:NAME                       the #define NAME line
+//   line:N, lines:A-B                 those lines
+//   error-line                        the first error marked in the code
+// Returns where the first mark is on screen, or null when there is nothing to mark.
+window.jmtCodeMark = (() => {
+  let ids = [];
+  const clear = () => { try { if (editor) ids = editor.deltaDecorations(ids, []); } catch {} ids = []; };
+  const ALIAS = { 'selected-preset': 'preset:selected', 'preset-font': 'preset:selected:font' };
+  // A preset from the parser: the selected one, the Nth of the first list, or LIST:N.
+  const findPreset = (model, which) => {
+    let parsed = null;
+    try { parsed = presetParser.parsePresets(model.getValue()); } catch { return null; }
+    const arrays = (parsed && parsed.arrays) || [];
+    if (which === 'selected') {
+      const sel = model.getAllDecorations().filter(d => d.options && d.options.className === 'preset-active-line').map(d => d.range.startLineNumber);
+      if (!sel.length) return null;
+      const first = Math.min(...sel);
+      for (const a of arrays) for (const p of a.presets) if (p.startLine === first) return p;
+      return null;
+    }
+    const m = /^(?:(\w+):)?(\d+)$/.exec(which);
+    if (!m) return null;
+    const arr = m[1] ? arrays.find(a => a.name === m[1]) : arrays[0];
+    return (arr && arr.presets[Number(m[2]) - 1]) || null;
+  };
+  const show = (kindIn) => {
+    if (!editor || typeof monaco === 'undefined' || typeof kindIn !== 'string') return null;
+    const model = editor.getModel();
+    if (!model) return null;
+    let kind = ALIAS[kindIn] || kindIn;
+    const ps = /^preset-style:(\d+)$/.exec(kind);
+    if (ps) kind = `preset:selected:style:${ps[1]}`;
+    const count = model.getLineCount();
+    const lines = new Set();
+    const exact = [];
+    const addRange = (r) => { exact.push(r); for (let ln = r.startLineNumber; ln <= r.endLineNumber; ln++) lines.add(ln); };
+    const search = (src, scope, limit) => {
+      let found = [];
+      try { found = model.findMatches(src, scope || false, true, false, null, false, limit); } catch { return; }
+      for (const f of found) if (!f.range.isEmpty()) addRange(f.range);
+    };
+    const pm = /^preset:((?:\w+:)?\d+|selected)(?::(font|track|name|style:\d+))?$/.exec(kind);
+    if (pm) {
+      const p = findPreset(model, pm[1]);
+      if (!p) return null;
+      const part = pm[2];
+      const fromParser = (r) => (r ? new monaco.Range(r.startLine, r.startCol + 1, r.endLine, r.endCol + 1) : null);
+      if (!part) { for (let ln = p.startLine; ln <= p.endLine; ln++) lines.add(ln); }
+      else if (part === 'font' || part === 'track' || part === 'name') {
+        const r = fromParser(p[{ font: 'fontRange', track: 'trackRange', name: 'displayNameRange' }[part]]);
+        if (!r) return null;
+        addRange(r);
+      } else {
+        const slot = (p.styles || [])[Number(part.slice(6)) - 1];
+        if (!slot) return null;
+        addRange(new monaco.Range(slot.startLine, slot.startCol + 1, slot.endLine, slot.endCol + 1));
+      }
+    } else if (kind.startsWith('match-in-preset:')) {
+      const p = findPreset(model, 'selected');
+      if (!p) return null;
+      search(kind.slice(16), new monaco.Range(p.startLine, 1, p.endLine, model.getLineMaxColumn(p.endLine)), 1);
+    } else if (kind === 'error-line') {
+      const errs = monaco.editor.getModelMarkers({ resource: model.uri }).filter(m => m.severity === monaco.MarkerSeverity.Error);
+      if (!errs.length) return null;
+      const e = errs[0];
+      addRange(new monaco.Range(e.startLineNumber, e.startColumn, e.endLineNumber, e.endColumn));
+    } else if (/^line:\d+$/.test(kind)) {
+      const n = Number(kind.slice(5)); if (n < 1 || n > count) return null;
+      lines.add(n);
+    } else if (/^lines:\d+-\d+$/.test(kind)) {
+      const [a, b] = kind.slice(6).split('-').map(Number);
+      if (a < 1 || b < a || a > count) return null;
+      for (let ln = a; ln <= Math.min(b, count); ln++) lines.add(ln);
+    } else if (/^define:\w+$/.test(kind)) {
+      search(`^[ \\t]*#[ \\t]*define[ \\t]+${kind.slice(7)}\\b.*$`, null, 1);
+    } else if (kind.startsWith('match-all:')) {
+      search(kind.slice(10), null, 50);
+    } else if (kind.startsWith('match:')) {
+      search(kind.slice(6), null, 1);
+    } else return null;
+    if (!lines.size) return null;
+    const sorted = [...lines].sort((x, y) => x - y);
+    const decs = sorted.map(ln => ({ range: new monaco.Range(ln, 1, ln, 1), options: { isWholeLine: true, className: 'guide-code-line' } }))
+      .concat(exact.map(r => ({ range: r, options: { inlineClassName: 'guide-code-mark' } })));
+    try { ids = editor.deltaDecorations(ids, decs); } catch { return null; }
+    // The first marked block: lines that follow on from the first one.
+    let from = sorted[0], to = from;
+    while (lines.has(to + 1)) to++;
+    editor.revealLinesInCenterIfOutsideViewport(from, to);
+    const box = editor.getDomNode().getBoundingClientRect();
+    const info = editor.getLayoutInfo();
+    const top = box.top + editor.getTopForLineNumber(from) - editor.getScrollTop();
+    const bottom = box.top + editor.getTopForLineNumber(to) - editor.getScrollTop() + editor.getOption(monaco.editor.EditorOption.lineHeight);
+    if (bottom < box.top || top > box.bottom) return null;
+    const left = box.left + info.contentLeft;
+    const width = Math.min(info.contentWidth, 520);
+    return { left, top, width, height: bottom - top, right: left + width, bottom };
+  };
+  return { show, clear };
+})();
+
 // ── Empty state ────────────────────────────────────────
 function setFileOpen(open) {
+  if (fileIsOpen && !open) setTimeout(() => window.jmtGuide?.event('config-closed'), 0);   // [B-837]
   fileIsOpen = open;
   // Empty state: strip the config-editing chrome (meta fields, Compile/Flash,
   // Save/Compare/Close, config banner) so only the ways into a config + live
@@ -10505,6 +10622,7 @@ function setDirty(v, fromText = false) {
     try { _cleanText = (typeof editor !== 'undefined' && editor) ? editor.getValue() : null; } catch { _cleanText = null; }
   }
   if (v && !isDirty && fileIsOpen) window.jmtGuide?.event('config-changed');   // [B-805] the first unsaved change
+  if (v && fileIsOpen) window.jmtGuide?.signal?.('config-edited');   // [B-837] every edit, for a running tutorial
   isDirty = v;
   document.getElementById('stat-dirty').classList.toggle('visible', v);
   // Save button enable: dirty → yes; clean WITH a path → no (nothing to save);
@@ -12265,6 +12383,7 @@ window.runPreflight = async function () {
   // doing that would leave a frame of nothing between the two. Closed here, in the same task
   // that shows this dialog, so both are briefly present and no frame shows neither.
   hideBusy();
+  setTimeout(() => window.jmtGuide?.event('preflight-shown'), 400);   // [B-837]
 
   let answer;
   try {
@@ -16263,6 +16382,7 @@ async function startSdCardImport(context) {
   showBusy('Looking for your SD card...');
   try { cards = await window.electronAPI.scanSdCards(); } catch { cards = []; }
   hideBusy();
+  if (cards && cards.length) window.jmtGuide?.event('card-found');   // [B-837]
   if (!cards || !cards.length) {
     const choose = await promptConfirm({
       title: 'No SD card found',
@@ -17532,6 +17652,11 @@ document.getElementById('btn-settings').addEventListener('click', openAboutModal
 document.getElementById('btn-guide-replay')?.addEventListener('click', () => {
   document.getElementById('modal-about').classList.remove('active');
   window.jmtGuide?.replay();
+});
+// [B-837] The tutorials list: the gear panel closes and the list opens.
+document.getElementById('btn-guide-tutorials')?.addEventListener('click', () => {
+  document.getElementById('modal-about').classList.remove('active');
+  window.jmtGuide?.openTutorials?.();
 });
 // [B-805] Show tips again: seen tips and hidden ? marks are cleared; the level stays.
 document.getElementById('btn-guide-reset-tips')?.addEventListener('click', (e) => {
@@ -55771,6 +55896,7 @@ require(['vs/editor/editor.main'], function () {
         const esc = _sfEscape;
         const n = (v) => `<strong>${v}</strong>`;
         const plural = (c, w) => `${w}${c === 1 ? '' : 's'}`;
+        setTimeout(() => window.jmtGuide?.event('sd-export-done'), 600);   // [B-837]
         const lines = [];
 
         // A STOPPED EXPORT STILL GETS THE FULL SUMMARY, headed by the fact that it stopped.

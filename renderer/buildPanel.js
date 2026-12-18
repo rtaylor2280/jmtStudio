@@ -637,6 +637,7 @@ async function initBuildPanel() {
   });
   document.getElementById('input-version').addEventListener('change', onOsVersionChange);
   document.getElementById('bm-close').addEventListener('click', () => {
+    setTimeout(() => window.jmtGuide?.event('build-window-closed'), 300);   // [B-837]
     stopPortWatch();
     _flashFollowsCompile = false;
     document.getElementById('build-modal').style.display = 'none';
@@ -822,6 +823,7 @@ let _compileOnly = false;
 
 async function doCompile(opts) {
   if (isBusy) return;
+  window.jmtGuide?.event('compile-started');   // [B-837]
   _gateCanceled = false;   // a new click is a new run; an earlier Cancel ended only its own
   _compileOnly = !!(opts && opts.compileOnly);
   // [B-470] A CLICK DURING THE CACHE CHECK IS REFUSED. The button stays enabled while the check
@@ -1024,6 +1026,7 @@ async function _flashAfterSdFix() {
 async function doFlash() {
   _clearInterruptedFlash();
   if (isDfuMode) { await doFlashDFU(); return; }
+  if (!isBusy) window.jmtGuide?.event('flash-started');   // [B-837]
   // Fix the target on the press, before anything can re-resolve it. DFU mode returns
   // above because it has no port to lock. See lockDisplayedPort. [B-472]
   lockDisplayedPort();
@@ -1669,6 +1672,7 @@ function _askInBuildModal({ title, message, buttons }) {
       const btn = document.createElement('button');
       btn.className = b.primary ? 'modal-btn-primary' : 'modal-btn-cancel';
       btn.textContent = b.text;
+      btn.dataset.ask = b.id;
       if (b.title) btn.title = b.title;
       btn.onclick = () => done(b.id);
       row.appendChild(btn);
@@ -1728,6 +1732,7 @@ async function _forensicsAskBeforeFlash({ sn: givenSN = null, bootloader = false
   if (remembered !== 'always') {
     const bootSentence = bootloader ? ' This board is in bootloader mode, where its presets and blade setup cannot be read. '
       + 'If it is running ProffieOS, JMT Studio starts it briefly to read them, then returns it to bootloader mode for the flash.' : '';
+    setTimeout(() => window.jmtGuide?.event('forensics-asked'), 400);   // [B-837]
     const choice = await _askInBuildModal(unrecorded ? {
       title: "This board has firmware that hasn't been recorded",
       message: `Its firmware was built ${unrecorded}, which matches nothing in this board's history. `
@@ -4708,6 +4713,7 @@ function setStatus(type, state, message) {
   if (type === 'port') {
     const board = (state === 'ok' && /^Proffieboard on /.test(message || '')) || /^\d+ Proffieboards, select port$/.test(message || '');
     if (board && !_guideBoardShown) window.jmtGuide?.event('board-connected');
+    if (!board && _guideBoardShown) window.jmtGuide?.event('board-disconnected');   // [B-837]
     _guideBoardShown = board;
   }
 
@@ -5261,6 +5267,7 @@ async function startDfuWaitModal(isRetry = false, autoFlash = true, justInstalle
 async function doFlashDFU() {
   _clearInterruptedFlash();
   if (isBusy) return;
+  window.jmtGuide?.event('flash-started');   // [B-837]
   if (!compileSuccess) {
     appendLog('Compile first before flashing.', true);
     return;
