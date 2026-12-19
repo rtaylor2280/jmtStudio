@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": 8,
-  "updated": "2026-12-17",
+  "version": 10,
+  "updated": "2026-12-18",
   "chooser": {
     "title": "Welcome to JMT Studio",
     "text": "How can we help you get started? You can take this tour again any time from the gear at the top right.",
@@ -70,6 +70,16 @@
         {
           "tab": "config",
           "place": "center",
+          "title": "Learn more any time",
+          "text": "Customizing Your Proffie explains all of this on one page, with your first change step by step.",
+          "link": {
+            "label": "Open Customizing Your Proffie",
+            "url": "https://jmtfoundry.com/proffie-basics/"
+          }
+        },
+        {
+          "tab": "config",
+          "place": "center",
           "title": "Where you start",
           "text": "Next, a few quick questions so we can point you to the right first step.",
           "minAppVersion": "1.8.2"
@@ -85,7 +95,22 @@
           "link": {
             "label": "Want more details? Getting Connected",
             "url": "https://jmtfoundry.com/getting-connected/"
-          }
+          },
+          "when": "no-config"
+        },
+        {
+          "tab": "config",
+          "title": "Where you start",
+          "maxAppVersion": "1.8.1",
+          "target": "#btn-close",
+          "mark": "ring",
+          "place": "below",
+          "text": "When you're ready, close your config first, then put your saber's SD card in a card reader and choose Read my Proffie SD card. You can take this tour again from the gear.",
+          "link": {
+            "label": "Want more details? Getting Connected",
+            "url": "https://jmtfoundry.com/getting-connected/"
+          },
+          "when": "config-open"
         }
       ]
     },
@@ -381,7 +406,55 @@
         ],
         "mark": "ring"
       },
-      "minAppVersion": "1.8.2"
+      "minAppVersion": "1.8.2",
+      "when": "no-config"
+    },
+    {
+      "id": "ending-card-open",
+      "event": "chose:q-cable:*",
+      "unlessEvents": "chose:q-config:here",
+      "repeat": true,
+      "level": "beginner",
+      "leadIns": [
+        {
+          "ifEvent": "chose:q-cable:no",
+          "text": "Proffie boards use micro USB, and in most sabers there isn't room for a straight plug to fit, so it takes a right angle micro USB cable or adapter. The cable has to carry data: many only charge. If you're not sure what your saber needs, ask whoever installed or sold it."
+        }
+      ],
+      "needs": {
+        "head": "Before you start, you'll need:",
+        "items": [
+          {
+            "ifEvent": "chose:q-reader:no",
+            "text": "a microSD card reader"
+          },
+          {
+            "ifEvent": "chose:q-cable:no",
+            "text": "a right angle micro USB data cable"
+          }
+        ]
+      },
+      "text": "When you're ready: close your config first. Then turn your saber off, take the SD card out carefully, put it in your card reader, and choose Read my Proffie SD card. Not sure where the card is or how to reach it? Ask whoever installed or sold your saber. We'll be right here with tips as you go.",
+      "needsText": "Once you have them, we'll walk you through the rest: close your config, turn your saber off, take the SD card out carefully, put it in your card reader, and choose Read my Proffie SD card. Not sure where the card is? Ask whoever installed or sold your saber.",
+      "link": {
+        "label": "See what these look like",
+        "url": "https://jmtfoundry.com/getting-connected/",
+        "ifNeeds": true
+      },
+      "button": "Got it",
+      "target": [
+        "#btn-close"
+      ],
+      "mark": "ring",
+      "place": "below",
+      "linger": {
+        "target": [
+          "#btn-close"
+        ],
+        "mark": "ring"
+      },
+      "minAppVersion": "1.8.2",
+      "when": "config-open"
     },
     {
       "id": "config-code",
@@ -498,9 +571,9 @@
       "trigger": "config-opened",
       "steps": [
         {
-          "text": "This is your config: the recipe for your saber. You don't need to edit the code by hand. Your presets are on the left.",
+          "text": "This is your config, the recipe for your saber. You don't need the code on the right for now. Your presets, on the left, are where you'll start.",
           "target": "#preset-list-top",
-          "mark": "highlight",
+          "mark": "spotlight",
           "place": "right",
           "tab": "config"
         },
@@ -544,16 +617,23 @@
           ]
         },
         {
-          "text": "Pick a font from your library. The ones from your card are already here.",
+          "text": "Pick a font from your library. The ones from your card are already here. No fonts yet, or happy with this one? You can leave it.",
           "target": "#preset-detail .preset-font-combo",
           "mark": "none",
-          "place": "right",
+          "place": "above",
           "tab": "config",
           "waitFor": "config-edited",
           "nudge": {
             "seconds": 40,
             "text": "Type a few letters to find a font, or use the arrow to see the list."
-          }
+          },
+          "choices": [
+            {
+              "id": "keep",
+              "label": "Leave it as it is",
+              "goto": "end"
+            }
+          ]
         },
         {
           "text": "Done: the code changed with it. That's the font folder in your config now.",
@@ -563,6 +643,13 @@
           ],
           "place": "below",
           "tab": "config"
+        },
+        {
+          "target": "#btn-undo",
+          "mark": "ring",
+          "place": "below",
+          "tab": "config",
+          "text": "Changed your mind? Undo puts it back, and the code changes back with it."
         }
       ],
       "recall": {
@@ -666,7 +753,7 @@
           "text": "Saved. To put it on your saber, connect it with a USB data cable. It shows up under Port.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "board-connected",
           "skipIfEvent": "board-connected",
@@ -679,14 +766,14 @@
           "text": "Your saber is connected. Before anything is changed on it, JMT Studio runs board forensics: it takes a copy of exactly what's on your board right now. If you make a mistake, or you don't like how something turned out, you can always put it back the way it was.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config"
         },
         {
           "text": "Choose Compile: JMT Studio builds your saber's program from the config and flashes it to the board.",
           "target": "#bp-btn-compile",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "click:#bp-btn-compile"
         }
@@ -708,7 +795,7 @@
           "text": "Your saber is connected. Before anything is changed on it, JMT Studio runs board forensics: it takes a copy of exactly what's on your board right now. If you make a mistake, or you don't like how something turned out, you can always put it back the way it was.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config"
         }
       ],
@@ -763,7 +850,7 @@
           "text": "Take a look at your original.",
           "target": "#bp-btn-forensics",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "dialog:modal-board-records"
         },
@@ -947,7 +1034,7 @@
           "text": "Bootloader mode is the board's safe way to take a program. It's the last entry in the Port list.",
           "target": "#bp-port-select",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "change:#bp-port-select"
         },
@@ -955,7 +1042,7 @@
           "text": "Now Flash.",
           "target": "#bp-btn-flash",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "flash-done"
         }
@@ -998,7 +1085,7 @@
           "text": "Your saber's original program is in its board records, from the copy taken the first time it connected.",
           "target": "#bp-btn-forensics",
           "mark": "ring",
-          "place": "above",
+          "place": "below",
           "tab": "config",
           "waitFor": "dialog:modal-board-records"
         },
