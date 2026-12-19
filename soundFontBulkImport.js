@@ -2180,12 +2180,13 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
       entries.push({ name: finalName, ok: false, error: entryRes && entryRes.error });
       continue;
     }
-    // A CARD'S FONT KEEPS ITS CARD NAME. The config on that card names the folder the card had, so
-    // when the font comes in under another name (renamed in the review, or cleaned), that folder
-    // name becomes one of its former names and opening the card's config offers the new name.
-    // The same rule the matched-font paths follow; only a font that sat at its source's top.
-    if (fromSdCard && !cand.path && src.absPath) {
-      const cardFolder = path.basename(src.absPath);
+    // A FONT KEEPS ITS FOLDER NAME. A config written for that folder (the one on a card, typically)
+    // names it, so when the font comes in under another name (renamed in the review, or cleaned),
+    // the folder name becomes one of its former names and opening that config offers the new name.
+    // Any bulk import, however the review was reached: the rule the matched-font paths follow.
+    // Only a font that sat at its source's top.
+    if (!cand.path && src.absPath) {
+      const cardFolder = path.basename(src.absPath).replace(/\.zip$/i, '');
       if (cardFolder && cardFolder.toLowerCase() !== String(entryRes.name || finalName).toLowerCase()) {
         try { soundFontEntries.addFormerName(userData, entryRes.name || finalName, cardFolder); } catch {}
       }
