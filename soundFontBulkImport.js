@@ -2180,6 +2180,16 @@ async function importPlannedSource({ userData, src, fromSdCard, shouldStop = nul
       entries.push({ name: finalName, ok: false, error: entryRes && entryRes.error });
       continue;
     }
+    // A CARD'S FONT KEEPS ITS CARD NAME. The config on that card names the folder the card had, so
+    // when the font comes in under another name (renamed in the review, or cleaned), that folder
+    // name becomes one of its former names and opening the card's config offers the new name.
+    // The same rule the matched-font paths follow; only a font that sat at its source's top.
+    if (fromSdCard && !cand.path && src.absPath) {
+      const cardFolder = path.basename(src.absPath);
+      if (cardFolder && cardFolder.toLowerCase() !== String(entryRes.name || finalName).toLowerCase()) {
+        try { soundFontEntries.addFormerName(userData, entryRes.name || finalName, cardFolder); } catch {}
+      }
+    }
     // Stamp needsReview + reasons + structured versionInfo via
     // updateEntryMeta if any reason fired. versionInfo travels alongside
     // reviewReasons so the renderer can format the dynamic message
