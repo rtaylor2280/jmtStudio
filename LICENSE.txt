@@ -1,4 +1,4 @@
-This tool is free and fully transparent, but not open for redistribution or modification of the application itself. This ensures consistency and allows me to properly support and troubleshoot it.
+This tool is free, but not open for redistribution or modification of the application itself. This ensures consistency and allows me to properly support and troubleshoot it.
 
 Permission is granted to use JMT Studio for personal and commercial purposes,
 including managing, configuring, and building lightsabers using ProffieOS. Use
