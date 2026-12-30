@@ -1,0 +1,37 @@
+This tool is free and fully transparent, but not open for redistribution or modification of the application itself. This ensures consistency and allows me to properly support and troubleshoot it.
+
+Permission is granted to use JMT Studio for personal and commercial purposes,
+including managing, configuring, and building lightsabers using ProffieOS. Use
+of this software in the creation or sale of physical products is permitted.
+
+You may not:
+- redistribute this software
+- sell or sublicense this software as a standalone product
+- modify and distribute modified versions
+- attempt to extract or reuse internal application code or assets for redistribution
+- use any portion of the application source code in your own projects or products
+- remove or alter any copyright, branding, or attribution
+
+This software is provided "as is", without warranty of any kind, express or
+implied, including but not limited to the warranties of merchantability and
+fitness for a particular purpose. In no event shall Ryan Taylor be liable
+for any claim, damages, or other liability arising from the use of this software.
+
+JMT Studio is a JMT product and is not affiliated with or endorsed by ProffieOS, its creator
+Fredrik Hubinette (profezzorn), its contributors, or any other creator, maker or tool it names
+or links to.
+
+JMT Studio does not include ProffieOS. ProffieOS is created by Fredrik Hubinette (profezzorn)
+and released under the GNU General Public License v3. Each version is downloaded on demand from
+its official GitHub releases, or you may supply your own copy.
+
+Generated configurations remain fully accessible and editable by the user.
+
+Third-party software. JMT Studio includes separate programs and libraries by other authors,
+among them arduino-cli, dfu-util, libusb, koffi, serialport and a patched build of the
+Proffieboard Arduino core's system library (not ProffieOS, which JMT Studio does not include).
+They are not covered by this license: each is provided under its own license, and nothing here
+limits the rights those licenses give you. Their license texts, notices and source information
+are in the licenses folder installed with JMT Studio (THIRD-PARTY-NOTICES.txt).
+
+Copyright © 2026 Ryan Taylor. All rights reserved.
