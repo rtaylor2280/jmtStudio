@@ -34,4 +34,4 @@ They are not covered by this license: each is provided under its own license, an
 limits the rights those licenses give you. Their license texts, notices and source information
 are in the licenses folder installed with JMT Studio (THIRD-PARTY-NOTICES.txt).
 
-Copyright © 2026 Ryan Taylor. All rights reserved.
+Copyright © 2026 Ryan Taylor (JMT). All rights reserved.
